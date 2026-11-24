@@ -14,9 +14,9 @@ from cod_data.catalog.common import (
 )
 
 TEMPLATES = Path(__file__).parent / "agents"
-CC_BY = {
-    "license": "CC-BY-4.0",
-    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+CC_BY_IGO = {
+    "license": "CC-BY-3.0-IGO",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/igo/",
 }
 REFERENCE = {
     "m49": "UN M49 codes, names and regions for each country or area, from the UN Statistics Division.",
@@ -92,7 +92,7 @@ def main() -> None:
             "title": "COD site data",
             "description": "Data behind the CODs site: partner admin boundaries and reference tables for the Boundaries Explorer in explorer/, global admin boundary layers built from its picks in global/ and cut by location in iso3/, and sample inputs for the tools in tools/. Agents should start at [AGENTS.md](AGENTS.md).",
             "contact": CONTACT,
-            **CC_BY,
+            **CC_BY_IGO,
             "providers": [HOST],
         },
     )

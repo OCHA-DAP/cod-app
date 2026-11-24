@@ -1,4 +1,4 @@
-"""Per-source provenance (data provider, source date) per location. Run after every source download.
+"""Per-source provenance (data provider, source date, license) per location. Run after every source download.
 OCHA and FAO providers come from hand-maintained CSVs in data/provenance/. Each date is the latest value
 of the source's date field: OCHA valid_on, ERM src_date, UNHCR update_date, WFP source_date, UNICEF
 start_date, FAO's "Accessed on" from GAUL's metadata spreadsheets, and World Bank's latest admin 2 P_DATE."""
@@ -64,11 +64,28 @@ con.execute(f"""
         FROM read_parquet('{path_of("erm_adm1")}')
         GROUP BY iso3;
 
+    -- First matching rule in file order wins: lineage rules come before source defaults.
+    CREATE TABLE rules AS
+        SELECT row_number() OVER () AS rank, *
+        FROM read_csv('{RAW_DIR / "licenses.csv"}', header=true, all_varchar=true);
+    CREATE TABLE licensed AS
+        SELECT p.*, r.license, r.spdx AS license_spdx, r.license_url, r.condition AS license_condition
+        FROM provenance p
+        LEFT JOIN rules r ON (r.source = '*' AND regexp_matches(lower(coalesce(p.provider, '')), r.lineage_pattern))
+            OR (r.source = p.source AND r.lineage_pattern IS NULL)
+        QUALIFY row_number() OVER (PARTITION BY p.source, p.iso3 ORDER BY r.rank) = 1;
+""")
+unlicensed = con.execute(
+    "SELECT source, iso3 FROM licensed WHERE license IS NULL"
+).fetchall()
+if unlicensed:
+    raise ValueError(f"No licenses.csv rule matches: {unlicensed}")
+con.execute(f"""
     -- UNHCR fills unknown dates with spreadsheet placeholders (1899-12-30, 1900-01-01).
     COPY (
         SELECT * REPLACE (
             CASE WHEN source_updated > DATE '1900-01-01' THEN source_updated END AS source_updated
-        ) FROM provenance
+        ) FROM licensed
     ) TO '{OUT}' {TABLE_OPTIONS};
 """)
 con.close()

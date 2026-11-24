@@ -1,0 +1,76 @@
+---
+title: Licenses and sources
+summary: The license on the global COD-AB layers, where each location's boundaries come from, and the terms each source sets.
+order: 3
+---
+
+import LicenseTable from "$lib/about/LicenseTable.svelte";
+import MapDisclaimer from "$lib/components/MapDisclaimer.svelte";
+
+## License
+
+The OCHA Centre for Humanitarian Data releases the global COD-AB layers under
+[Creative Commons Attribution 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/)
+(CC BY 3.0 IGO). This license covers the work done to build them. The boundaries in each
+location also keep the terms set by the source they come from. Those terms are listed for
+every location below. Check them before reusing the data.
+
+To credit the layers, cite "OCHA Centre for Humanitarian Data, global COD-AB layers, CC BY 3.0
+IGO" and name the source of each location used, as given in the table.
+
+## What the build adds
+
+Each location takes its boundaries from one source, picked by the team in the Boundaries
+Explorer. The build then:
+
+- renames the source's fields to the fields of the COD-AB Specification
+- assigns P-codes by the Specification's rules
+- removes gaps and overlaps between units
+- extends the units and clips them to a world layer of locations built from UN Geodata 2025
+  and FAO GAUL 2025, so neighbouring locations meet without gaps
+- adds a label point for each unit and the boundary lines between units
+
+The geometry inside each location still comes from its source. The source's terms apply
+to it.
+
+## Where each location comes from
+
+The table lists every location in the build. The picked source is the organization whose
+layer the build uses. The original producer is the producer named in that layer's
+metadata, often a national mapping or statistics agency. The source date is the latest
+date the source gives. A line under the license flags terms that limit reuse.
+
+<LicenseTable client:visible />
+
+## Sources and their terms
+
+These are the sources the build picks from:
+
+| Source | Where the data comes from | License |
+| --- | --- | --- |
+| OCHA | [COD-AB on HDX](https://data.humdata.org/dataset/cod-ab-global) | [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/) |
+| WFP | WFP's public boundary layers | [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/) |
+| UNICEF | UNICEF's boundary layers, not published for download | [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/) |
+| UNHCR | [Admin 1](https://data.humdata.org/dataset/first-level-administrative-divisions-admin1) and [admin 2](https://data.humdata.org/dataset/second-level-administrative-divisions-admin2) layers on HDX | CC BY, as stated on HDX with no version |
+| FAO | [GAUL 2025](https://data.apps.fao.org/catalog/dataset/global-administrative-unit-layers-gaul-2025) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| World Bank | [World Bank Official Boundaries](https://datacatalog.worldbank.org/search/dataset/0038272) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| EuroGeographics | [EuroRegionalMap](https://www.mapsforeurope.org/datasets/euro-regional-map) | [EuroGeographics Open Data Licence](https://www.mapsforeurope.org/licence) |
+
+Some of these sources build their layers from older datasets. Where the original producer
+names one of the datasets below, its terms apply to that location in place of the
+source's license:
+
+| Original producer | Terms | Effect on reuse |
+| --- | --- | --- |
+| GADM | [GADM license](https://gadm.org/license.html) | GADM allows academic and other non-commercial use. Redistribution and commercial use need GADM's prior permission. These locations are under review. |
+| OpenStreetMap | [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | Share-alike: adapted databases must be shared under the same license. |
+| SALB | Copyright of SALB data is held by the United Nations. Its terms of use are not published online. | Unknown until the terms are published. These locations are under review. |
+| geoBoundaries | [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/), as geoBoundaries gives it for this location | Attribution. |
+
+The world layer used to match outer edges comes from UN Geodata 2025, under the
+[United Nations terms of use](https://www.un.org/en/about-us/terms-of-use), and FAO GAUL
+2025, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## Disclaimer
+
+<MapDisclaimer />

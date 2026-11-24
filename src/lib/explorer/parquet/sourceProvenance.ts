@@ -7,6 +7,10 @@ export interface SourceProvenance {
   iso3: string;
   provider: string;
   sourceUpdated: string | null;
+  license: string;
+  licenseSpdx: string | null;
+  licenseUrl: string;
+  licenseCondition: string | null;
 }
 
 let provenancePromise: Promise<SourceProvenance[]> | null = null;
@@ -17,7 +21,16 @@ function loadProvenance(): Promise<SourceProvenance[]> {
       new Promise((resolve) => {
         parquetRead({
           file: asyncBuffer,
-          columns: ["source", "iso3", "provider", "source_updated"],
+          columns: [
+            "source",
+            "iso3",
+            "provider",
+            "source_updated",
+            "license",
+            "license_spdx",
+            "license_url",
+            "license_condition",
+          ],
           compressors,
           rowFormat: "object",
           onComplete(rows) {
@@ -27,12 +40,20 @@ function loadProvenance(): Promise<SourceProvenance[]> {
                 iso3: string;
                 provider: string;
                 source_updated: Date | null;
+                license: string;
+                license_spdx: string | null;
+                license_url: string;
+                license_condition: string | null;
               }>
             ).map((r) => ({
               source: r.source,
               iso3: r.iso3,
               provider: r.provider,
               sourceUpdated: r.source_updated ? r.source_updated.toISOString().slice(0, 10) : null,
+              license: r.license,
+              licenseSpdx: r.license_spdx,
+              licenseUrl: r.license_url,
+              licenseCondition: r.license_condition,
             }));
             resolve(provenance);
           },
