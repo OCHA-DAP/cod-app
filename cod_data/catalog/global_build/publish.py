@@ -56,7 +56,7 @@ ORDER = {"polygons": "adm{n}_pcode", "points": "pcode", "lines": HILBERT}
 # Digest per location of what its iso3 layers were last staged from.
 STAGED = BUILD / ADM0 / "staged.json"
 PROVIDER = {**HOST, "roles": ["producer", "processor", "host"]}
-TERMS = "The OCHA Centre for Humanitarian Data releases its own work on these layers (combining, coding and edge-matching) under CC BY 3.0 IGO (https://creativecommons.org/licenses/by/3.0/igo/). Each location's source data keeps its producer's terms: see the license, license_url and license_condition columns of explorer/reference/source_provenance for the picked source. Check them before reusing the data."
+TERMS = "The OCHA Centre for Humanitarian Data releases its own work on these layers (combining, coding and edge-matching) under CC BY 3.0 IGO (https://creativecommons.org/licenses/by/3.0/igo/). Each location's source data keeps its producer's terms: see the license, license_url and license_condition columns of explorer/reference/source_provenance for the picked source. Every coastline comes from OpenStreetMap land polygons under the ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/), whose share-alike terms apply to it. Check them before reusing the data."
 DESCRIPTIONS = {
     "polygons": "Admin {n} units as GeoParquet, with polygon tiles. A location with fewer levels repeats its deepest units, and area no unit covers is its admin 0 unit.",
     "points": "One label point per admin {n} unit, at the center of the unit's maximum inscribed circle, as GeoParquet with point tiles.",
@@ -236,7 +236,7 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
     licenses = {
         (r[0], r[1]): r[2:]
         for r in con.execute(
-            f"SELECT source, iso3, license, license_spdx, license_url, license_condition FROM '{path_of('source_provenance')}'"
+            f"SELECT source, iso3, license, license_condition FROM '{path_of('source_provenance')}'"
         ).fetchall()
     }
     names = dict(
@@ -277,7 +277,7 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
         pick = picks.get(iso3)
         label = PARTNERS.get(pick, {}).get("provider") if pick else None
         source = f" Source: {label}." if label else ""
-        lic, spdx, url, condition = licenses.get((pick, iso3), (None,) * 4)
+        lic, condition = licenses.get((pick, iso3), (None, None))
         if lic:
             source += f" Source license: {lic}{f' ({condition})' if condition else ''}."
         write_yaml(
@@ -288,11 +288,8 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
                 "providers": [PROVIDER],
                 "processing_notes": notes,
                 "keywords": [iso3, *([pick] if pick else [])],
-                **(
-                    {"license": spdx}
-                    if spdx
-                    else {"license": "other", "license_url": url or "../TERMS.md"}
-                ),
+                "license": "other",
+                "license_url": "../TERMS.md",
             },
         )
     print(f"iso3: restaged {restaged} of {len(names)} locations")

@@ -10,6 +10,17 @@ from cod_data.shared.geoparquet import TABLE_OPTIONS
 
 RAW_DIR = Path(__file__).parent / "data" / "provenance"
 OUT = path_of("source_provenance")
+# How provider text names another partner, to follow lineage through it.
+PARTNER_CITES = {
+    "ocha": r"hdx cod-ab|\bocha\b",
+    "fao": r"\bgaul\b|\bfao\b",
+    "unhcr": r"\bunhcr\b",
+    "wfp": r"\bwfp\b",
+    "unicef": r"\bunicef\b",
+    "wb": r"world bank",
+    "erm": r"eurogeographics|euroregionalmap",
+}
+CITES = ", ".join(f"('{k}', '{v}')" for k, v in PARTNER_CITES.items())
 
 
 for dates, step in ((FAO_ACCESSED, "fao"), (WB_DATES, "wb")):
@@ -64,16 +75,37 @@ con.execute(f"""
         FROM read_parquet('{path_of("erm_adm1")}')
         GROUP BY iso3;
 
-    -- First matching rule in file order wins: lineage rules come before source defaults.
     CREATE TABLE rules AS
         SELECT row_number() OVER () AS rank, *
         FROM read_csv('{RAW_DIR / "licenses.csv"}', header=true, all_varchar=true);
-    CREATE TABLE licensed AS
-        SELECT p.*, r.license, r.spdx AS license_spdx, r.license_url, r.condition AS license_condition
+    CREATE TABLE cites AS SELECT * FROM (VALUES {CITES}) t(partner, pattern);
+
+    -- A provider naming another partner adds that partner's provider for the location (one hop).
+    CREATE TABLE lineage AS
+        SELECT p.source, p.iso3,
+            lower(concat_ws(' ', any_value(p.provider), string_agg(q.provider, ' '))) AS text
         FROM provenance p
-        LEFT JOIN rules r ON (r.source = '*' AND regexp_matches(lower(coalesce(p.provider, '')), r.lineage_pattern))
-            OR (r.source = p.source AND r.lineage_pattern IS NULL)
-        QUALIFY row_number() OVER (PARTITION BY p.source, p.iso3 ORDER BY r.rank) = 1;
+        LEFT JOIN cites c ON c.partner <> p.source AND regexp_matches(lower(coalesce(p.provider, '')), c.pattern)
+        LEFT JOIN provenance q ON q.source = c.partner AND q.iso3 = p.iso3
+        GROUP BY p.source, p.iso3;
+    CREATE TABLE matched AS
+        SELECT l.source, l.iso3,
+            string_agg(r.license, '; ' ORDER BY r.rank) AS license,
+            CASE WHEN count(*) = 1 THEN any_value(r.spdx) END AS license_spdx,
+            arg_min(r.license_url, r.rank) AS license_url,
+            string_agg(DISTINCT r.condition, '; ') AS license_condition
+        FROM lineage l
+        JOIN rules r ON r.source = '*' AND regexp_matches(l.text, r.lineage_pattern)
+        GROUP BY l.source, l.iso3;
+    CREATE TABLE licensed AS
+        SELECT p.*,
+            coalesce(m.license, d.license) AS license,
+            CASE WHEN m.license IS NULL THEN d.spdx ELSE m.license_spdx END AS license_spdx,
+            coalesce(m.license_url, d.license_url) AS license_url,
+            m.license_condition
+        FROM provenance p
+        LEFT JOIN matched m USING (source, iso3)
+        LEFT JOIN rules d ON d.source = p.source AND d.lineage_pattern IS NULL;
 """)
 unlicensed = con.execute(
     "SELECT source, iso3 FROM licensed WHERE license IS NULL"

@@ -7,7 +7,7 @@ AND,FAO GAUL 2015
 ARE,FAO GAUL 2015
 ARG,HDX COD-AB (OCHA)
 ARM,HDX COD-AB (OCHA)
-ATG,HDX COD-AB (OCHA)
+ATG,"HDX COD-AB (OCHA), from GADM"
 AUS,Australian Bureau of Statistics
 AUT,"FAO Agro-Informatics division (CSI), based on Federal Office of Metrology and Surveying data and Wikipedia"
 AZE,FAO GAUL 2015
@@ -19,7 +19,7 @@ BFA,HDX COD-AB (OCHA)
 BGD,HDX COD-AB (OCHA)
 BGR,HDX COD-AB (OCHA)
 BHR,FAO GAUL 2015
-BHS,HDX COD-AB (OCHA)
+BHS,"HDX COD-AB (OCHA), from GADM"
 BIH,HDX COD-AB (GeoBoundaries)
 BLR,HDX COD-AB (OCHA)
 BLZ,HDX COD-AB (GeoBoundaries)

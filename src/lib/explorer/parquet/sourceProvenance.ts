@@ -1,4 +1,4 @@
-import { asyncBufferFromUrl, parquetRead } from "hyparquet";
+import { asyncBufferFromUrl, parquetMetadataAsync, parquetReadObjects } from "hyparquet";
 import { compressors } from "hyparquet-compressors";
 import { referenceUrl } from "$lib/utils/data";
 
@@ -15,55 +15,42 @@ export interface SourceProvenance {
 
 let provenancePromise: Promise<SourceProvenance[]> | null = null;
 
-function loadProvenance(): Promise<SourceProvenance[]> {
-  return asyncBufferFromUrl({ url: referenceUrl("source_provenance") }).then(
-    (asyncBuffer) =>
-      new Promise((resolve) => {
-        parquetRead({
-          file: asyncBuffer,
-          columns: [
-            "source",
-            "iso3",
-            "provider",
-            "source_updated",
-            "license",
-            "license_spdx",
-            "license_url",
-            "license_condition",
-          ],
-          compressors,
-          rowFormat: "object",
-          onComplete(rows) {
-            const provenance = (
-              rows as Array<{
-                source: string;
-                iso3: string;
-                provider: string;
-                source_updated: Date | null;
-                license: string;
-                license_spdx: string | null;
-                license_url: string;
-                license_condition: string | null;
-              }>
-            ).map((r) => ({
-              source: r.source,
-              iso3: r.iso3,
-              provider: r.provider,
-              sourceUpdated: r.source_updated ? r.source_updated.toISOString().slice(0, 10) : null,
-              license: r.license,
-              licenseSpdx: r.license_spdx,
-              licenseUrl: r.license_url,
-              licenseCondition: r.license_condition,
-            }));
-            resolve(provenance);
-          },
-        });
-      }),
-  );
+const COLUMNS = [
+  "source",
+  "iso3",
+  "provider",
+  "source_updated",
+  "license",
+  "license_spdx",
+  "license_url",
+  "license_condition",
+];
+
+async function loadProvenance(): Promise<SourceProvenance[]> {
+  const file = await asyncBufferFromUrl({ url: referenceUrl("source_provenance") });
+  const metadata = await parquetMetadataAsync(file);
+  // A catalog published before the license columns lacks them.
+  const present = new Set(metadata.schema.map((s) => s.name));
+  const rows = await parquetReadObjects({
+    file,
+    metadata,
+    columns: COLUMNS.filter((c) => present.has(c)),
+    compressors,
+  });
+  return rows.map((r) => ({
+    source: r.source,
+    iso3: r.iso3,
+    provider: r.provider,
+    sourceUpdated: r.source_updated ? (r.source_updated as Date).toISOString().slice(0, 10) : null,
+    license: r.license ?? "",
+    licenseSpdx: r.license_spdx ?? null,
+    licenseUrl: r.license_url ?? "",
+    licenseCondition: r.license_condition ?? null,
+  }));
 }
 
 export function getAllSourceProvenance(): Promise<SourceProvenance[]> {
-  if (!provenancePromise) provenancePromise = loadProvenance();
+  provenancePromise ??= loadProvenance();
   return provenancePromise;
 }
 
