@@ -93,19 +93,20 @@ con.execute(f"""
             string_agg(r.license, '; ' ORDER BY r.rank) AS license,
             CASE WHEN count(*) = 1 THEN any_value(r.spdx) END AS license_spdx,
             arg_min(r.license_url, r.rank) AS license_url,
-            string_agg(DISTINCT r.condition, '; ') AS license_condition
+            string_agg(r.condition, '; ' ORDER BY r.rank) AS license_condition
         FROM lineage l
         JOIN rules r ON r.source = '*' AND regexp_matches(l.text, r.lineage_pattern)
         GROUP BY l.source, l.iso3;
     CREATE TABLE licensed AS
         SELECT p.*,
-            coalesce(m.license, d.license) AS license,
-            CASE WHEN m.license IS NULL THEN d.spdx ELSE m.license_spdx END AS license_spdx,
-            coalesce(m.license_url, d.license_url) AS license_url,
+            coalesce(m.license, d.license, f.license) AS license,
+            CASE WHEN m.license IS NOT NULL THEN m.license_spdx WHEN d.license IS NOT NULL THEN d.spdx ELSE f.spdx END AS license_spdx,
+            coalesce(m.license_url, d.license_url, f.license_url) AS license_url,
             m.license_condition
         FROM provenance p
         LEFT JOIN matched m USING (source, iso3)
-        LEFT JOIN rules d ON d.source = p.source AND d.lineage_pattern IS NULL;
+        LEFT JOIN rules d ON d.source = p.source AND d.lineage_pattern IS NULL
+        LEFT JOIN rules f ON f.source = '*' AND f.lineage_pattern IS NULL;
 """)
 unlicensed = con.execute(
     "SELECT source, iso3 FROM licensed WHERE license IS NULL"
