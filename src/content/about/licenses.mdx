@@ -12,33 +12,33 @@ import MapDisclaimer from "$lib/components/MapDisclaimer.svelte";
 The OCHA Centre for Humanitarian Data releases the global COD-AB layers under
 [Creative Commons Attribution 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/)
 (CC BY 3.0 IGO). This license covers the work done to build them. The boundaries in each
-location also keep the terms set by the source they come from. Those terms are listed for
-every location below. Check them before reusing the data.
+location also keep the terms set by the source they come from, and every coastline keeps
+the terms of OpenStreetMap. Those terms are listed below. Check them before reusing the
+data.
 
 To credit the layers, cite "OCHA Centre for Humanitarian Data, global COD-AB layers, CC BY 3.0
 IGO" and name the source of each location used, as given in the table.
 
-## What the build adds
+## How the layers are made
 
-Each location takes its boundaries from one source, picked by the team in the Boundaries
-Explorer. The build then:
+Each location uses one source, chosen in the Boundaries Explorer. Its fields are renamed to
+match the COD-AB Specification, and its units get P-codes under the Specification's rules.
+Gaps and overlaps between units are removed. The units are fitted to a world layer of
+locations so that neighbours share their borders, and coastlines follow OpenStreetMap.
+Each unit also gets a label point, and the layers include the boundary lines between
+units.
 
-- renames the source's fields to the fields of the COD-AB Specification
-- assigns P-codes by the Specification's rules
-- removes gaps and overlaps between units
-- extends the units and clips them to a world layer of locations built from UN Geodata 2025
-  and FAO GAUL 2025, so neighbouring locations meet without gaps
-- adds a label point for each unit and the boundary lines between units
-
-The geometry inside each location still comes from its source. The source's terms apply
-to it.
+The shapes of the units inside each location come from the source, so the source's terms
+apply to them.
 
 ## Where each location comes from
 
-The table lists every location in the build. The picked source is the organization whose
+The table lists every location with a pick in the Boundaries Explorer. The picked source is the organization whose
 layer the build uses. The original producer is the producer named in that layer's
 metadata, often a national mapping or statistics agency. The source date is the latest
-date the source gives. A line under the license flags terms that limit reuse.
+date the source gives. When the producer is another source in the list, the license also
+follows that source's lineage. A line under the license flags terms that limit reuse or
+that are not published.
 
 <LicenseTable client:visible />
 
@@ -65,11 +65,14 @@ source's license:
 | GADM | [GADM license](https://gadm.org/license.html) | GADM allows academic and other non-commercial use. Redistribution and commercial use need GADM's prior permission. These locations are under review. |
 | OpenStreetMap | [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | Share-alike: adapted databases must be shared under the same license. |
 | SALB | Copyright of SALB data is held by the United Nations. Its terms of use are not published online. | Unknown until the terms are published. These locations are under review. |
-| geoBoundaries | [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/), as geoBoundaries gives it for this location | Attribution. |
+| geoBoundaries | [Set per location by geoBoundaries](https://www.geoboundaries.org/) | Depends on the location. Check geoBoundaries' metadata for it. |
 
-The world layer used to match outer edges comes from UN Geodata 2025, under the
-[United Nations terms of use](https://www.un.org/en/about-us/terms-of-use), and FAO GAUL
-2025, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The world layer used to match outer edges takes its land boundaries from UN Geodata 2025,
+under the [United Nations terms of use](https://www.un.org/en/about-us/terms-of-use), and
+FAO GAUL 2025, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its
+coastline comes from OpenStreetMap land polygons, under the
+[Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The ODbL's
+share-alike terms apply to the coastline in every location.
 
 ## Disclaimer
 
