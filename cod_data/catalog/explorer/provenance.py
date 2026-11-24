@@ -102,7 +102,7 @@ con.execute(f"""
             coalesce(m.license, d.license, f.license) AS license,
             CASE WHEN m.license IS NOT NULL THEN m.license_spdx WHEN d.license IS NOT NULL THEN d.spdx ELSE f.spdx END AS license_spdx,
             coalesce(m.license_url, d.license_url, f.license_url) AS license_url,
-            m.license_condition
+            CASE WHEN m.license IS NOT NULL THEN m.license_condition WHEN d.license IS NOT NULL THEN d.condition ELSE f.condition END AS license_condition
         FROM provenance p
         LEFT JOIN matched m USING (source, iso3)
         LEFT JOIN rules d ON d.source = p.source AND d.lineage_pattern IS NULL
