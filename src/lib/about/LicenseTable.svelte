@@ -22,12 +22,12 @@
 
   const COLUMNS: { key: keyof Row; label: string }[] = [
     { key: "name", label: "Location" },
-    { key: "source", label: "Picked source" },
-    { key: "producer", label: "Original producer" },
+    { key: "source", label: "Contributor" },
+    { key: "producer", label: "Source" },
     { key: "updated", label: "Source date" },
     { key: "license", label: "Source license" },
   ];
-  const NO_SOURCE = "No suitable source";
+  const NO_SOURCE = "None suitable";
   const labels = new Map(ADMIN_SOURCES.map((s) => [s.id, s.label]));
 
   let rows = $state<Row[]>([]);
@@ -92,7 +92,7 @@
   {:else}
     <div class="filters">
       <label>
-        Source
+        Contributor
         <select bind:value={source}>
           <option value="">All</option>
           {#each options("source") as o (o)}<option>{o}</option>{/each}
@@ -107,35 +107,33 @@
       </label>
       <span class="count" aria-live="polite">{shown.length} of {rows.length} locations</span>
     </div>
-    <div class="scroll">
-      <table>
-        <thead>
-          <tr>
-            {#each COLUMNS as c (c.key)}
-              <th aria-sort={sortKey === c.key ? (ascending ? "ascending" : "descending") : "none"}>
-                <button type="button" onclick={() => sortBy(c.key)}>{c.label}</button>
-              </th>
-            {/each}
-          </tr>
-        </thead>
-        <tbody>
-          {#each shown as r (r.iso3)}
-            <tr>
-              <td><a href={`${base}explorer/?iso3=${r.iso3}`}>{r.name}</a></td>
-              <td>{r.source}</td>
-              <td>{r.producer}</td>
-              <td class="date">{r.updated}</td>
-              <td>
-                {#if r.licenseUrl}
-                  <a href={r.licenseUrl} target="_blank" rel="noopener">{r.license}</a>
-                {:else}{r.license}{/if}
-                {#if r.condition}<span class="flag">{r.condition}</span>{/if}
-              </td>
-            </tr>
+    <table>
+      <thead>
+        <tr>
+          {#each COLUMNS as c (c.key)}
+            <th aria-sort={sortKey === c.key ? (ascending ? "ascending" : "descending") : "none"}>
+              <button type="button" onclick={() => sortBy(c.key)}>{c.label}</button>
+            </th>
           {/each}
-        </tbody>
-      </table>
-    </div>
+        </tr>
+      </thead>
+      <tbody>
+        {#each shown as r (r.iso3)}
+          <tr>
+            <td><a href={`${base}explorer/?iso3=${r.iso3}`}>{r.name}</a></td>
+            <td>{r.source}</td>
+            <td class="producer">{r.producer}</td>
+            <td class="date">{r.updated}</td>
+            <td>
+              {#if r.licenseUrl}
+                <a href={r.licenseUrl} target="_blank" rel="noopener">{r.license}</a>
+              {:else}{r.license}{/if}
+              {#if r.condition}<span class="flag">{r.condition}</span>{/if}
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
   {/if}
 </div>
 
@@ -161,17 +159,20 @@
   .count {
     color: var(--brand-grey--text);
   }
-  .scroll {
-    max-height: 32rem;
-    overflow: auto;
-  }
   table {
-    width: 100%;
+    margin-top: 0;
+  }
+  th,
+  td {
+    padding: 0.6rem 0.75rem;
+  }
+  .producer {
+    overflow-wrap: anywhere;
   }
   thead th {
     position: sticky;
     top: 0;
-    background: var(--cd-white);
+    white-space: normal;
   }
   th button {
     all: unset;
@@ -192,13 +193,12 @@
   }
   .filters select {
     width: auto;
-  }
-  th {
-    text-align: left;
+    max-width: 16rem;
   }
   .flag {
     display: block;
-    font-weight: 700;
+    font-size: 0.85em;
+    font-weight: 600;
     color: var(--cd-red--aa);
   }
 </style>

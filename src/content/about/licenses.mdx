@@ -1,6 +1,6 @@
 ---
 title: Licenses and sources
-summary: The license on the global COD-AB layers, where each location's boundaries come from, and the terms each source sets.
+summary: The license on the global COD-AB layers, where each location's boundaries come from, and the terms each contributor and source sets.
 order: 3
 ---
 
@@ -12,42 +12,31 @@ import MapDisclaimer from "$lib/components/MapDisclaimer.svelte";
 The OCHA Centre for Humanitarian Data releases the global COD-AB layers under
 [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/)
 (CC BY 4.0). This license covers the work done to build them. The boundaries in each
-location also keep the terms set by the source they come from, and every coastline keeps
-the terms of OpenStreetMap. Those terms are listed below. Check them before reusing the
+location also keep the terms set by their contributor and source, and every coastline
+keeps the terms of OpenStreetMap. Those terms are listed below. Check them before reusing the
 data.
 
 To credit the layers, cite "OCHA Centre for Humanitarian Data, global COD-AB layers, CC BY
-4.0" and name the source of each location used, as given in the table. For locations from
+4.0" and name the contributor and source of each location used, as given in the table. For locations from
 EuroGeographics, also include “© EuroGeographics 2026”, as its licence requires.
 
 ## How the layers are made
 
-Each location uses one source, chosen in the Boundaries Explorer. Its fields are renamed to
+Each location uses the layer of one contributor, chosen in the Boundaries Explorer. Its fields are renamed to
 match the COD-AB Specification, and its units get P-codes under the Specification's rules.
 Gaps and overlaps between units are removed. The units are fitted to a world layer of
 locations so that neighbours share their borders, and coastlines follow OpenStreetMap.
 Each unit also gets a label point, and the layers include the boundary lines between
 units.
 
-The shapes of the units inside each location come from the source, so the source's terms
-apply to them.
+The shapes of the units inside each location come from the contributor's layer, so its
+terms apply to them.
 
-## Where each location comes from
+## Contributors and their terms
 
-The table lists every location with a pick in the Boundaries Explorer. The picked source is the organization whose
-layer the build uses. The original producer is the producer named in that layer's
-metadata, often a national mapping or statistics agency. The source date is the latest
-date the source gives. When the producer is another source in the list, the license also
-follows that source's lineage. A line under the license flags any condition on reuse, or
-terms that are not published.
+These are the contributors the build picks from:
 
-<LicenseTable client:visible />
-
-## Sources and their terms
-
-These are the sources the build picks from:
-
-| Source | Where the data comes from | License |
+| Contributor | Where the data comes from | License |
 | --- | --- | --- |
 | OCHA | [COD-AB on HDX](https://data.humdata.org/dataset/cod-ab-global) | [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/) |
 | WFP | WFP's public boundary layers | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
@@ -57,11 +46,11 @@ These are the sources the build picks from:
 | World Bank | [World Bank Official Boundaries](https://datacatalog.worldbank.org/search/dataset/0038272) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | EuroGeographics | [EuroRegionalMap](https://www.mapsforeurope.org/datasets/euro-regional-map) | [EuroGeographics Open Data Licence](https://www.mapsforeurope.org/licence) |
 
-Some of these sources build their layers from older datasets. Where the original producer
-names one of the datasets below, its terms apply to that location in place of the
-source's license:
+Some contributors build their layers from older datasets. Where the source named in a
+layer's metadata is one of the datasets below, its terms apply to that location in place
+of the contributor's license:
 
-| Original producer | Terms | Effect on reuse |
+| Source | Terms | Effect on reuse |
 | --- | --- | --- |
 | GADM | [GADM license](https://gadm.org/license.html) | GADM allows academic and other non-commercial use. Redistribution and commercial use need GADM's prior permission. These locations are under review. |
 | OpenStreetMap | [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | Share-alike: adapted databases must be shared under the same license. |
@@ -74,6 +63,17 @@ FAO GAUL 2025, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). 
 coastline comes from OpenStreetMap land polygons, under the
 [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The ODbL's
 share-alike terms apply to the coastline in every location.
+
+## Source and license by location
+
+The table lists every location. The contributor is the organization whose layer the
+build uses. The source is the producer named in that layer's metadata, often a national
+mapping or statistics agency. The source date is the latest date the contributor gives.
+When the source is another contributor in the list, the license also follows that
+contributor's lineage. A line under the license flags any condition on reuse, or terms
+that are not published.
+
+<LicenseTable client:visible />
 
 ## Disclaimer
 
