@@ -38,7 +38,7 @@ const csvCell = (v) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 // In dev, the explorer's pick editor saves rows to decisions.csv through POST /__picks.
 /** @returns {import("vite").Plugin} */
 function localPicks() {
-  let saving = false;
+  let written = "";
   return {
     name: "local-picks",
     apply: "serve",
@@ -60,23 +60,26 @@ function localPicks() {
           return fail(400, "Bad JSON");
         }
         const { iso3, selected_source: source, accepted, rationale } = row ?? {};
-        if (!/^[A-Z]{3}$/.test(iso3 ?? "") || !/^[a-z]*$/.test(source ?? "") || typeof accepted !== "boolean" || typeof rationale !== "string") {
+        if (!/^[A-Z]{3}$/.test(iso3 ?? "") || !/^[a-z]+$/.test(source ?? "") || typeof accepted !== "boolean" || typeof rationale !== "string") {
           return fail(400, "Bad row");
         }
-        const lines = readFileSync(PICKS, "utf8").split("\n");
-        const i = lines.findIndex((l) => l.startsWith(`${iso3},`));
-        if (i < 1) return fail(404, `${iso3} isn't in decisions.csv`);
-        const text = rationale.replace(/\s*[\r\n]+\s*/g, " ").trim();
-        lines[i] = [iso3, source, String(accepted), csvCell(text)].join(",");
-        saving = true;
-        writeFileSync(PICKS, lines.join("\n"));
-        res.end("ok");
+        try {
+          const lines = readFileSync(PICKS, "utf8").split("\n");
+          const i = lines.findIndex((l) => l.startsWith(`${iso3},`));
+          if (i < 1) return fail(404, `${iso3} isn't in decisions.csv`);
+          const text = rationale.replace(/\s*[\r\n]+\s*/g, " ").trim();
+          lines[i] = [iso3, source, String(accepted), csvCell(text)].join(",");
+          written = lines.join("\n");
+          writeFileSync(PICKS, written);
+          res.end("ok");
+        } catch (e) {
+          fail(500, String(e));
+        }
       });
     },
     // The page already shows a saved edit, so the file change only invalidates the module.
     hotUpdate({ file, modules }) {
-      if (file !== PICKS || !saving) return;
-      saving = false;
+      if (file !== PICKS || readFileSync(file, "utf8") !== written) return;
       for (const m of modules) this.environment.moduleGraph.invalidateModule(m);
       return [];
     },

@@ -57,8 +57,8 @@ function key(d: PickEdit | undefined): string {
 // Locations whose save to decisions.csv failed, with the error.
 export const saveErrors = new SvelteMap<string, string>();
 
-async function save(iso3: string, d: PickEdit) {
-  if (!import.meta.env.PICKS_WRITABLE) return;
+async function save(iso3: string, d: PickEdit): Promise<boolean> {
+  if (!import.meta.env.PICKS_WRITABLE) return true;
   try {
     const res = await fetch("/__picks", {
       method: "POST",
@@ -72,16 +72,18 @@ async function save(iso3: string, d: PickEdit) {
     });
     if (!res.ok) throw new Error(await res.text());
     saveErrors.delete(iso3);
+    return true;
   } catch (e) {
     saveErrors.set(iso3, e instanceof Error ? e.message : String(e));
+    return false;
   }
 }
 
 // Dev pick edits update the page and save the row to decisions.csv.
-export function editDecision(iso3: string, edit: PickEdit) {
-  if (!decisions.has(iso3) || key(edit) === key(decisions.get(iso3))) return;
+export function editDecision(iso3: string, edit: PickEdit): Promise<boolean> {
+  if (!decisions.has(iso3) || key(edit) === key(decisions.get(iso3))) return Promise.resolve(true);
   decisions.set(iso3, { iso3, ...edit });
-  void save(iso3, edit);
+  return save(iso3, edit);
 }
 
 // A new source starts unaccepted, unless it is the sheet's own pick.
@@ -134,11 +136,12 @@ if (import.meta.env.PICKS_WRITABLE && typeof localStorage !== "undefined") {
       string,
       { edit?: PickEdit; base?: string }
     >;
-    for (const [iso3, { edit, base }] of Object.entries(stored)) {
-      if (edit && base === key(decisions.get(iso3))) editDecision(iso3, edit);
-    }
+    const saves = Object.entries(stored)
+      .filter(([iso3, { edit, base }]) => edit && base === key(decisions.get(iso3)))
+      .map(([iso3, { edit }]) => editDecision(iso3, edit!));
+    // The browser copy stays until every edit is in the file.
+    void Promise.all(saves).then((ok) => ok.every(Boolean) && localStorage.removeItem(LEGACY_KEY));
   } catch {
-    // Unreadable storage holds nothing to move.
+    localStorage.removeItem(LEGACY_KEY);
   }
-  localStorage.removeItem(LEGACY_KEY);
 }
