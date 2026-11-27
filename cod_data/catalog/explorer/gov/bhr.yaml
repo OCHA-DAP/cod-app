@@ -1,0 +1,19 @@
+authority: Ministry of Municipalities Affairs and Agriculture
+producer: Ministry of Municipalities Affairs and Agriculture
+host: government
+licence: null
+licence_url: null
+url: https://www.ma-investment.gov.bh/arcgis/rest/services/MunBaseMapEn_pg/MapServer
+valid_from: 2026-11-28
+langs: [en, ar]
+fetch: browser
+layer: https://www.ma-investment.gov.bh/arcgis/rest/services/MunBaseMapEn_pg/MapServer/15
+# Areas carry no code of their own, so theirs joins the municipality id and English name.
+levels:
+  1:
+    code: mun_id
+    names:
+      layer: https://www.ma-investment.gov.bh/arcgis/rest/services/MunBaseMapEn_pg/MapServer/18
+      name: mun_en
+  2: {code: mun_id || '-' || area_en, name: area_en, name1: area_ar}
+  3: {code: blockno, name: bltext}
