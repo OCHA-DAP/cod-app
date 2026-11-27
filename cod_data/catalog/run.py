@@ -99,6 +99,10 @@ def add_all() -> None:
     for collection in collections(CATALOG / "explorer"):
         if (collection / f"{collection.name}.parquet").exists():
             add(collection, download_date(collection))
+    from cod_data.catalog.explorer.gov import SOURCE as GOV_SOURCE
+
+    for collection in sorted(GOV_SOURCE.glob("[a-z]*/")):
+        add(collection, download_date(collection))
     from cod_data.catalog.tools.build_nld import YEARS
 
     for year in YEARS:

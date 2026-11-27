@@ -54,6 +54,33 @@ centre. The run fails unless units and polygons match one to one.
 `fetch: arcgis` reads ArcGIS map and feature services. Another kind of
 server needs a new entry in `FETCHERS` in `cod_data/catalog/explorer/gov.py`.
 
+Each fetch stores the layer as served, with every column, in the catalog at
+`explorer/gov/source/<iso3>/<iso3>.parquet`. `<iso3>_fetch.json` beside it
+records the layer, filter, row count and fetch date. Name lookup layers are
+stored as `<iso3>_names<n>.parquet`. The build reads the stored copy. When a
+fetch fails, the build uses the copy already stored and prints its fetch date.
+
+## Servers that refuse scripts
+
+Some servers answer a browser but refuse scripted requests with 403. Set
+`fetch: browser` and save the layer from a browser:
+
+```bash
+uv run -m cod_data.catalog.explorer.gov --urls BHR tmp/gov-import/bhr
+```
+
+It lists `layer.json` and `count.json` to save into that folder. Run it
+again for the feature pages, saved as `page000.geojson` and onward. Then store
+and build them:
+
+```bash
+uv run -m cod_data.catalog.explorer.gov --import BHR tmp/gov-import/bhr
+```
+
+The import fails unless the pages hold the saved count of rows, one per
+object id, each with a geometry. Later runs build from the stored copy and
+never contact the server. Repeat both steps when the agency updates the layer.
+
 ## Build and check
 
 ```bash
