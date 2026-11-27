@@ -15,6 +15,7 @@ from cod_data.catalog.common import (
 )
 from cod_data.catalog.explorer.eurogeographics import CACHE as EG_CACHE
 from cod_data.catalog.explorer.geoboundaries import META as GB_META
+from cod_data.catalog.explorer.gov import CACHE as GOV_CACHE
 from cod_data.catalog.explorer.overture import BUCKET as OV_BUCKET
 from cod_data.catalog.explorer.overture import META as OV_META
 from cod_data.shared.geoparquet import TABLE_OPTIONS
@@ -96,6 +97,11 @@ def main() -> None:
                 SELECT iso3, max(valid_on) AS valid_on, any_value(src_name) AS src_name
                 FROM read_parquet('{path_of("ocha_adm1")}') GROUP BY iso3
             ) v USING (iso3);
+        CREATE TABLE gov_sidecars AS
+            SELECT * FROM (
+                SELECT *, src = 'gov' AS agency FROM {sidecars(EG_CACHE)}
+                UNION ALL BY NAME SELECT *, src = 'gov' AS agency FROM {sidecars(GOV_CACHE)}
+            ) QUALIFY row_number() OVER (PARTITION BY iso3 ORDER BY agency DESC) = 1;
         CREATE TABLE metadata AS
             SELECT 'ocha' AS source, o.iso3, o.producer,
                 CASE WHEN o.legacy THEN l.src_name1 ELSE c.publisher END AS publisher,
@@ -110,14 +116,18 @@ def main() -> None:
             LEFT JOIN read_parquet('{COD_AB_COLLECTIONS}') c USING (iso3)
             LEFT JOIN {sidecars(COD_AB_LEGACY_DIR)} l USING (iso3)
         UNION ALL
-            SELECT 'eurogeographics', e.iso3, e.producer, s.src_name1, s.src_lic,
-                '{PARTNERS["eurogeographics"]["source_url"]}', e.valid_from, NULL::DATE
+            -- Agency rows name their producer for the authority when the two differ.
+            SELECT 'gov', g.iso3,
+                CASE WHEN s.producer IS NULL OR s.producer = g.producer THEN g.producer
+                    ELSE s.producer || ' for ' || g.producer END,
+                s.src_name1, s.src_lic,
+                coalesce(s.url, '{PARTNERS["gov"]["source_url"]}'), g.valid_from, NULL::DATE
             FROM (
                 SELECT iso3, array_to_string(list_sort(list_distinct(list(src_name))), '; ') AS producer,
                     max(src_date) AS valid_from
-                FROM read_parquet('{path_of("eurogeographics_adm1")}') GROUP BY iso3
-            ) e
-            LEFT JOIN {sidecars(EG_CACHE)} s USING (iso3)
+                FROM read_parquet('{path_of("gov_adm1")}') GROUP BY iso3
+            ) g
+            LEFT JOIN gov_sidecars s USING (iso3)
         UNION ALL
             -- Each location's deepest level; geoBoundaries gives only the year it represents.
             SELECT 'geoboundaries', g.iso3, g.source, p.publisher, coalesce(l.licence, g.licence),
@@ -181,7 +191,9 @@ def main() -> None:
 
         -- UNHCR fills unknown dates with spreadsheet placeholders (1899-12-30, 1900-01-01).
         COPY (
-            SELECT m.source, m.iso3, m.producer, m.publisher, m.licence, t.licence_url, l.notice, m.url,
+            SELECT m.source, m.iso3, m.producer, m.publisher, m.licence,
+                coalesce(g.licence_url, t.licence_url) AS licence_url,
+                CASE WHEN g.agency THEN g.notice ELSE l.notice END AS notice, m.url,
                 CASE WHEN m.valid_from > DATE '1900-01-01' THEN m.valid_from END AS valid_from,
                 CASE WHEN m.updated > DATE '1900-01-01' THEN m.updated END AS updated,
                 coalesce(d.selected_source = m.source, false) AS picked
@@ -189,6 +201,7 @@ def main() -> None:
             LEFT JOIN read_csv('{RAW_DIR / "licence_terms.csv"}', header = true, all_varchar = true) t
                 USING (licence)
             LEFT JOIN licences l ON l.source = m.source
+            LEFT JOIN gov_sidecars g ON m.source = 'gov' AND g.iso3 = m.iso3
             LEFT JOIN {DECISIONS} d ON d.iso3 = m.iso3
             ORDER BY m.source, m.iso3
         ) TO '{OUT}' {TABLE_OPTIONS};

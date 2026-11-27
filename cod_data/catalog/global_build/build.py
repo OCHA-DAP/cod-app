@@ -62,6 +62,7 @@ CODE = [
     ),
     Path(__file__).parents[1] / "common.py",
     Path(__file__).parents[1] / "explorer" / "eurogeographics.py",
+    Path(__file__).parents[1] / "explorer" / "gov.py",
     Path(__file__).parents[2] / "shared" / "geoparquet.py",
 ]
 

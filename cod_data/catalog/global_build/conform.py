@@ -44,7 +44,7 @@ _ADM = Columns(
 _LANGS = ("lang", "lang1", "lang2", "lang3")
 COLUMNS = {
     "ocha": Columns(**{**_ADM.__dict__, "langs": _LANGS}),
-    "eurogeographics": Columns(**{**_ADM.__dict__, "langs": _LANGS}),
+    "gov": Columns(**{**_ADM.__dict__, "langs": _LANGS}),
     "wfp": Columns(
         "iso3",
         "adm{n}_id",

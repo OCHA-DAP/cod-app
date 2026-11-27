@@ -24,7 +24,7 @@ SOURCES = (
     "fao",
     "who",
     "wb",
-    "eurogeographics",
+    "gov",
     "geoboundaries",
     "overture",
     "basemap",
@@ -103,10 +103,11 @@ PARTNERS = {
         "url": "https://datacatalogfiles.worldbank.org/ddh-published/0038272/",
         "source_url": "https://datacatalog.worldbank.org/search/dataset/0038272",
     },
-    "eurogeographics": {
-        "label": "EuroGeographics",
-        "provider": "EuroGeographics (EuroRegionalMap, EuroGlobalMap)",
-        "url": "https://www.mapsforeurope.org/",
+    "gov": {
+        "label": "Government",
+        "provider": "National government agencies",
+        "url": None,
+        # EuroGeographics locations; agency locations take their URL from their config.
         "source_url": "https://www.mapsforeurope.org/datasets",
     },
     "geoboundaries": {
@@ -162,7 +163,7 @@ BOUNDARY_SOURCES = [
     BoundarySource(
         "wb", "ISO_A3", [1, 2], "NAM_{level}", ["Administrative unit not available"]
     ),
-    BoundarySource("eurogeographics", "iso3", [1, 2, 3, 4]),
+    BoundarySource("gov", "iso3", [1, 2, 3, 4]),
     BoundarySource("geoboundaries", "iso3", [1, 2, 3, 4]),
     BoundarySource("overture", "iso3", [1, 2, 3]),
 ]

@@ -1,0 +1,15 @@
+authority: Instituto Nacional de Estatística (INE)
+producer: Instituto Nacional de Estatística (INE)
+host: government
+licence: null
+licence_url: null
+notice: Used with permission of the Instituto Nacional de Estatística
+url: https://www.mozgis.gov.mz/server/rest/services/Data/UnidadesAdministrativasCenso2017/FeatureServer
+valid_from: 2017-01-01
+langs: [pt]
+fetch: arcgis
+layer: https://www.mozgis.gov.mz/server/rest/services/Data/UnidadesAdministrativasCenso2017/FeatureServer/3
+levels:
+  1: {code: CodProvincia, name: Provincia}
+  2: {code: CodProvincia || CodDistrito, name: Distrito}
+  3: {code: ID_PostoAdmin, name: PostoAdministrativo}

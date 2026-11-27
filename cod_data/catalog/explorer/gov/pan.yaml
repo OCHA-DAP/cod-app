@@ -1,0 +1,14 @@
+authority: Instituto Geográfico Nacional "Tommy Guardia" (IGNTG)
+producer: Instituto Geográfico Nacional "Tommy Guardia" (IGNTG); Instituto Nacional de Estadística y Censo (INEC)
+host: government
+licence: null
+licence_url: null
+url: https://sigigntg.anati.gob.pa/arcgisserver/rest/services/Hosted/CORREGIMIENTOS/FeatureServer
+valid_from: 2024-01-01
+langs: [es]
+fetch: arcgis
+layer: https://sigigntg.anati.gob.pa/arcgisserver/rest/services/Hosted/CORREGIMIENTOS/FeatureServer/0
+levels:
+  1: {code: cod_prov, name: nomb_prov}
+  2: {code: cod_dist, name: nomb_dist}
+  3: {code: cod_corr, name: nomb_corr}

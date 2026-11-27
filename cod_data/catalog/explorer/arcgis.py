@@ -172,8 +172,8 @@ def download(
         )
 
 
-def write_layer(name: str, layer: str, where: str = "1=1") -> None:
-    """Fetch the layer's rows matching where and write them as the explorer boundary name."""
+def fetch_layer(name: str, layer: str, out: Path, where: str = "1=1") -> Path:
+    """Fetch the layer's rows matching where into out as parquet, geometry column geometry."""
     cache = DOWNLOADS / "arcgis" / name
     cache.mkdir(parents=True, exist_ok=True)
     cols = fields(name, layer)
@@ -182,32 +182,44 @@ def write_layer(name: str, layer: str, where: str = "1=1") -> None:
     now = object_ids(layer, where)
     if now != ids:
         added, removed = sorted(set(now) - set(ids)), sorted(set(ids) - set(now))
-        sys.exit(
+        raise RuntimeError(
             f"{name}: ids changed during download (+{added[:20]} -{removed[:20]}), rerun"
         )
-    con = connect()
-    con.execute(f"CREATE TABLE ids AS SELECT unnest({ids}) AS objectid")
-    con.execute(f"COPY ids TO '{cache / 'ids.parquet'}' (FORMAT PARQUET)")
-    con.close()
     files = [str(f) for f in sorted(cache.glob("[0-9]*.parquet"))]
-    select = f"""
-        SELECT * EXCLUDE (geom), geom AS geometry FROM read_parquet({files})
-        WHERE objectid IN (SELECT objectid FROM read_parquet('{cache / "ids.parquet"}'))
-        ORDER BY objectid
-    """
     con = connect()
-    n, distinct = con.execute(
-        f"SELECT count(*), count(DISTINCT objectid) FROM ({select})"
-    ).fetchone()
-    con.close()
-    if n != len(ids) or distinct != len(ids):
-        sys.exit(
-            f"{name}: cache has {n} rows, {distinct} ids, server reports {len(ids)}"
-        )
-    out = write_boundary(select, name)
-    con = connect()
-    rows = con.execute(f"SELECT count(*) FROM '{out}'").fetchone()[0]
-    con.close()
-    if rows != len(ids):
-        sys.exit(f"{out}: {rows} rows, server reports {len(ids)}")
+    try:
+        con.execute(f"CREATE TABLE ids AS SELECT unnest({ids}) AS objectid")
+        con.execute(f"""
+            CREATE TABLE rows AS
+            SELECT * EXCLUDE (geom), geom AS geometry FROM read_parquet({files})
+            WHERE objectid IN (SELECT objectid FROM ids)
+            ORDER BY objectid
+        """)
+        n, distinct = con.execute(
+            "SELECT count(*), count(DISTINCT objectid) FROM rows"
+        ).fetchall()[0]
+        if n != len(ids) or distinct != len(ids):
+            raise RuntimeError(
+                f"{name}: cache has {n} rows, {distinct} ids, server reports {len(ids)}"
+            )
+        out.parent.mkdir(parents=True, exist_ok=True)
+        con.execute(f"COPY rows TO '{out}' (FORMAT PARQUET, COMPRESSION ZSTD)")
+    finally:
+        con.close()
     shutil.rmtree(cache)
+    return out
+
+
+def write_layer(name: str, layer: str, where: str = "1=1") -> None:
+    """Fetch the layer's rows matching where and write them as the explorer boundary name."""
+    raw = fetch_layer(name, layer, DOWNLOADS / "arcgis" / f"{name}.parquet", where)
+    con = connect()
+    try:
+        n = con.execute(f"SELECT count(*) FROM '{raw}'").fetchall()[0][0]
+        out = write_boundary(f"SELECT * FROM read_parquet('{raw}')", name)
+        rows = con.execute(f"SELECT count(*) FROM '{out}'").fetchall()[0][0]
+        if rows != n:
+            sys.exit(f"{out}: {rows} rows, server reports {n}")
+    finally:
+        con.close()
+        raw.unlink(missing_ok=True)

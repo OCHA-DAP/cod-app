@@ -114,10 +114,10 @@ export const ADMIN_SOURCES = [
     countryCodeField: "iso3",
   },
   {
-    id: "eurogeographics",
+    id: "gov",
     hiddenByDefault: true,
-    label: "EuroGeographics",
-    shortLabel: "EuroGeo",
+    label: "Government",
+    shortLabel: "Gov",
     levels: [1, 2, 3, 4] as AdminLevel[],
     nameField: "adm{level}_name",
     codeField: "adm{level}_pcode",
