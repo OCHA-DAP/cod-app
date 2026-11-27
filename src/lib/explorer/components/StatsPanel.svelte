@@ -1,7 +1,6 @@
 <script lang="ts">
   import { downloadBlob } from "$lib/utils/download";
   import { sourceComparisonCsv } from "$lib/explorer/parquet/comparisonCsv";
-  import { differsFromSheet, sheetBlock } from "$lib/explorer/decisions";
   import { allLocations } from "$lib/explorer/map/store";
   import LabelsToggle from "./LabelsToggle.svelte";
   import StatsComparisonTable from "./StatsComparisonTable.svelte";
@@ -16,14 +15,6 @@
 
   let { iso3 }: Props = $props();
   let downloading = $state(false);
-  let copied = $state(false);
-  const changed = $derived(import.meta.env.DEV ? differsFromSheet().length : 0);
-
-  async function copyPicks() {
-    await navigator.clipboard.writeText(sheetBlock());
-    copied = true;
-    setTimeout(() => (copied = false), 1500);
-  }
 
   async function downloadComparison() {
     downloading = true;
@@ -53,15 +44,6 @@
       >
         CSV
       </button>
-      {#if changed}
-        <button
-          class="download-link"
-          onclick={copyPicks}
-          title="Copies selected_source, rationale and accepted for every sheet row. Pull the sheet first, then paste on the first selected_source cell."
-        >
-          {copied ? "Copied" : `Copy picks (${changed} differ)`}
-        </button>
-      {/if}
       {#if iso3 || $allLocations}
         <SourceFilter />
         <p class="hint">

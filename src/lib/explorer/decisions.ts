@@ -119,21 +119,6 @@ export function differsFromSheet(): string[] {
     .sort();
 }
 
-// selected_source, rationale and accepted for every row in sheet order, to paste at the first one.
-export function sheetBlock(): string {
-  const cell = (v: string) => {
-    const text = /^[=+\-@]/.test(v) ? `'${v}` : v;
-    return /[\t\n"]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-  };
-  return [...sheet.keys()]
-    .map((iso3) => {
-      const d = decisions.get(iso3)!;
-      const source = d.noSourceSuitable ? "none" : (d.selectedSource ?? "");
-      return [source, cell(d.rationale), d.accepted ? "TRUE" : "FALSE"].join("\t");
-    })
-    .join("\n");
-}
-
 // Edits the editor kept in the browser before it saved to decisions.csv move into the file once.
 const LEGACY_KEY = "explorer-pick-edits";
 if (import.meta.env.PICKS_WRITABLE && typeof localStorage !== "undefined") {
