@@ -1,9 +1,10 @@
 <script lang="ts">
   import {
+    differsFromSheet,
     editDecision,
     getDecision,
-    pickEdits,
     resetDecision,
+    saveErrors,
     sheetDecision,
     type PickEdit,
   } from "$lib/explorer/decisions";
@@ -15,6 +16,7 @@
   let { iso3 }: Props = $props();
 
   const current = $derived(getDecision(iso3));
+  const changed = $derived(differsFromSheet());
 
   function setRationale(value: string) {
     editDecision(iso3, {
@@ -44,19 +46,22 @@
   {:else}
     <span class="edits">Not in the sheet</span>
   {/if}
-  {#if pickEdits.has(iso3)}
+  {#if saveErrors.has(iso3)}
+    <span class="error" title={saveErrors.get(iso3)}>Not saved</span>
+  {/if}
+  {#if changed.includes(iso3)}
     <button
       class="link"
       onclick={() => resetDecision(iso3)}
-      title="Sheet: {describe(sheetDecision(iso3))}"
+      title="Back to sheet: {describe(sheetDecision(iso3))}"
     >
       Reset
     </button>
   {/if}
-  {#if pickEdits.size}
+  {#if changed.length}
     <span class="edits">
-      {pickEdits.size} edited:
-      {#each [...pickEdits.keys()].sort() as code (code)}
+      {changed.length} differ from sheet:
+      {#each changed as code (code)}
         <span title="Sheet: {describe(sheetDecision(code))}">{code}</span>
       {/each}
     </span>
@@ -91,6 +96,10 @@
     background: none;
     text-decoration: underline;
     cursor: pointer;
+  }
+
+  .error {
+    color: var(--brand-error);
   }
 
   .edits {

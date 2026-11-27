@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   decisions,
+  differsFromSheet,
   getDecision,
   parseDecisions,
   pickSource,
@@ -47,7 +48,9 @@ describe("decisions", () => {
       original.rationale.includes('"') ? expect.any(String) : original.rationale,
       "FALSE",
     ]);
+    expect(differsFromSheet()).toContain(iso3);
     resetDecision(iso3);
     expect(getDecision(iso3)).toEqual(original);
+    expect(differsFromSheet()).not.toContain(iso3);
   });
 });

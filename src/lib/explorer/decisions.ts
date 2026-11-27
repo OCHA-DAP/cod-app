@@ -1,6 +1,7 @@
 import { SvelteMap } from "svelte/reactivity";
 import { parseCsv } from "./csv";
 import csv from "./decisions.csv?raw";
+import sheetCsv from "./decisions.sheet.csv?raw";
 
 export interface Decision {
   iso3: string;
@@ -36,15 +37,13 @@ export function parseDecisions(text: string): Map<string, Decision> {
   return map;
 }
 
-const sheet = parseDecisions(csv);
-export const decisions = new SvelteMap(sheet);
+export const decisions = new SvelteMap(parseDecisions(csv));
+// Dev only: the last pull of the Google Sheet, to show which picks differ from it.
+const sheet = import.meta.env.DEV ? parseDecisions(sheetCsv) : new Map<string, Decision>();
 
 export function getDecision(iso3: string): Decision | null {
   return decisions.get(iso3) ?? null;
 }
-
-// Dev-only pick edits, each kept with the CSV row it was made on until decisions.csv matches.
-const EDITS_KEY = "explorer-pick-edits";
 
 export type PickEdit = Pick<
   Decision,
@@ -55,24 +54,34 @@ function key(d: PickEdit | undefined): string {
   return d ? JSON.stringify([d.selectedSource, d.noSourceSuitable, d.accepted, d.rationale]) : "";
 }
 
-export const pickEdits = new SvelteMap<string, PickEdit>();
+// Locations whose save to decisions.csv failed, with the error.
+export const saveErrors = new SvelteMap<string, string>();
 
-function save() {
-  const stored = Object.fromEntries(
-    [...pickEdits].map(([iso3, edit]) => [iso3, { edit, base: key(sheet.get(iso3)) }]),
-  );
-  localStorage.setItem(EDITS_KEY, JSON.stringify(stored));
+async function save(iso3: string, d: PickEdit) {
+  if (!import.meta.env.PICKS_WRITABLE) return;
+  try {
+    const res = await fetch("/__picks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        iso3,
+        selected_source: d.noSourceSuitable ? "none" : (d.selectedSource ?? ""),
+        accepted: d.accepted,
+        rationale: d.rationale,
+      }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    saveErrors.delete(iso3);
+  } catch (e) {
+    saveErrors.set(iso3, e instanceof Error ? e.message : String(e));
+  }
 }
 
+// Dev pick edits update the page and save the row to decisions.csv.
 export function editDecision(iso3: string, edit: PickEdit) {
-  if (!sheet.has(iso3)) return;
-  if (key(edit) === key(sheet.get(iso3))) {
-    resetDecision(iso3);
-    return;
-  }
-  pickEdits.set(iso3, edit);
+  if (!decisions.has(iso3) || key(edit) === key(decisions.get(iso3))) return;
   decisions.set(iso3, { iso3, ...edit });
-  save();
+  void save(iso3, edit);
 }
 
 // A new source starts unaccepted, unless it is the sheet's own pick.
@@ -87,14 +96,19 @@ export function pickSource(iso3: string, sourceId: string) {
 }
 
 export function resetDecision(iso3: string) {
-  pickEdits.delete(iso3);
   const original = sheet.get(iso3);
-  if (original) decisions.set(iso3, original);
-  save();
+  if (original) editDecision(iso3, original);
 }
 
 export function sheetDecision(iso3: string): Decision | null {
   return sheet.get(iso3) ?? null;
+}
+
+// Locations whose pick differs from the last sheet pull, sorted.
+export function differsFromSheet(): string[] {
+  return [...decisions.keys()]
+    .filter((iso3) => key(decisions.get(iso3)) !== key(sheet.get(iso3)))
+    .sort();
 }
 
 // selected_source, rationale and accepted for every row in sheet order, to paste at the first one.
@@ -112,22 +126,19 @@ export function sheetBlock(): string {
     .join("\n");
 }
 
-if (import.meta.env.DEV && typeof localStorage !== "undefined") {
-  let stored: unknown;
+// Edits the editor kept in the browser before it saved to decisions.csv move into the file once.
+const LEGACY_KEY = "explorer-pick-edits";
+if (import.meta.env.PICKS_WRITABLE && typeof localStorage !== "undefined") {
   try {
-    stored = JSON.parse(localStorage.getItem(EDITS_KEY) ?? "{}");
-  } catch {
-    stored = {};
-  }
-  if (stored && typeof stored === "object") {
-    for (const [iso3, value] of Object.entries(stored)) {
-      const { edit, base } = (value ?? {}) as { edit?: PickEdit; base?: string };
-      const original = sheet.get(iso3);
-      // Dropped once decisions.csv holds it, or when the sheet changed under it.
-      if (!edit || !original || base !== key(original) || key(edit) === key(original)) continue;
-      pickEdits.set(iso3, edit);
-      decisions.set(iso3, { iso3, ...edit });
+    const stored = JSON.parse(localStorage.getItem(LEGACY_KEY) ?? "{}") as Record<
+      string,
+      { edit?: PickEdit; base?: string }
+    >;
+    for (const [iso3, { edit, base }] of Object.entries(stored)) {
+      if (edit && base === key(decisions.get(iso3))) editDecision(iso3, edit);
     }
+  } catch {
+    // Unreadable storage holds nothing to move.
   }
-  save();
+  localStorage.removeItem(LEGACY_KEY);
 }
