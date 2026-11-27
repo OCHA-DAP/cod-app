@@ -7,6 +7,7 @@ import {
   pickSource,
   resetDecision,
   sheetBlock,
+  sheetDecision,
 } from "$lib/explorer/decisions";
 import { ADMIN_SOURCES } from "$lib/explorer/sources";
 
@@ -37,7 +38,10 @@ describe("decisions", () => {
   });
 
   test("a dev pick of another source starts unaccepted and copies back in sheet order", () => {
-    const [iso3, original] = [...decisions].find(([, d]) => d.accepted && d.selectedSource)!;
+    const [iso3] = [...decisions].find(
+      ([code]) => sheetDecision(code)?.accepted && sheetDecision(code)?.selectedSource,
+    )!;
+    const original = sheetDecision(iso3)!;
     const other = ADMIN_SOURCES.find((s) => s.id !== original.selectedSource)!.id;
     pickSource(iso3, other);
     expect(getDecision(iso3)).toMatchObject({ selectedSource: other, accepted: false });

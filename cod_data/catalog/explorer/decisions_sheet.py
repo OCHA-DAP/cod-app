@@ -107,8 +107,9 @@ def main() -> None:
         sys.exit("Not written:\n" + "\n".join(errors))
     # Sheet row order, so the explorer's dev editor can copy a block that pastes back in place.
     merged, updated, kept, conflicts = merge(read_rows(SHEET_CSV), local, rows)
-    write_rows(SHEET_CSV, rows)
+    # decisions.csv first: a failed write then leaves the old base, and a rerun finds those rows already merged.
     write_rows(DECISIONS_CSV, merged)
+    write_rows(SHEET_CSV, rows)
     print(f"Wrote {len(rows)} rows to {SHEET_CSV}")
     print(
         f"{DECISIONS_CSV}: {updated} updated from the sheet, local edits kept for {kept}"
