@@ -9,6 +9,7 @@ valid_from: 2017-01-01
 langs: [pt]
 fetch: arcgis
 layer: https://www.mozgis.gov.mz/server/rest/services/Data/UnidadesAdministrativasCenso2017/FeatureServer/3
+# Maputo's international airport is served as its own unit with blank district codes (11).
 levels:
   1: {code: CodProvincia, name: Provincia}
   2: {code: CodProvincia || CodDistrito, name: Distrito}

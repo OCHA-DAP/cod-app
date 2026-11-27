@@ -63,7 +63,15 @@ function key(d: PickEdit | undefined): string {
 // Locations whose save to decisions.csv failed, with the error.
 export const saveErrors = new SvelteMap<string, string>();
 
-async function save(iso3: string, d: PickEdit): Promise<boolean> {
+// Saves run one at a time, so a later edit's row is always the one left in the file.
+let queue: Promise<unknown> = Promise.resolve();
+function save(iso3: string, d: PickEdit): Promise<boolean> {
+  const run = queue.then(() => post(iso3, d));
+  queue = run;
+  return run;
+}
+
+async function post(iso3: string, d: PickEdit): Promise<boolean> {
   if (!import.meta.env.PICKS_WRITABLE) return true;
   try {
     const res = await fetch("/__picks", {

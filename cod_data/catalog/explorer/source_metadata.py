@@ -34,8 +34,29 @@ PARTNER_SOURCES = (
 )
 
 
+# Sidecar columns the queries read, so a source with no sidecars still binds.
+SIDECAR_COLUMNS = (
+    "iso3",
+    "src",
+    "tier",
+    "producer",
+    "src_name1",
+    "src_lic",
+    "src_update",
+    "url",
+    "licence_url",
+    "notice",
+)
+
+
 def sidecars(root: Path) -> str:
-    """The original-tier rows of every metadata sidecar under root."""
+    """The original-tier rows of every metadata sidecar under root, none when it has none."""
+    if not any(root.glob("*/*_metadata.json")):
+        return (
+            "(SELECT "
+            + ", ".join(f"NULL::VARCHAR AS {c}" for c in SIDECAR_COLUMNS)
+            + " WHERE false)"
+        )
     return f"""(
         SELECT * FROM (
             SELECT unnest(rows, recursive := true)
@@ -118,7 +139,7 @@ def main() -> None:
         UNION ALL
             -- Agency rows name their producer for the authority when the two differ.
             SELECT 'gov', g.iso3,
-                CASE WHEN s.producer IS NULL OR s.producer = g.producer THEN g.producer
+                CASE WHEN s.producer IS NULL OR contains(s.producer, g.producer) THEN coalesce(s.producer, g.producer)
                     ELSE s.producer || ' for ' || g.producer END,
                 s.src_name1, s.src_lic,
                 coalesce(s.url, '{PARTNERS["gov"]["source_url"]}'), g.valid_from, NULL::DATE

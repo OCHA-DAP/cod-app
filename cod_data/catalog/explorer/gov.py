@@ -15,6 +15,7 @@ import yaml
 from httpx2 import HTTPError
 
 from cod_data.catalog.common import COD_AB_CACHE, connect
+from cod_data.catalog.explorer import arcgis, dissolve
 from cod_data.catalog.explorer.arcgis import fetch_layer
 from cod_data.catalog.explorer.boundaries import write_boundary
 from cod_data.catalog.explorer.dissolve import check, check_all, dissolved, quote, rows
@@ -92,7 +93,11 @@ def load(path: Path) -> Config:
         if names and ({"layer", "name"} - names.keys() or names.keys() - NAMES_KEYS):
             raise ValueError(f"{path.name}: level {n} names needs layer and name")
     digest = hashlib.sha256(
-        path.read_bytes() + Path(__file__).read_bytes() + extend.engine().encode()
+        path.read_bytes()
+        + b"".join(
+            Path(f).read_bytes() for f in (__file__, arcgis.__file__, dissolve.__file__)
+        )
+        + extend.engine().encode()
     ).hexdigest()
     return Config(iso3, raw, digest)
 
@@ -240,11 +245,13 @@ def main() -> None:
             shutil.rmtree(stale)
     failed = {}
     for iso3, path in configs.items():
+        if only and iso3 not in only:
+            continue
         try:
             cfg = load(path)
             stamp = CACHE / cfg.key / ".digest"
             fresh = stamp.exists() and stamp.read_text() == cfg.digest
-            if (only and iso3 not in only) or (fresh and not args.refresh and not only):
+            if fresh and not args.refresh and not only:
                 continue
             build(cfg)
         except (*FAILURES, SystemExit) as e:

@@ -51,6 +51,10 @@ function localPicks() {
           res.end(msg);
         };
         if (req.method !== "POST") return fail(405, "POST only");
+        // A JSON body needs a CORS preflight, so other sites can't post picks from the browser.
+        if (!req.headers["content-type"]?.startsWith("application/json") || (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`)) {
+          return fail(403, "Same-origin JSON only");
+        }
         let body = "";
         for await (const chunk of req) body += chunk;
         let row;
@@ -60,7 +64,9 @@ function localPicks() {
           return fail(400, "Bad JSON");
         }
         const { iso3, selected_source: source, accepted, rationale } = row ?? {};
-        if (!/^[A-Z]{3}$/.test(iso3 ?? "") || !/^[a-z]+$/.test(source ?? "") || typeof accepted !== "boolean" || typeof rationale !== "string") {
+        const { ADMIN_SOURCES } = await server.ssrLoadModule("/src/lib/explorer/sources.ts");
+        const known = new Set(["none", ...ADMIN_SOURCES.map((/** @type {{ id: string }} */ s) => s.id)]);
+        if (!/^[A-Z]{3}$/.test(iso3 ?? "") || !known.has(source) || typeof accepted !== "boolean" || typeof rationale !== "string") {
           return fail(400, "Bad row");
         }
         try {
