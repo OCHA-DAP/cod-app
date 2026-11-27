@@ -32,6 +32,15 @@
     });
   }
 
+  // What a location's pick changed from the sheet: "wfp → ocha", "rationale", or both.
+  function change(code: string): string {
+    const [was, now] = [sheetDecision(code), getDecision(code)];
+    const parts = [];
+    if (describe(was) !== describe(now)) parts.push(`${describe(was)} → ${describe(now)}`);
+    if (was?.rationale !== now?.rationale) parts.push("rationale");
+    return parts.join(", ");
+  }
+
   function describe(d: PickEdit | null): string {
     if (!d) return "no row";
     return d.noSourceSuitable ? "none" : (d.selectedSource ?? "blank");
@@ -74,7 +83,7 @@
               go(code);
             }}
           >
-            {code} <span class="sheet">sheet: {describe(sheetDecision(code))}</span>
+            {code} <span class="sheet">{change(code)}</span>
           </button>
         </li>
       {/each}
