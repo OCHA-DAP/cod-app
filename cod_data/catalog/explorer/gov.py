@@ -15,11 +15,12 @@ import yaml
 from geoparquet_io.core.exceptions import GeoParquetError
 
 from cod_data.catalog.common import CATALOG, COD_AB_CACHE, connect
-from cod_data.catalog.explorer import arcgis, dissolve
+from cod_data.catalog.explorer import arcgis, dissolve, files
 from cod_data.catalog.explorer.arcgis import fetch_layer
 from cod_data.catalog.explorer.boundaries import write_boundary
 from cod_data.catalog.explorer.dissolve import check, check_all, dissolved, quote, rows
 from cod_data.catalog.explorer.eurogeographics import CACHE as EG_CACHE
+from cod_data.catalog.explorer.files import fetch_file
 from cod_data.catalog.global_build import extend
 from cod_data.catalog.global_build.extend import clean_layer
 from cod_data.shared.geoparquet import write_geoparquet
@@ -30,7 +31,7 @@ CACHE = COD_AB_CACHE.parent / "gov"
 SOURCE = CATALOG / "explorer" / "gov" / "source"
 LEVELS = (1, 2, 3, 4)
 # browser: the server refuses scripts, so gov_browser stores the copy from a browser.
-FETCHERS = {"arcgis": fetch_layer, "browser": None}
+FETCHERS = {"arcgis": fetch_layer, "file": fetch_file, "browser": None}
 # What one location can raise without stopping the others.
 FAILURES = (
     ValueError,
@@ -98,7 +99,8 @@ def load(path: Path) -> Config:
     digest = hashlib.sha256(
         path.read_bytes()
         + b"".join(
-            Path(f).read_bytes() for f in (__file__, arcgis.__file__, dissolve.__file__)
+            Path(f).read_bytes()
+            for f in (__file__, arcgis.__file__, files.__file__, dissolve.__file__)
         )
         + extend.engine().encode()
     ).hexdigest()

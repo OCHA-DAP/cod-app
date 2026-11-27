@@ -1,0 +1,13 @@
+authority: Stats NZ
+producer: Stats NZ
+host: government
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+url: https://services2.arcgis.com/vKb0s8tBIA3bdocZ/ArcGIS/rest/services/Regional_Council_2025/FeatureServer
+valid_from: 2025-01-01
+langs: [en, mi]
+fetch: arcgis
+layer: https://services2.arcgis.com/vKb0s8tBIA3bdocZ/ArcGIS/rest/services/Regional_Council_2025/FeatureServer/0
+# Territorial authorities straddle regions, so only regions are taken.
+levels:
+  1: {code: REGC2025_V1_00, name: REGC2025_V1_00_NAME}

@@ -1,0 +1,13 @@
+authority: U.S. Census Bureau
+producer: U.S. Census Bureau
+host: government
+licence: Public domain (U.S. Government work)
+licence_url: null
+url: https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html
+valid_from: 2025-01-01
+langs: [es]
+fetch: file
+layer: https://www2.census.gov/geo/tiger/TIGER2025/COUNTY/tl_2025_us_county.zip
+where: STATEFP = '72'
+levels:
+  1: {code: GEOID, name: NAME}

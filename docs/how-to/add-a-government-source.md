@@ -25,7 +25,7 @@ valid_from: 2017-01-01      # date the boundaries represent
 langs: [pt]                 # languages of name, then name1
 fetch: arcgis
 layer: https://example.gov/server/rest/services/Boundaries/FeatureServer/3
-where: null                 # optional ArcGIS where clause
+where: null                 # optional row filter
 levels:
   1: {code: CodProvincia, name: Provincia}
   2: {code: CodProvincia || CodDistrito, name: Distrito}
@@ -51,8 +51,16 @@ from another layer's polygons:
 Each dissolved unit is named by the polygon holding its inscribed-circle
 centre. The run fails unless units and polygons match one to one.
 
-`fetch: arcgis` reads ArcGIS map and feature services. Another kind of
-server needs a new entry in `FETCHERS` in `cod_data/catalog/explorer/gov.py`.
+`fetch: arcgis` reads ArcGIS map and feature services. `fetch: file` reads a
+zipped shapefile, GeoPackage or GeoJSON by URL, with `#<layer name>` after the
+URL when the file holds several layers, and `where` as DuckDB SQL. Another
+kind of server needs a new entry in `FETCHERS` in
+`cod_data/catalog/explorer/gov.py`.
+
+Products that extend into the sea edge-match more easily than ones clipped
+to the coastline, so pick those where the agency offers both. A dependency
+with its own ISO3 code gets its own config, filtered out of the parent
+product with `where`.
 
 Each fetch stores the layer as served, with every column, in the catalog at
 `explorer/gov/source/<iso3>/<iso3>.parquet`. `<iso3>_fetch.json` beside it
