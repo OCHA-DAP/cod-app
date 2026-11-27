@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>__ISO3__ government layers</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 3rem auto; padding: 0 1rem; color: #1f1f1f; }
+  button { font: inherit; padding: .6rem 1.2rem; background: #1f69b3; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
+  button:disabled { background: #8a8a8a; cursor: default; }
+  code { word-break: break-all; }
+  #log { margin-top: 1.5rem; white-space: pre-wrap; }
+  .error { color: #b3261e; }
+</style>
+</head>
+<body>
+<h1>__ISO3__ government layers</h1>
+<p>Your browser reads these from the government server and hands them to the command that opened this page.</p>
+<ul>__ITEMS__</ul>
+<button id="go">Download</button>
+<div id="log"></div>
+<script>
+const CONFIG = __CONFIG_JSON__;
+const log = document.getElementById("log");
+const say = (text, cls) => {
+  const p = document.createElement("div");
+  if (cls) p.className = cls;
+  p.textContent = text;
+  log.append(p);
+  return p;
+};
+const url = (base, path, params) => `${base}${path}?${new URLSearchParams(params)}`;
+async function getJson(u) {
+  const r = await fetch(u);
+  if (!r.ok) throw new Error(`HTTP ${r.status} for ${u}`);
+  const data = await r.json();
+  if (data.error) throw new Error(`${data.error.message || "server error"} for ${u}`);
+  return data;
+}
+const countOf = async (layer, where) =>
+  (await getJson(url(layer, "/query", { where, returnCountOnly: true, f: "json" }))).count;
+const oidOf = (meta) => meta.objectIdField || meta.fields.find((f) => f.type === "esriFieldTypeOID").name;
+
+async function fetchLayer({ suffix, layer, where }) {
+  const meta = await getJson(url(layer, "", { f: "json" }));
+  const count = await countOf(layer, where);
+  const oid = oidOf(meta);
+  const size = meta.maxRecordCount || 1000;
+  const status = say(`${layer}: 0 of ${count} features`);
+  const features = [];
+  for (let offset = 0; offset < count; ) {
+    let n = Math.min(size, count - offset);
+    for (;;) {
+      try {
+        const page = await getJson(url(layer, "/query", {
+          where, outFields: "*", outSR: 4326, f: "geojson",
+          orderByFields: oid, resultOffset: offset, resultRecordCount: n,
+        }));
+        if (!page.features.length) throw new Error("empty page");
+        features.push(...page.features);
+        offset += page.features.length;
+        break;
+      } catch (e) {
+        if (n === 1) throw new Error(`stopped at feature ${offset + 1} of ${layer}: ${e.message}`);
+        n = Math.max(1, Math.floor(n / 4));
+      }
+    }
+    status.textContent = `${layer}: ${features.length} of ${count} features`;
+  }
+  return { suffix, layer, where, objectIdField: oid, count, features };
+}
+
+async function describeService(service) {
+  const info = await getJson(url(service, "", { f: "json" }));
+  const layers = [];
+  for (const l of info.layers || []) {
+    if (l.geometryType !== "esriGeometryPolygon" || l.subLayerIds) continue;
+    const layer = `${service}/${l.id}`;
+    const meta = await getJson(url(layer, "", { f: "json" }));
+    const count = await countOf(layer, "1=1");
+    const sample = await getJson(url(layer, "/query", {
+      where: "1=1", outFields: "*", returnGeometry: false, resultRecordCount: 1, f: "json",
+    }));
+    layers.push({ url: layer, name: l.name, count, fields: meta.fields || [], sample: sample.features?.[0]?.attributes ?? null });
+    say(`${l.name}: ${count} rows`);
+  }
+  return { service, info, layers };
+}
+
+async function run() {
+  const button = document.getElementById("go");
+  button.disabled = true;
+  log.textContent = "";
+  let result;
+  try {
+    if (CONFIG.mode === "service") {
+      result = { iso3: CONFIG.iso3, ...(await describeService(CONFIG.targets[0])) };
+    } else {
+      const layers = [];
+      for (const spec of CONFIG.targets) layers.push(await fetchLayer(spec));
+      result = { iso3: CONFIG.iso3, layers };
+    }
+  } catch (e) {
+    say(`The government server refused this page: ${e.message}`, "error");
+    button.disabled = false;
+    return;
+  }
+  const body = JSON.stringify(result);
+  try {
+    const r = await fetch(`/${CONFIG.token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    say("Done. The terminal shows the rest, and this tab can be closed.");
+  } catch (e) {
+    const file = `${CONFIG.iso3.toLowerCase()}_source.json`;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([body], { type: "application/json" }));
+    a.download = file;
+    a.click();
+    say(`The command that opened this page has stopped, so ${file} is in your downloads. Store it with: uv run -m cod_data.catalog.explorer.gov_browser ${CONFIG.iso3} --file ~/Downloads/${file}`, "error");
+  }
+  button.disabled = false;
+}
+document.getElementById("go").addEventListener("click", run);
+</script>
+</body>
+</html>

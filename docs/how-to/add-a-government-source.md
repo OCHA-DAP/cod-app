@@ -62,24 +62,35 @@ fetch fails, the build uses the copy already stored and prints its fetch date.
 
 ## Servers that refuse scripts
 
-Some servers answer a browser but refuse scripted requests with 403. Set
-`fetch: browser` and save the layer from a browser:
+Some servers answer a browser but refuse scripted requests with 403. These
+are fetched by the browser instead, one command and one click each.
+
+To see what a service holds before writing the config:
 
 ```bash
-uv run -m cod_data.catalog.explorer.gov --urls BHR tmp/gov-import/bhr
+uv run -m cod_data.catalog.explorer.gov_browser BHR --service https://example.gov/arcgis/rest/services/Boundaries/MapServer
 ```
 
-It lists `layer.json` and `count.json` to save into that folder. Run it
-again for the feature pages, saved as `page000.geojson` and onward. Then store
-and build them:
+It opens a page in the browser. Its Download button reads each polygon
+layer's fields, row count and first row, then the command prints them and
+saves them to `tmp/gov-import/bhr_service.json`.
+
+Write the config with `fetch: browser`, then fetch the data:
 
 ```bash
-uv run -m cod_data.catalog.explorer.gov --import BHR tmp/gov-import/bhr
+uv run -m cod_data.catalog.explorer.gov_browser BHR
 ```
 
-The import fails unless the pages hold the saved count of rows, one per
-object id, each with a geometry. Later runs build from the stored copy and
-never contact the server. Repeat both steps when the agency updates the layer.
+The page's Download button fetches every layer the config reads and hands it
+to the command. The command stores each layer, checks it holds the server's
+count of rows with one per object id and a geometry each, and builds the
+location. Later runs build from the stored copy and never contact the server.
+Run it again when the agency updates the layer.
+
+The page needs the server to allow cross-origin requests. When it does not,
+the page says the server refused it. When the command has stopped before the
+page finishes, the page saves `<iso3>_source.json` to the browser's downloads,
+and `--file ~/Downloads/<iso3>_source.json` stores it.
 
 ## Build and check
 

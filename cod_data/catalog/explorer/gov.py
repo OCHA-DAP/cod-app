@@ -9,7 +9,6 @@ import sys
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from urllib.parse import urlencode
 
 import duckdb
 import yaml
@@ -17,7 +16,7 @@ from geoparquet_io.core.exceptions import GeoParquetError
 
 from cod_data.catalog.common import CATALOG, COD_AB_CACHE, connect
 from cod_data.catalog.explorer import arcgis, dissolve
-from cod_data.catalog.explorer.arcgis import check_rows, fetch_layer
+from cod_data.catalog.explorer.arcgis import fetch_layer
 from cod_data.catalog.explorer.boundaries import write_boundary
 from cod_data.catalog.explorer.dissolve import check, check_all, dissolved, quote, rows
 from cod_data.catalog.explorer.eurogeographics import CACHE as EG_CACHE
@@ -30,7 +29,7 @@ CACHE = COD_AB_CACHE.parent / "gov"
 # Each location's layer as served, one collection per location.
 SOURCE = CATALOG / "explorer" / "gov" / "source"
 LEVELS = (1, 2, 3, 4)
-# browser: the server refuses scripts, so the stored copy comes from --import.
+# browser: the server refuses scripts, so gov_browser stores the copy from a browser.
 FETCHERS = {"arcgis": fetch_layer, "browser": None}
 # What one location can raise without stopping the others.
 FAILURES = (
@@ -133,8 +132,8 @@ def fetched(cfg: Config, suffix: str, layer: str, where: str) -> Path:
     if cfg.raw["fetch"] == "browser":
         if not out.exists():
             raise RuntimeError(
-                f"no stored copy, save the pages from --urls {cfg.iso3} <dir> "
-                f"in a browser, then run --import {cfg.iso3} <dir>"
+                "no stored copy, fetch it with "
+                f"uv run -m cod_data.catalog.explorer.gov_browser {cfg.iso3}"
             )
         return out
     tmp = out.with_name(f".{out.name}")
@@ -152,65 +151,6 @@ def fetched(cfg: Config, suffix: str, layer: str, where: str) -> Path:
     tmp.replace(out)
     write_record(out, layer, where, date.today())
     return out
-
-
-def page_urls(cfg: Config, folder: Path) -> None:
-    """Print the URLs to save into folder in a browser: the layer and its count, then its pages."""
-    layer, where = cfg.raw["layer"], cfg.raw.get("where") or "1=1"
-    info, count = folder / "layer.json", folder / "count.json"
-    if not (info.exists() and count.exists()):
-        query = urlencode({"where": where, "returnCountOnly": "true", "f": "json"})
-        print(f"Save into {folder}/:")
-        print(f"  layer.json  {layer}?f=json")
-        print(f"  count.json  {layer}/query?{query}")
-        print(f"Then rerun --urls {cfg.iso3} {folder} for the feature pages.")
-        return
-    meta = json.loads(info.read_text())
-    total = json.loads(count.read_text())["count"]
-    size = meta.get("maxRecordCount") or 1000
-    print(f"Save into {folder}/:")
-    for i, offset in enumerate(range(0, total, size)):
-        query = urlencode({
-            "where": where, "outFields": "*", "outSR": 4326, "f": "geojson",
-            "orderByFields": oid_field(meta), "resultOffset": offset,
-            "resultRecordCount": size,
-        })  # fmt: skip
-        print(f"  page{i:03}.geojson  {layer}/query?{query}")
-    print(f"Then run --import {cfg.iso3} {folder}.")
-
-
-def oid_field(meta: dict) -> str:
-    return meta.get("objectIdField") or next(
-        f["name"] for f in meta["fields"] if f["type"] == "esriFieldTypeOID"
-    )
-
-
-def import_pages(cfg: Config, folder: Path) -> None:
-    """Store the browser-saved pages in folder as the location's served layer, then build it."""
-    pages = sorted(folder.glob("page*.geojson"))
-    if not pages:
-        sys.exit(f"{folder}: no page*.geojson files, see --urls {cfg.iso3} {folder}")
-    meta = json.loads((folder / "layer.json").read_text())
-    total = json.loads((folder / "count.json").read_text())["count"]
-    out = stored(cfg.key)
-    tmp = out.with_name(f".{out.name}")
-    con = connect()
-    try:
-        write_geoparquet(
-            con,
-            " UNION ALL BY NAME ".join(
-                f"SELECT * EXCLUDE (geom), geom AS geometry FROM ST_Read('{p}')"
-                for p in pages
-            ),
-            tmp,
-        )
-    finally:
-        con.close()
-    check_rows(f"gov_{cfg.key}", tmp, oid_field(meta), total)
-    tmp.replace(out)
-    saved = date.fromtimestamp(max(p.stat().st_mtime for p in pages))
-    write_record(out, cfg.raw["layer"], cfg.raw.get("where") or "1=1", saved)
-    build(cfg)
 
 
 def lookup_names(con, cfg: Config, n: int) -> None:
@@ -331,26 +271,29 @@ def build(cfg: Config) -> None:
     print(f"{cfg.iso3}: {' / '.join(map(str, units))} units")
 
 
+def merge() -> None:
+    """Write gov_adm1..4 from every location's cache and the EuroGeographics cache."""
+    eg = rows(EG_CACHE, ["erm", "egm"])
+    agency = rows(CACHE, ["gov"])
+    if both := sorted(eg.keys() & agency.keys()):
+        print(f"agency configs replace EuroGeographics for {both}")
+    found = {**eg, **agency}
+    sources = [found[k] for k in sorted(found)]
+    check_all(sources)
+    for level in LEVELS:
+        write_boundary(
+            dissolved(
+                sources, level, "lang, lang1, lang2, lang3, src_name, src_date", top=1
+            ),
+            f"gov_adm{level}",
+        )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--only", help="Rebuild only these ISO3 codes, comma-separated")
     parser.add_argument("--refresh", action="store_true", help="Rebuild every location")
-    parser.add_argument(
-        "--urls", nargs=2, metavar=("ISO3", "DIR"),
-        help="Print the URLs to save into DIR in a browser for a fetch: browser config",
-    )  # fmt: skip
-    parser.add_argument(
-        "--import", nargs=2, metavar=("ISO3", "DIR"), dest="import_",
-        help="Store the pages saved into DIR as ISO3's layer, then build it",
-    )  # fmt: skip
     args = parser.parse_args()
-    if args.urls or args.import_:
-        iso3, folder = args.urls or args.import_
-        cfg = load(CONFIGS / f"{iso3.lower()}.yaml")
-        if args.urls:
-            page_urls(cfg, Path(folder))
-            return
-        import_pages(cfg, Path(folder))
     only = {c.strip().upper() for c in args.only.split(",")} if args.only else None
     configs = {p.stem.upper(): p for p in sorted(CONFIGS.glob("*.yaml"))}
     if only and (unknown := only - configs.keys()):
@@ -376,20 +319,7 @@ def main() -> None:
         except (*FAILURES, SystemExit) as e:
             failed[iso3] = str(e)
             print(f"{iso3}: failed, keeping its last build: {e}", file=sys.stderr)
-    eg = rows(EG_CACHE, ["erm", "egm"])
-    agency = rows(CACHE, ["gov"])
-    if both := sorted(eg.keys() & agency.keys()):
-        print(f"agency configs replace EuroGeographics for {both}")
-    found = {**eg, **agency}
-    sources = [found[k] for k in sorted(found)]
-    check_all(sources)
-    for level in LEVELS:
-        write_boundary(
-            dissolved(
-                sources, level, "lang, lang1, lang2, lang3, src_name, src_date", top=1
-            ),
-            f"gov_adm{level}",
-        )
+    merge()
     if failed:
         sys.exit(f"gov: {len(failed)} locations failed: {failed}")
 
