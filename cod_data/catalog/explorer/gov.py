@@ -12,7 +12,7 @@ from pathlib import Path
 
 import duckdb
 import yaml
-from httpx2 import HTTPError
+from geoparquet_io.core.exceptions import GeoParquetError
 
 from cod_data.catalog.common import COD_AB_CACHE, connect
 from cod_data.catalog.explorer import arcgis, dissolve
@@ -35,7 +35,7 @@ FAILURES = (
     KeyError,
     RuntimeError,
     OSError,
-    HTTPError,
+    GeoParquetError,
     duckdb.Error,
 )
 KEYS = {

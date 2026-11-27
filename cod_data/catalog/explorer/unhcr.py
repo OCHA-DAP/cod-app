@@ -7,4 +7,5 @@ WHERE = "gis_status=14"
 
 if __name__ == "__main__":
     for level in (1, 2):
-        write_layer(f"unhcr_adm{level}", LAYER.format(level=level), WHERE)
+        # Pages over 50 features fail with HTTP 500.
+        write_layer(f"unhcr_adm{level}", LAYER.format(level=level), WHERE, 50)
