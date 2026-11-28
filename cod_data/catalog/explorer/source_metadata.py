@@ -16,6 +16,7 @@ from cod_data.catalog.common import (
 from cod_data.catalog.explorer.eurogeographics import CACHE as EG_CACHE
 from cod_data.catalog.explorer.geoboundaries import META as GB_META
 from cod_data.catalog.explorer.gov import CACHE as GOV_CACHE
+from cod_data.catalog.explorer.gov import level_paths, located
 from cod_data.catalog.explorer.overture import BUCKET as OV_BUCKET
 from cod_data.catalog.explorer.overture import META as OV_META
 from cod_data.shared.geoparquet import TABLE_OPTIONS
@@ -82,6 +83,8 @@ def main() -> None:
     ):
         if not path.exists():
             raise FileNotFoundError(f"{path} missing: run the {step} step first")
+    # Each location's level 1 file, current after a single-location gov build.
+    gov_level1 = ", ".join(f"'{p}'" for p in level_paths(set(located()), 1))
     con = connect()
     multi = con.execute(f"""
         SELECT iso3 FROM read_parquet('{path_of("ocha_adm1")}')
@@ -147,7 +150,7 @@ def main() -> None:
             FROM (
                 SELECT iso3, array_to_string(list_sort(list_distinct(list(src_name))), '; ') AS producer,
                     max(src_date) AS valid_from
-                FROM read_parquet('{path_of("gov_adm1")}') GROUP BY iso3
+                FROM read_parquet([{gov_level1}], union_by_name = true) GROUP BY iso3
             ) g
             LEFT JOIN gov_sidecars s USING (iso3)
         UNION ALL

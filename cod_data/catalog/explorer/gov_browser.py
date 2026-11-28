@@ -23,8 +23,7 @@ from cod_data.catalog.explorer.gov import (
     Config,
     build,
     load,
-    merge,
-    refresh_tables,
+    refresh_locations,
     stored,
     write_record,
 )
@@ -210,8 +209,8 @@ def serve(html: str, token: str, on_post=None, state=None, port: int = 0) -> dic
 
 
 def store(cfg: Config, saved: dict, when: date) -> None:
-    """Store each layer the page fetched as the location's served copy, then build and merge
-    it and rewrite the tables the explorer reads."""
+    """Store each layer the page fetched as the location's served copy, then build it and
+    refresh its outputs and the tables the explorer reads."""
     want = {(s["suffix"], s["layer"], s["where"]) for s in layers(cfg)}
     got = {(s["suffix"], s["layer"], s["where"]) for s in saved["layers"]}
     if saved["iso3"] != cfg.iso3 or got != want:
@@ -252,8 +251,7 @@ def store(cfg: Config, saved: dict, when: date) -> None:
         tmp.replace(out)
         write_record(out, spec["layer"], spec["where"], when)
     build(cfg)
-    merge()
-    refresh_tables()
+    refresh_locations({cfg.iso3})
 
 
 def describe(iso3: str, saved: dict) -> None:

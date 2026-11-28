@@ -27,6 +27,7 @@ def write_boundary(
     make_valid: bool = True,
     dates: bool = True,
     hover_id: bool = True,
+    id_sql: str = "rowid + 1",
     labels: bool = True,
 ) -> Path:
     """Write select_sql (its geometry column named geometry) as <name>.parquet, then its tiles."""
@@ -51,7 +52,7 @@ def write_boundary(
             if c not in skip and not (hover_id and c.startswith("hover_id_"))
         ]
         geom = "ST_MakeValid(geometry)" if make_valid else "geometry"
-        extra = ", rowid + 1 AS hover_id" if hover_id else ""
+        extra = f", {id_sql} AS hover_id" if hover_id else ""
         write_geoparquet(
             con,
             f"SELECT {', '.join(cols)}{extra}, {geom} AS geometry FROM raw",

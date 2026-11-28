@@ -10,6 +10,7 @@ import os
 import runpy
 import shutil
 import sys
+import tempfile
 import textwrap
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
@@ -29,9 +30,11 @@ from cod_data.catalog import common
 from cod_data.catalog.common import (
     CATALOG,
     COD_AB_CACHE,
+    DUCKDB_TMP,
     LABEL_POINT,
     connect,
     path_of,
+    tile_parquet,
     tile_points,
 )
 from cod_data.catalog.explorer import arcgis, boundaries, dissolve, files
@@ -48,6 +51,8 @@ from cod_data.shared.geoparquet import write_geoparquet
 
 CONFIGS = Path(__file__).with_name("gov")
 CACHE = COD_AB_CACHE.parent / "gov"
+# Each location's levels tiled alone, which the dev explorer reads for one location.
+DEV_TILES = COD_AB_CACHE.parent / "gov_tiles"
 # Each location's layer as served, one collection per location.
 SOURCE = CATALOG / "explorer" / "gov" / "source"
 LEVELS = (1, 2, 3, 4)
@@ -127,20 +132,7 @@ def load(path: Path) -> Config:
     over = raw.get("overlaps", {})
     if over and ({"layer", "code"} - over.keys() or over.keys() - OVERLAPS_KEYS):
         raise ValueError(f"{path.name}: overlaps needs layer and code")
-    digest = hashlib.sha256(
-        path.read_bytes()
-        + b"".join(
-            Path(f).read_bytes()
-            for f in (
-                __file__,
-                arcgis.__file__,
-                files.__file__,
-                dissolve.__file__,
-                geoparquet.__file__,
-            )
-        )
-        + extend.engine().encode()
-    ).hexdigest()
+    digest = hashlib.sha256(path.read_bytes() + build_code()).hexdigest()
     return Config(iso3, raw, digest)
 
 
@@ -390,6 +382,21 @@ def build(cfg: Config) -> None:
     print(f"{cfg.iso3}: {' / '.join(map(str, units))} units")
 
 
+@cache
+def build_code() -> bytes:
+    """The fetch and build functions without docstrings or comments, the modules they call,
+    and the engines."""
+    funcs = (load, stored, fetch_record, stored_from, write_record, fetched)
+    funcs += (lookup_names, split_overlaps, build)
+    code = "".join(code_of(inspect.getsource(f)) for f in funcs)
+    modules = (arcgis, files, dissolve, geoparquet)
+    return (
+        code.encode()
+        + b"".join(Path(m.__file__).read_bytes() for m in modules)
+        + extend.engine().encode()
+    )
+
+
 MERGE_COLUMNS = "lang, lang1, lang2, lang3, src_name, src_date"
 LEVEL_WORKERS = 3
 LEVEL_THREADS = max(1, (os.cpu_count() or 2) // 2 // LEVEL_WORKERS)
@@ -402,6 +409,42 @@ def level_files(original: Path, level: int) -> tuple[Path, Path]:
         original.with_name(f"{key}_adm{level}.parquet"),
         original.with_name(f"{key}_adm{level}_labels.parquet"),
     )
+
+
+def hover_id_sql(level: int) -> str:
+    """A unit's tile id from its iso3 and P-code, so a location's ids hold in every build.
+    52 bits of md5 stay exact as a JS number."""
+    return f"('0x' || left(md5(iso3 || '|' || adm{level}_pcode), 13))::BIGINT"
+
+
+def dev_tiles(original: Path, level: int, threads: int | None = None) -> None:
+    """Tile one location's level and its label points into DEV_TILES/<key>/, unless both
+    tiles are newer than the level file."""
+    out, labels = level_files(original, level)
+    key = original.name.removesuffix("_original.parquet")
+    name = f"gov_adm{level}"
+    polys = DEV_TILES / key / f"{name}.pmtiles"
+    points = polys.with_name(f"{name}_labels.pmtiles")
+    built = out.stat().st_mtime
+    if all(t.exists() and t.stat().st_mtime >= built for t in (polys, points)):
+        return
+    polys.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=DUCKDB_TMP.parent) as tmp:
+        staged = Path(tmp) / f"{name}.parquet"
+        con = connect(threads=threads)
+        try:
+            write_geoparquet(
+                con, f"SELECT *, {hover_id_sql(level)} AS hover_id FROM '{out}'", staged
+            )
+        finally:
+            con.close()
+        tile_parquet(staged, polys, name)
+        tile_points(
+            f"""SELECT o.* EXCLUDE (geometry), l.geometry FROM read_parquet('{staged}') o
+            JOIN read_parquet('{labels}') l USING (iso3, adm{level}_pcode)""",
+            points,
+            f"{name}_labels",
+        )
 
 
 def location_levels(
@@ -462,65 +505,142 @@ def code_of(source: str) -> str:
 
 @cache
 def levels_digest() -> str:
-    """Hash of the code that writes the level files and merged layers, which rebuild on a change."""
-    sources = [inspect.getsource(location_levels), inspect.getsource(merge)]
-    sources += [Path(m.__file__).read_text() for m in (dissolve, common, boundaries)]
+    """Hash of the code that writes the level files, which rebuild on a change."""
+    sources = [inspect.getsource(location_levels)]
+    sources += [Path(m.__file__).read_text() for m in (dissolve, common)]
     code = "".join(code_of(src) for src in sources) + MERGE_COLUMNS
     return hashlib.sha256(code.encode()).hexdigest()
 
 
-def merge() -> None:
-    """Write gov_adm1..4 from every location's cache and the EuroGeographics cache, each
-    level from the locations' dissolved levels, skipping a level whose inputs are unchanged."""
+def merged_digest() -> str:
+    """Hash of the code that writes the level files and merged layers."""
+    sources = [inspect.getsource(merge), Path(boundaries.__file__).read_text()]
+    code = levels_digest() + "".join(code_of(src) for src in sources)
+    return hashlib.sha256(code.encode()).hexdigest()
+
+
+def located() -> dict[str, tuple[str, int, str, str]]:
+    """key -> rows() entry of each location's original layer, agency configs before
+    EuroGeographics."""
     eg = rows(EG_CACHE, ["erm", "egm"])
     agency = rows(CACHE, ["gov"])
     if both := sorted(eg.keys() & agency.keys()):
         print(f"agency configs replace EuroGeographics for {both}")
-    found = {**eg, **agency}
-    sources = [found[k] for k in sorted(found)]
-    check_all(sources)
-    # Largest first, so the slowest locations don't start last.
+    return {**eg, **agency}
+
+
+def level_paths(iso3s: set[str], level: int) -> list[str]:
+    """The level files of those iso3s that reach level."""
+    found = located()
+    return [
+        str(level_files(Path(found[k][0]), level)[0])
+        for k in sorted(i.lower() for i in iso3s)
+        if k in found and found[k][1] >= level
+    ]
+
+
+def all_levels(sources: list[tuple[str, int, str, str]]) -> None:
+    """Run location_outputs for sources in parallel, largest first so the slowest start first."""
     biggest = sorted(sources, key=lambda s: Path(s[0]).stat().st_size, reverse=True)
     with ProcessPoolExecutor(LEVEL_WORKERS) as pool:
-        list(pool.map(partial(location_levels, threads=LEVEL_THREADS), biggest))
+        list(pool.map(partial(location_outputs, threads=LEVEL_THREADS), biggest))
+
+
+def location_outputs(
+    source: tuple[str, int, str, str], threads: int | None = None
+) -> None:
+    """One location's level files, then their dev tiles."""
+    location_levels(source, threads)
+    for level in range(source[1], 0, -1):
+        dev_tiles(Path(source[0]), level, threads)
+
+
+def merge(tiles_only: bool = False) -> None:
+    """Write gov_adm1..4 from every location's cache and the EuroGeographics cache, each
+    level from the locations' dissolved levels, skipping a level whose inputs are unchanged."""
+    found = located()
+    sources = [found[k] for k in sorted(found)]
+    check_all(sources)
+    all_levels(sources)
     for level in LEVELS:
         name = f"gov_adm{level}"
         inputs = [level_files(Path(s[0]), level) for s in sources if s[1] >= level]
-        state = [levels_digest()] + [
+        state = [merged_digest()] + [
             [str(f), f.stat().st_mtime] for pair in inputs for f in pair
         ]
         stamp = path_of(name).with_name(f".{name}.inputs.json")
+        # Tiles written without the parquet, which a full merge still rebuilds.
+        tiles_stamp = stamp.with_name(f".{name}.tiles.json")
+        done = [stamp, tiles_stamp] if tiles_only else [stamp]
         tiles = path_of(name).with_name(f"{name}_labels.pmtiles")
-        built = all(f.exists() for f in (tiles, stamp, path_of(name)))
-        if built and json.loads(stamp.read_text()) == state:
+        built = all(f.exists() for f in (tiles, path_of(name)))
+        if built and any(
+            s.exists() and json.loads(s.read_text()) == state for s in done
+        ):
             print(f"{name}: unchanged")
             continue
         stamp.unlink(missing_ok=True)
+        tiles_stamp.unlink(missing_ok=True)
         polygons = ", ".join(f"'{a}'" for a, _ in inputs)
         points = ", ".join(f"'{b}'" for _, b in inputs)
-        out = write_boundary(
+        select = (
             f"SELECT * FROM read_parquet([{polygons}], union_by_name = true) "
-            f"ORDER BY iso3, adm{level}_pcode",
-            name,
-            make_valid=False,
-            labels=False,
+            f"ORDER BY iso3, adm{level}_pcode"
         )
-        tile_points(
-            f"""SELECT o.* EXCLUDE (geometry), l.geometry FROM read_parquet('{out}') o
-            JOIN read_parquet([{points}], union_by_name = true) l
-            USING (iso3, adm{level}_pcode)""",
-            tiles,
-            f"{name}_labels",
-        )
-        stamp.write_text(json.dumps(state))
+        with tempfile.TemporaryDirectory(dir=DUCKDB_TMP.parent) as tmp:
+            con = connect()
+            if tiles_only:
+                out = Path(tmp) / f"{name}.parquet"
+                write_geoparquet(
+                    con,
+                    f"SELECT *, {hover_id_sql(level)} AS hover_id FROM ({select})",
+                    out,
+                )
+                tile_parquet(out, path_of(name, "pmtiles"), name)
+            else:
+                out = write_boundary(
+                    select,
+                    name,
+                    make_valid=False,
+                    id_sql=hover_id_sql(level),
+                    labels=False,
+                )
+            clash = con.execute(
+                f"SELECT count(*) - count(DISTINCT hover_id) FROM '{out}'"
+            ).fetchall()[0][0]
+            con.close()
+            if clash:
+                sys.exit(f"{name}: {clash} hover_id collisions")
+            tile_points(
+                f"""SELECT o.* EXCLUDE (geometry), l.geometry FROM read_parquet('{out}') o
+                JOIN read_parquet([{points}], union_by_name = true) l
+                USING (iso3, adm{level}_pcode)""",
+                tiles,
+                f"{name}_labels",
+            )
+        (tiles_stamp if tiles_only else stamp).write_text(json.dumps(state))
 
 
-def refresh_tables() -> None:
-    """Rewrite source_metadata and the gov rows of source_stats, which the explorer table reads."""
-    for module, argv in (("source_metadata", []), ("stats", ["--source", "gov"])):
+def refresh_tables(iso3s: set[str]) -> None:
+    """Rewrite source_metadata and the gov rows of iso3s in source_stats, which the explorer
+    table reads."""
+    stats = ["--source", "gov", *(a for i in sorted(iso3s) for a in ("--iso3", i))]
+    for module, argv in (("source_metadata", []), ("stats", stats)):
         name = f"cod_data.catalog.explorer.{module}"
         sys.argv = [name, *argv]
         runpy.run_module(name, run_name="__main__", alter_sys=True)
+
+
+def refresh_locations(iso3s: set[str]) -> None:
+    """Write iso3s' level files, dev tiles and table rows, leaving gov_adm1..4 stale."""
+    found = located()
+    built = [found[k] for k in sorted(i.lower() for i in iso3s) if k in found]
+    check_all(built)
+    all_levels(built)
+    refresh_tables({i for i in iso3s if i.lower() in found})
+    print(
+        "gov_adm1..4 are stale: gov --tiles rebuilds their tiles, a plain gov run all"
+    )
 
 
 def main() -> None:
@@ -528,11 +648,20 @@ def main() -> None:
     parser.add_argument("--only", help="Rebuild only these ISO3 codes, comma-separated")
     parser.add_argument("--refresh", action="store_true", help="Rebuild every location")
     parser.add_argument(
+        "--tiles",
+        action="store_true",
+        help="Rebuild only the global tiles of changed levels from the builds on disk",
+    )
+    parser.add_argument(
         "--cached",
         action="store_true",
         help="Build from stored copies of unchanged layers instead of refetching",
     )
     args = parser.parse_args()
+    if args.tiles:
+        if args.only or args.refresh or args.cached:
+            sys.exit("--tiles takes no other flag")
+        return merge(tiles_only=True)
     global USE_STORED
     USE_STORED = args.cached
     only = {c.strip().upper() for c in args.only.split(",")} if args.only else None
@@ -560,9 +689,10 @@ def main() -> None:
         except (*FAILURES, SystemExit) as e:
             failed[iso3] = str(e)
             print(f"{iso3}: failed, keeping its last build: {e}", file=sys.stderr)
-    merge()
     if only:
-        refresh_tables()
+        refresh_locations(only - failed.keys())
+    else:
+        merge()
     if failed:
         sys.exit(f"gov: {len(failed)} locations failed: {failed}")
 

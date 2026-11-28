@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from cod_data.catalog.common import BOUNDARY_SOURCES, connect, junk_filter, path_of
+from cod_data.catalog.explorer.gov import level_paths
 from cod_data.shared.geoparquet import TABLE_OPTIONS
 
 OUT = path_of("source_stats")
@@ -61,7 +62,14 @@ parser.add_argument(
     choices=[s.name for s in BOUNDARY_SOURCES],
     help="Recompute only these sources (repeatable), keeping the other sources' rows.",
 )
+parser.add_argument(
+    "--iso3",
+    action="append",
+    help="With --source gov, recompute only these locations (repeatable) from their level files.",
+)
 args = parser.parse_args()
+if args.iso3 and args.source != ["gov"]:
+    sys.exit("--iso3 needs --source gov")
 sources = [s for s in BOUNDARY_SOURCES if not args.source or s.name in args.source]
 
 STATS_DB.unlink(missing_ok=True)
@@ -72,20 +80,31 @@ con.execute(
 )
 if args.source and OUT.exists():
     names = ", ".join(f"'{s.name}'" for s in sources)
+    # With --iso3, the other gov locations' rows stay too.
+    others = (
+        f" OR iso3 NOT IN ({', '.join(repr(i) for i in args.iso3)})"
+        if args.iso3
+        else ""
+    )
     con.execute(
-        f"INSERT INTO stats SELECT * FROM read_parquet('{OUT}') WHERE source NOT IN ({names})"
+        f"INSERT INTO stats SELECT * FROM read_parquet('{OUT}') "
+        f"WHERE source NOT IN ({names}){others}"
     )
 created = False
 for src in sources:
     for level in src.levels:
-        file = path_of(f"{src.name}_adm{level}")
-        if not file.exists():
+        if args.iso3:
+            paths = level_paths(set(args.iso3), level)
+        else:
+            file = path_of(f"{src.name}_adm{level}")
+            paths = [str(file)] if file.exists() else []
+        if not paths:
             continue
         print(f"{src.name} adm{level}", file=sys.stderr)
         con.execute(f"""
             CREATE OR REPLACE TABLE units AS
             SELECT substr({src.iso3_field}, 1, 3) AS iso3, geometry
-            FROM read_parquet('{file}') {junk_filter(src, level)}
+            FROM read_parquet([{", ".join(f"'{p}'" for p in paths)}]) {junk_filter(src, level)}
             ORDER BY iso3
         """)
         con.execute(BASE)
