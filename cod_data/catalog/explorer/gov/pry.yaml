@@ -1,0 +1,20 @@
+authority: Instituto Nacional de Estadística (INE)
+producer: Instituto Nacional de Estadística (INE)
+host: government
+licence: Licencia de Uso de la Información Pública del Gobierno Paraguayo
+licence_url: null
+url: https://www.ine.gov.py/microdatos/cartografia-digital-2022.php
+# Census 2022 cartography; the archive's files are dated 2024-10-25.
+valid_from: 2024-10-25
+langs: [es]
+fetch: file
+layer: "https://www.ine.gov.py/microdatos/register/CARTOGRAFIA%20CENSAL%202022/CARTOGRAFIA%20CENSAL_GeoJSON/territorio.rar#Barrios Localidades Paraguay_2022"
+levels:
+  1: {code: DPTO, name: DPTO_DESC}
+  # The barrios layer spells one district two ways; the districts layer names each once.
+  2:
+    code: CLAVE
+    names:
+      layer: "https://www.ine.gov.py/microdatos/register/CARTOGRAFIA%20CENSAL%202022/CARTOGRAFIA%20CENSAL_GeoJSON/territorio.rar#Distritos Paraguay_2022"
+      name: DIST_DESC_
+  3: {code: CLAVE_BAR, name: BARLO_DESC}
