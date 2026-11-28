@@ -1,0 +1,23 @@
+authority: Ministry of Data and Statistics
+producer: Ministry of Data and Statistics
+host: government
+licence: data.go.kr, no restriction on use
+licence_url: https://www.data.go.kr/data/15129688/fileData.do
+url: https://www.data.go.kr/data/15129688/fileData.do
+valid_from: 2025-06-30
+langs: [ko]
+fetch: file
+# SGIS 2025 Q2 boundaries; each half-yearly release gets a new atchFileId.
+layer: https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=FILE_000000003681593&fileDetailSn=1#bnd_dong_00_2025_2Q
+levels:
+  1:
+    code: substr(ADM_CD, 1, 2)
+    names:
+      layer: https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=FILE_000000003681593&fileDetailSn=1#bnd_sido_00_2025_2Q
+      name: SIDO_NM
+  2:
+    code: substr(ADM_CD, 1, 5)
+    names:
+      layer: https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=FILE_000000003681593&fileDetailSn=1#bnd_sigungu_00_2025_2Q
+      name: SIGUNGU_NM
+  3: {code: ADM_CD, name: ADM_NM}

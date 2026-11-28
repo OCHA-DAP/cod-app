@@ -3,48 +3,48 @@ DZA,Algeria,Northern Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) fo
 EGY,Egypt,Northern Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 ESH,Western Sahara,Northern Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 LBY,Libya,Northern Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
-MAR,Morocco,Northern Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
+MAR,Morocco,Northern Africa,not_found,,,,,,,HCP publishes no boundary download found by search; HCP's boundaries reach HDX as the COD (2023 GDB). No geoportal found.
 SDN,Sudan,Northern Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
-TUN,Tunisia,Northern Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
+TUN,Tunisia,Northern Africa,candidate,Institut National de la Statistique (INS),,,,,,"HDX COD (2022) cites INS live geoservices; dataportal.ins.tn does not answer from this machine. 2023 redelimitation set 24 governorates, 275 delegations, 2,085 imadas; no download of it found."
 AGO,Angola,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 ATF,French Southern Territories,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 BDI,Burundi,Sub-Saharan Africa,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
-BEN,Benin,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
+BEN,Benin,Sub-Saharan Africa,not_found,,,,,,,"Search found no INStaD or IGN download; 545 arrondissements are set by law (Loi 2013-05). Only COD, commercial and old academic copies."
 BFA,Burkina Faso,Sub-Saharan Africa,not_found,,,,,,,"adminbfdatahub 'Burkina Faso Region Boundaries 2021' is served from Esri's own org (P3ePLMYs2RVChkJx, same as esri_dm). No government layer found."
 BWA,Botswana,Sub-Saharan Africa,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
 CAF,Central African Republic,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
-CIV,Côte d’Ivoire,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
+CIV,Côte d’Ivoire,Sub-Saharan Africa,not_found,,,,,,,"No INS or CNTIG download found by search; CNTIG boundaries reach HDX as the COD (2018, 2022). Sous-prefecture layer on UNEP MapX has no licence."
 CMR,Cameroon,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 COD,Democratic Republic of the Congo,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 COG,Congo,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 COM,Comoros,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
-CPV,Cabo Verde,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
+CPV,Cabo Verde,Sub-Saharan Africa,not_found,,,,,,,Search found no INE Cabo Verde or IDE boundary download; only COD and commercial copies.
 DJI,Djibouti,Sub-Saharan Africa,candidate,Institut National de la Statistique de Djibouti (INSD),https://services8.arcgis.com/HtepzcVMfJyVqeRI/arcgis/rest/services/Administrative_Boundaries/FeatureServer/0,arcgis,1 region,,,"INSD account (Aomar_insd), 5 regions with COD-style ADM1_PCODE (DJ01-DJ05), edited 2019. Looks like the COD republished; adds little. Not configured."
 ERI,Eritrea,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
-ETH,Ethiopia,Sub-Saharan Africa,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
+ETH,Ethiopia,Sub-Saharan Africa,not_found,,,,,,,"Ethiopia.GeoPortal ArcGIS account credits ethiopia.humanitarianresponse.info (OCHA), so a COD copy. No government publisher found."
 GAB,Gabon,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
-GHA,Ghana,Sub-Saharan Africa,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
+GHA,Ghana,Sub-Saharan Africa,candidate,Ghana Statistical Service (via data.gov.gh),https://data.gov.gh/dataset/shapefiles-all-districts-ghana-2012-216-districts,file,,,,"data.gov.gh holds 110, 170 and 216-district (2012) sets. None matches the 261 districts in force; no current GSS download found. Old editions not configured."
 GIN,Guinea,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 GMB,Gambia,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 GNB,Guinea-Bissau,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 GNQ,Equatorial Guinea,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 IOT,British Indian Ocean Territory,Sub-Saharan Africa,none,,,,,,,No subnational administrative units.
-KEN,Kenya,Sub-Saharan Africa,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
+KEN,Kenya,Sub-Saharan Africa,not_found,,,,,,,Search found no KNBS or IEBC ward download (IEBC holds the boundary files and shares on request). Only COD and third-party copies.
 LBR,Liberia,Sub-Saharan Africa,candidate,Liberia Institute of Statistics and Geo-Information Services (LISGIS),,browser,"1 county, 2 district, 3 clan",,,"olugbile_LISGIS on ArcGIS Online owns Liberia Counties, Districts and Clans feature services (services9.arcgis.com/decAndzhnLgWCn9r), all returning Token Required (499). Not public; user to ask LISGIS."
 LSO,Lesotho,Sub-Saharan Africa,not_found,,,,,,,MAFS_ADMIN layer is FAO GAUL. Other Lesotho layers are personal uploads.
-MDG,Madagascar,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
+MDG,Madagascar,Sub-Saharan Africa,not_found,,,,,,,Search found no FTM or INSTAT download; BNGRC levels 0-4 reach HDX as the COD (2025).
 MLI,Mali,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 MOZ,Mozambique,Sub-Saharan Africa,configured,Instituto Nacional de Estatística (INE),https://www.mozgis.gov.mz/server/rest/services/Data/UnidadesAdministrativasCenso2017/FeatureServer/3,arcgis,"1, 2, 3",,,
 MRT,Mauritania,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
-MUS,Mauritius,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
-MWI,Malawi,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
+MUS,Mauritius,Sub-Saharan Africa,not_found,,,,,,,Search found no Statistics Mauritius boundary download; IPUMS holds 1990-2011 MVCA census boundaries.
+MWI,Malawi,Sub-Saharan Africa,not_found,,,,,,,Search found only the NSO COD on HDX (2018 and 2023 edge-matched) and copies; no NSO-hosted download.
 MYT,Mayotte,Sub-Saharan Africa,eurogeographics,,,,,,,
 NAM,Namibia,Sub-Saharan Africa,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
 NER,Niger,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
-NGA,Nigeria,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
+NGA,Nigeria,Sub-Saharan Africa,not_found,,,,,,,"Search found no OSGOF, NPC or INEC download; OSGOF boundaries reach HDX as the COD (2025). GRID3 operational wards cover 24 states only."
 REU,Réunion,Sub-Saharan Africa,eurogeographics,,,,,,,
 RWA,Rwanda,Sub-Saharan Africa,configured,National Institute of Statistics of Rwanda (NISR),https://services5.arcgis.com/deNm5epdmeZgcm16/arcgis/rest/services/Cell_Boundary_2022_/FeatureServer/2,arcgis,"1 province, 2 district, 3 sector, 4 cell",,,"NISR_Publisher ArcGIS Online: Sector (416), Cell (2148) and Village (14823) Boundary 2022, nested ids. Village layer available as a 5th level. Landlocked."
-SEN,Senegal,Sub-Saharan Africa,not_found,Agence Nationale de la Statistique et de la Démographie (ANSD),,,,,,"ANSD_SENEGAL ArcGIS Online services are thematic (CartePopulationSenegal2013, SDG indicators). No boundary layer found."
+SEN,Senegal,Sub-Saharan Africa,candidate,"Agence Nationale de l'Aménagement du Territoire (ANAT), Géo Sénégal",http://www.basegeoweb.gouv.sn/arcgis/rest/services/vecteur/BaseGeo_200K_WMS/MapServer,arcgis,,,,"Base de données géospatiales prioritaires (1:50,000, 1:200,000, 1:1,000,000; v1.0.0 2014) holds Département, Arrondissement and Commune features. ArcGIS server basegeoweb.gouv.sn does not answer from this machine (2026-11-28); user to check. Licence: free non-exclusive (licence_bdgp_senegal_v1-4.pdf). 2014 edition predates later communes."
 SHN,Saint Helena,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found no St Helena Government layer. Its three parts (Saint Helena, Ascension, Tristan da Cunha) and St Helena's districts would be the levels."
 SLE,Sierra Leone,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 SOM,Somalia,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
@@ -55,7 +55,7 @@ SYC,Seychelles,Sub-Saharan Africa,not_found,,,,,,,CentreforGIS_Seychelles distri
 TCD,Chad,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 TGO,Togo,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 TZA,United Republic of Tanzania,Sub-Saharan Africa,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
-UGA,Uganda,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
+UGA,Uganda,Sub-Saharan Africa,candidate,Uganda Bureau of Statistics (UBOS),https://ubos.geo-solutions.it/layers/geonode:uganda_districts_2018,,,,,UBOS GeoNode (hosted by GeoSolutions) cited by UNEP for 128 districts as at July 2018. Host does not answer from this machine (2026-11-28); user to check. No newer UBOS release found online.
 ZAF,South Africa,Sub-Saharan Africa,configured,Municipal Demarcation Board,https://services7.arcgis.com/oeoyTUJC8HEeYsRB/arcgis/rest/services/MDB_L_ocal_Municipalities_2026/FeatureServer/0,arcgis,"1 province, 2 district, 3 local municipality",,,"Local Municipalities 2026 (dated 2026-11-04) from the MDB data portal, 213 rows. Older editions 2011, 2016, 2021 also served. Provinces carry no code."
 ZMB,Zambia,Sub-Saharan Africa,candidate,"Survey Department, Electoral Commission, Central Statistical Office, Local Government and Housing (NSDI Zambia)",https://services9.arcgis.com/ZNWWwa7zEkUIYLEA/arcgis/rest/services/Zambia_Districts/FeatureServer,arcgis,"1 province, 2 district",,,"NSDI Zambia Districts 2020 (1:10,000, 10 provinces, 116 districts) and Provinces 2020, credited to the Government of Zambia institutions, hosted by GRID3 (creator_account). Partner host needs an endorsement URL before configuring."
 ZWE,Zimbabwe,Sub-Saharan Africa,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
@@ -67,7 +67,7 @@ BES,"Bonaire, Sint Eustatius and Saba",Latin America and the Caribbean,not_found
 BHS,Bahamas,Latin America and the Caribbean,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 BLM,Saint Barthélemy,Latin America and the Caribbean,eurogeographics,,,,,,,
 BLZ,Belize,Latin America and the Caribbean,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
-BOL,Bolivia (Plurinational State of),Latin America and the Caribbean,candidate,Ministerio de la Presidencia (SIOT); GeoBolivia (Vicepresidencia),,,"1 departamento, 2 provincia, 3 municipio",,,Lead: DS 5050 (2023) approved the inter- and intra-departmental limits layer in the SIOT. GeoBolivia's 2019 package (bol_adm_GeoBolivia_2019) exists. No live service URL confirmed.
+BOL,Bolivia (Plurinational State of),Latin America and the Caribbean,candidate,Ministerio de la Presidencia (SIOT); GeoBolivia (Vicepresidencia),,,"1 departamento, 2 provincia, 3 municipio",,,Lead: DS 5050 (2023) approved the inter- and intra-departmental limits layer in the SIOT. GeoBolivia's 2019 package (bol_adm_GeoBolivia_2019) exists. No live service URL confirmed. GeoBolivia geo.gob.bo WFS also does not answer from this machine.
 BRA,Brazil,Latin America and the Caribbean,configured,Instituto Brasileiro de Geografia e Estatística (IBGE),https://geoftp.ibge.gov.br/organizacao_do_territorio/malhas_territoriais/malhas_municipais/municipio_2025/Brasil/BR_Municipios_2025.zip,file,"1 state, 2 municipality",no written terms found,no,"Malha municipal 2025, the newest. Keeps the Lagoa Mirim and Lagoa dos Patos operational areas as served. No unclipped IBGE product."
 BRB,Barbados,Latin America and the Caribbean,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 BVT,Bouvet Island,Latin America and the Caribbean,none,,,,,,,No subnational administrative units.
@@ -88,7 +88,7 @@ GUF,French Guiana,Latin America and the Caribbean,eurogeographics,,,,,,,
 GUY,Guyana,Latin America and the Caribbean,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 HND,Honduras,Latin America and the Caribbean,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 HTI,Haiti,Latin America and the Caribbean,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
-JAM,Jamaica,Latin America and the Caribbean,candidate,Statistical Institute of Jamaica (STATIN),,,1 parish,,,Lead: rricketts_GOJ publishes JAMAICA 2022 ED and COMMUNITIES (preliminary) feature services (services6.arcgis.com/3R3y1KXaPJ9BFnsU). Parish layer not found; esri_dm parish layers are Esri commercial.
+JAM,Jamaica,Latin America and the Caribbean,candidate,Statistical Institute of Jamaica (STATIN),https://services6.arcgis.com/3R3y1KXaPJ9BFnsU/arcgis/rest/services/2022_Jamaica_Population_EDs_WFL1/FeatureServer/0,arcgis,1 parish (from ED_ID digits 1-2 and PARISH),,,"STATIN 2022 census EDs (6,611, with PARISH and 7-digit ED_ID) in the GOJ ArcGIS org would dissolve to 14 parishes, but the licence forbids redistribution without STATIN permission. Alternative: Electoral Office ECJWEB_MAP/FeatureServer/5 (EOJ_BRP_2008 Parish), 14 parishes by name only, no licence stated, plus a 'PARISH BOUNDARY ANOMALY' layer. Neither configured; user to decide."
 KNA,Saint Kitts and Nevis,Latin America and the Caribbean,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 LCA,Saint Lucia,Latin America and the Caribbean,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 MAF,Saint Martin (French Part),Latin America and the Caribbean,eurogeographics,,,,,,,
@@ -124,21 +124,21 @@ UZB,Uzbekistan,Central Asia,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) fo
 CHN,China,Eastern Asia,todo,,,,,,,Not researched: national products include areas under dispute. Left for the user to decide scope.
 HKG,"China, Hong Kong Special Administrative Region",Eastern Asia,configured,Home Affairs Department,https://www.had.gov.hk/psi/hong-kong-administrative-boundaries/hksar_18_district_boundary.json,file,1 district,,,"HAD 18 District Council districts (DATA.GOV.HK, 2025-11-14), extend into the sea (2755 km2 vs about 1106 km2 land). Census and Statistics Department DCD boundaries 2001-2021 also served."
 JPN,Japan,Eastern Asia,configured,"Ministry of Land, Infrastructure, Transport and Tourism (MLIT)",https://nlftp.mlit.go.jp/ksj/gml/data/N03/N03-2025/N03-20250101_GML.zip,file,"1 prefecture, 2 municipality or ward",National Land Numerical Information terms,no,N03 2025. Designated-city wards are units. Unassigned land (所属未定地) carries XX000 prefecture codes. Also holds the villages of the area under the Kuril dispute as served. e-Stat census boundaries are the alternative (also clipped).
-KOR,Republic of Korea,Eastern Asia,candidate,Statistics Korea (SGIS),https://sgis.kostat.go.kr,,"1 sido, 2 sigungu, 3 eupmyeondong",,,Boundary downloads need an SGIS login or API key. NGII/V-World also needs a key. Needs a key from the user.
+KOR,Republic of Korea,Eastern Asia,configured,Ministry of Data and Statistics (SGIS),https://www.data.go.kr/data/15129688/fileData.do,file,"1 sido, 2 sigungu, 3 dong",,,"SGIS 2025 Q2 boundaries (17/252/3559) from data.go.kr fileDownload.do, no key needed. Clipped to the coast (100,804 km2); unclipped NGII/V-World needs a key. Each half-yearly release gets a new atchFileId (next 2027-02-01). Download is a 269 MB zip with statistics; server ignores If-Modified-Since."
 MAC,"China, Macao Special Administrative Region",Eastern Asia,candidate,,,browser,,,,data.gov.mo is a JS app; search not reachable by script. User to check for DSCC parish (freguesia) boundaries.
 MNG,Mongolia,Eastern Asia,not_found,,,,,,,ArcGIS Online copies of the NSO-sourced COD (mng_admbnda_adm2_nso_20201019) and personal uploads only.
 PRK,Democratic People's Republic of Korea,Eastern Asia,not_found,,,,,,,No public government source reachable.
 BRN,Brunei Darussalam,South-eastern Asia,not_found,,,,,,,Mukim layers on ArcGIS Online belong to NiAT Sdn Bhd (private company). No government publisher found.
 IDN,Indonesia,South-eastern Asia,configured,Badan Informasi Geospasial (BIG),https://geoservices.big.go.id/rbi/rest/services/BATASWILAYAH/BATAS_KECAMATAN_AR/MapServer/0,arcgis,"1 provinsi, 2 kabupaten/kota, 3 kecamatan",,,"BIG Batas Wilayah 2026-06-12 (1:10K kecamatan, 7285 with TIPADM 3). 147 TIPADM 999 rows (Area Tidak Terdefinisi) left out. Also served: BATAS_KABKOTA_AR 1:50K (541 rows incl. 21 province-level islands per Kepmendagri 300.2.2-2340/2025), BATAS_DESAKEL_AR villages. Coastline-clipped."
 KHM,Cambodia,South-eastern Asia,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
-LAO,Lao People's Democratic Republic,South-eastern Asia,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
+LAO,Lao People's Democratic Republic,South-eastern Asia,candidate,National Geographic Department (NGD),https://gis.cde.unibe.ch/gis/rest/services/Hosted/laos_2015_district_boundary/FeatureServer,arcgis,"1 province, 2 district",,,"NGD 2015 province and district layers (also 2005, 2011 villages) hosted by the University of Bern CDE for the Lao DECIDE/K4D platform. Partner host needs an endorsement URL; 2015 edition predates later district changes."
 MMR,Myanmar,South-eastern Asia,not_found,,,,,,,"ArcGIS Online layers from mimuwebgis (MIMU, a UN unit), not a government publisher."
 MYS,Malaysia,South-eastern Asia,candidate,Department of Survey and Mapping Malaysia (JUPEM); Department of Statistics Malaysia (DOSM),https://www.mygeoportal.gov.my,file,"1 state, 2 district",,,No open boundary file found. MyGeoportal (JUPEM) needs registration. OpenDOSM publishes district tables (160 districts) without geometry; its dashboard maps may load a GeoJSON worth inspecting in a browser.
 PHL,Philippines,South-eastern Asia,candidate,Philippine Statistics Authority (PSA); NAMRIA,https://psa.gov.ph/classification/psgc,browser,"1 region, 2 province, 3 city/municipality, 4 barangay",,,psa.gov.ph returns 403 to scripts (gov_browser path; user to check). NAMRIA Geoportal (www.geoportal.gov.ph) is a JS app with no public ArcGIS REST at /arcgis/rest/services.
-SGP,Singapore,South-eastern Asia,candidate,Urban Redevelopment Authority (URA),https://data.gov.sg/datasets/d_8594ae9ff96d0c708bc2af633048edfb/view,datagovsg,"1 region, 2 planning area, 3 subzone",Singapore Open Data Licence,no,"Master Plan 2019 Subzone Boundary (No Sea) GeoJSON with REGION_N, PLN_AREA_N, SUBZONE_N. data.gov.sg poll-download returns a signed URL valid 1 hour, so it needs a small fetcher that calls the API first. Check for a with-sea version."
+SGP,Singapore,South-eastern Asia,candidate,Urban Redevelopment Authority (URA),https://data.gov.sg/datasets/d_8594ae9ff96d0c708bc2af633048edfb/view,datagovsg,"1 region, 2 planning area, 3 subzone",Singapore Open Data Licence,no,"URA Master Plan 2019 Subzone Boundary (No Sea) GeoJSON (collection 1749, updated 2025-12-03) with REGION_N, PLN_AREA_N, SUBZONE_N; Singapore Open Data Licence. No with-sea version on data.gov.sg (collections 1749 and 2104 hold No Sea only). These are URA planning units. data.gov.sg poll-download returns a signed URL valid 1 hour, so it needs a small fetcher that calls the API first: user to decide."
 THA,Thailand,South-eastern Asia,candidate,Royal Thai Survey Department (RTSD); Department of Provincial Administration (DOPA),,browser,"1 changwat, 2 amphoe, 3 tambon",,,"data.go.th CKAN API returns 403 to scripts (gov_browser path; user to check for DOPA or RTSD tambon boundaries). No open RTSD, DOPA or GISTDA download found by search."
 TLS,Timor-Leste,South-eastern Asia,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
-VNM,Viet Nam,South-eastern Asia,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
+VNM,Viet Nam,South-eastern Asia,not_found,,,,,,,No ministry (MAE) commune download found for the 2025 34-province reform; boundary records due by 2026-12-31. Only community copies.
 AFG,Afghanistan,Southern Asia,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 BGD,Bangladesh,Southern Asia,not_found,Bangladesh Bureau of Statistics (BBS),,,"1 division, 2 district, 3 upazila, 4 union",,,"No open BBS, LGED or Survey of Bangladesh download or service found. Copies credited to BBS circulate via HDX and the CRAN bangladesh package."
 BTN,Bhutan,Southern Asia,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
@@ -182,21 +182,21 @@ EST,Estonia,Northern Europe,eurogeographics,,,,,,,
 FIN,Finland,Northern Europe,eurogeographics,,,,,,,
 FRO,Faroe Islands,Northern Europe,eurogeographics,,,,,,,
 GBR,United Kingdom of Great Britain and Northern Ireland,Northern Europe,eurogeographics,,,,,,,
-GGY,Guernsey,Northern Europe,candidate,EuroGeographics,,eurogeographics,,,,ERM has PolbndA rows for this ICC but the gov output has none. Check why ERM drops it before looking for a national source.
-IMN,Isle of Man,Northern Europe,candidate,EuroGeographics,,eurogeographics,,,,ERM has PolbndA rows for this ICC but the gov output has none. Check why ERM drops it before looking for a national source.
+GGY,Guernsey,Northern Europe,not_found,EuroGeographics,,eurogeographics,,,,ERM holds the outline only (every SHN code UNK). ArcGIS Online sweep found no agency layer.
+IMN,Isle of Man,Northern Europe,not_found,EuroGeographics,,eurogeographics,,,,ERM holds the outline only (every SHN code UNK). ArcGIS Online sweep found no agency layer.
 IRL,Ireland,Northern Europe,eurogeographics,,,,,,,
 ISL,Iceland,Northern Europe,eurogeographics,,,,,,,
-JEY,Jersey,Northern Europe,candidate,EuroGeographics,,eurogeographics,,,,ERM has PolbndA rows for this ICC but the gov output has none. Check why ERM drops it before looking for a national source.
+JEY,Jersey,Northern Europe,candidate,Government of Jersey (Jersey Mapping Service),,eurogeographics,,,,"ERM holds the outline only. Parish boundaries are sold through Digimap (Jersey); opendata.gov.je (OGL Jersey) does not answer from this machine, user to check for a free parish layer (Bridging Island Plan data is free)."
 LTU,Lithuania,Northern Europe,eurogeographics,,,,,,,
 LVA,Latvia,Northern Europe,eurogeographics,,,,,,,
 NOR,Norway,Northern Europe,eurogeographics,,,,,,,
 SJM,Svalbard and Jan Mayen Islands,Northern Europe,eurogeographics,,,,,,,
 SWE,Sweden,Northern Europe,eurogeographics,,,,,,,
 ALB,Albania,Southern Europe,candidate,EuroGeographics,,eurogeographics,,,,"ERM has 9 and EGM 28 PolbndA rows for AL but neither reaches the gov output (EGM.only is BA, GL, RS). User to decide."
-AND,Andorra,Southern Europe,candidate,EuroGeographics,,eurogeographics,,,,ERM has PolbndA rows for this ICC but the gov output has none. Check why ERM drops it before looking for a national source.
+AND,Andorra,Southern Europe,not_found,EuroGeographics,,eurogeographics,,,,ERM holds the outline only. Govern d'Andorra (Ordenament Territorial) holds parish maps; no open download found. 7 parishes.
 BIH,Bosnia and Herzegovina,Southern Europe,eurogeographics,,,,,,,
 ESP,Spain,Southern Europe,eurogeographics,,,,,,,
-GIB,Gibraltar,Southern Europe,candidate,EuroGeographics,,eurogeographics,,,,ERM has PolbndA rows for this ICC but the gov output has none. Check why ERM drops it before looking for a national source.
+GIB,Gibraltar,Southern Europe,not_found,EuroGeographics,,eurogeographics,,,,ERM holds the outline only (every SHN code UNK). ArcGIS Online sweep found no agency layer.
 GRC,Greece,Southern Europe,eurogeographics,,,,,,,
 HRV,Croatia,Southern Europe,eurogeographics,,,,,,,
 ITA,Italy,Southern Europe,eurogeographics,,,,,,,
@@ -204,10 +204,10 @@ MKD,North Macedonia,Southern Europe,eurogeographics,,,,,,,
 MLT,Malta,Southern Europe,eurogeographics,,,,,,,
 MNE,Montenegro,Southern Europe,candidate,EuroGeographics,,eurogeographics,,,,"EuroGlobalMap has 3 PolbndA rows for ME, unused because EGM.only is BA, GL, RS. Adding ME to EGM.only is a one-line change for the user to decide."
 PRT,Portugal,Southern Europe,eurogeographics,,,,,,,
-SMR,San Marino,Southern Europe,candidate,EuroGeographics,,eurogeographics,,,,ERM has PolbndA rows for this ICC but the gov output has none. Check why ERM drops it before looking for a national source.
+SMR,San Marino,Southern Europe,not_found,EuroGeographics,,eurogeographics,,,,ERM holds the outline only. Castelli limits are set in Annex A of law 158/2020 (cartography); no UGRAA download found.
 SRB,Serbia,Southern Europe,eurogeographics,,,,,,,
 SVN,Slovenia,Southern Europe,eurogeographics,,,,,,,
-VAT,Holy See,Southern Europe,candidate,EuroGeographics,,eurogeographics,,,,ERM has PolbndA rows for this ICC but the gov output has none. Check why ERM drops it before looking for a national source.
+VAT,Holy See,Southern Europe,not_found,EuroGeographics,,eurogeographics,,,,ERM holds the outline only (every SHN code UNK). ArcGIS Online sweep found no agency layer.
 AUT,Austria,Western Europe,eurogeographics,,,,,,,
 BEL,Belgium,Western Europe,eurogeographics,,,,,,,
 CHE,Switzerland,Western Europe,eurogeographics,,,,,,,
@@ -215,7 +215,7 @@ DEU,Germany,Western Europe,eurogeographics,,,,,,,
 FRA,France,Western Europe,eurogeographics,,,,,,,
 LIE,Liechtenstein,Western Europe,eurogeographics,,,,,,,
 LUX,Luxembourg,Western Europe,eurogeographics,,,,,,,
-MCO,Monaco,Western Europe,candidate,EuroGeographics,,eurogeographics,,,,ERM has PolbndA rows for this ICC but the gov output has none. Check why ERM drops it before looking for a national source.
+MCO,Monaco,Western Europe,not_found,EuroGeographics,,eurogeographics,,,,ERM holds the outline only (every SHN code UNK). ArcGIS Online sweep found no agency layer.
 NLD,Netherlands (Kingdom of the),Western Europe,eurogeographics,,,,,,,
 AUS,Australia,Australia and New Zealand,configured,Australian Bureau of Statistics,https://geo.abs.gov.au/arcgis/rest/services/ASGS2026/LGA/FeatureServer/0,arcgis,"1 state, 2 LGA",CC BY 4.0,no,ASGS Edition 4 (2026). Geoscape LGAs on data.gov.au are also coastline-clipped. Jervis Bay left out: it shares the Unincorporated OT LGA with Norfolk Island.
 CCK,Cocos (Keeling) Islands,Australia and New Zealand,configured,Australian Bureau of Statistics,https://geo.abs.gov.au/arcgis/rest/services/ASGS2026/LGA/FeatureServer/0,arcgis,1 shire,CC BY 4.0,no,LGA 51860.
@@ -226,7 +226,7 @@ NZL,New Zealand,Australia and New Zealand,configured,Stats NZ,https://services2.
 FJI,Fiji,Melanesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
 NCL,New Caledonia,Melanesia,configured,Gouvernement de la Nouvelle-Calédonie (DITTT),https://sig-public.gouv.nc/plateforme_telechargement/BDADMINNC.zip,file,1 province,,,"BDADMIN-NC FileGDB: CLIP_PROVINCE_MARITIME (3 provinces, extends into the lagoon, 39.6k km2 vs 18.3k land). COMMUNES (33, land, code_com) and CLIP_COMMUNE_MARITIME (33, no code) also served. Communes left out: Poya lies in two provinces."
 PNG,Papua New Guinea,Melanesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
-SLB,Solomon Islands,Melanesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
+SLB,Solomon Islands,Melanesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser. ArcGIS Online: MECDM (Geospatial@mecdm) publishes Western Province only."
 VUT,Vanuatu,Melanesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
 FSM,Micronesia (Federated States of),Micronesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
 GUM,Guam,Micronesia,configured,U.S. Census Bureau,https://www2.census.gov/geo/tiger/TIGER2025/COUSUB/tl_2025_66_cousub.zip,file,1 village,Public domain,partly,County subdivisions; the undefined water row 00000 is dropped.

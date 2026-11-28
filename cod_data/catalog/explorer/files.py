@@ -18,6 +18,8 @@ from cod_data.shared.geoparquet import CRS, GPIO_OPTIONS, write_geoparquet
 
 SPATIAL = (".shp", ".gpkg", ".geojson", ".json", ".gdb")
 RAR = b"Rar!\x1a\x07"
+# Name lookups read other layers of the same archive; download it once per run.
+FETCHED: set[str] = set()
 
 
 def source(local: Path, layer_name: str, tmp: Path) -> tuple[Path, str | None]:
@@ -58,7 +60,9 @@ def fetch_file(name: str, layer: str, out: Path, where: str = "1=1") -> Path:
     # Agencies reuse file names across URLs (IGN serves every layer as .../shp).
     digest = hashlib.sha1(url.encode()).hexdigest()[:12]
     local = DOWNLOADS / "files" / f"{digest}_{Path(urlsplit(url).path).name}"
-    http.download(url, local, refresh=True)
+    if url not in FETCHED:
+        http.download(url, local, refresh=True)
+        FETCHED.add(url)
     out.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=out.parent, prefix=".") as tmp:
         src, src_layer = source(local, layer_name, Path(tmp))
