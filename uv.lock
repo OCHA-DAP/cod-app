@@ -580,6 +580,7 @@ dependencies = [
     { name = "pyyaml" },
     { name = "tenacity" },
     { name = "topo-tools" },
+    { name = "truststore" },
     { name = "tylertoo" },
 ]
 
@@ -594,6 +595,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0.4" },
     { name = "tenacity", specifier = ">=9.2.1" },
     { name = "topo-tools", specifier = ">=0.26.2" },
+    { name = "truststore", specifier = ">=0.10.5" },
     { name = "tylertoo", specifier = ">=0.8.0" },
 ]
 

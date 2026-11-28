@@ -3,11 +3,15 @@
 import sys
 from pathlib import Path
 
+import truststore
 from geoparquet_io.core.arcgis import convert_arcgis_to_geoparquet, get_layer_info
 
 from cod_data.catalog.common import connect
 from cod_data.catalog.explorer.boundaries import DOWNLOADS, write_boundary
 from cod_data.shared.geoparquet import GPIO_OPTIONS
+
+# geoparquet-io's httpx trusts only certifi, which lacks newer roots such as ISRG Root YR.
+truststore.inject_into_ssl()
 
 
 def fetch_layer(
