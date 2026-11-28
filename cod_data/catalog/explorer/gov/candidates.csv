@@ -30,7 +30,7 @@ GNB,Guinea-Bissau,Sub-Saharan Africa,todo,,,,,,,
 GNQ,Equatorial Guinea,Sub-Saharan Africa,todo,,,,,,,
 IOT,British Indian Ocean Territory,Sub-Saharan Africa,todo,,,,,,,
 KEN,Kenya,Sub-Saharan Africa,todo,,,,,,,
-LBR,Liberia,Sub-Saharan Africa,todo,,,,,,,
+LBR,Liberia,Sub-Saharan Africa,candidate,Liberia Institute of Statistics and Geo-Information Services (LISGIS),,browser,"1 county, 2 district, 3 clan",,,"olugbile_LISGIS on ArcGIS Online owns Liberia Counties, Districts and Clans feature services (services9.arcgis.com/decAndzhnLgWCn9r), all returning Token Required (499). Not public; user to ask LISGIS."
 LSO,Lesotho,Sub-Saharan Africa,todo,,,,,,,
 MDG,Madagascar,Sub-Saharan Africa,todo,,,,,,,
 MLI,Mali,Sub-Saharan Africa,todo,,,,,,,
@@ -43,15 +43,15 @@ NAM,Namibia,Sub-Saharan Africa,todo,,,,,,,
 NER,Niger,Sub-Saharan Africa,todo,,,,,,,
 NGA,Nigeria,Sub-Saharan Africa,todo,,,,,,,
 REU,Réunion,Sub-Saharan Africa,eurogeographics,,,,,,,
-RWA,Rwanda,Sub-Saharan Africa,todo,,,,,,,
-SEN,Senegal,Sub-Saharan Africa,todo,,,,,,,
+RWA,Rwanda,Sub-Saharan Africa,configured,National Institute of Statistics of Rwanda (NISR),https://services5.arcgis.com/deNm5epdmeZgcm16/arcgis/rest/services/Cell_Boundary_2022_/FeatureServer/2,arcgis,"1 province, 2 district, 3 sector, 4 cell",,,"NISR_Publisher ArcGIS Online: Sector (416), Cell (2148) and Village (14823) Boundary 2022, nested ids. Village layer available as a 5th level. Landlocked."
+SEN,Senegal,Sub-Saharan Africa,not_found,Agence Nationale de la Statistique et de la Démographie (ANSD),,,,,,"ANSD_SENEGAL ArcGIS Online services are thematic (CartePopulationSenegal2013, SDG indicators). No boundary layer found."
 SHN,Saint Helena,Sub-Saharan Africa,todo,,,,,,,
 SLE,Sierra Leone,Sub-Saharan Africa,todo,,,,,,,
 SOM,Somalia,Sub-Saharan Africa,todo,,,,,,,
 SSD,South Sudan,Sub-Saharan Africa,todo,,,,,,,
 STP,Sao Tome and Principe,Sub-Saharan Africa,todo,,,,,,,
 SWZ,Eswatini,Sub-Saharan Africa,todo,,,,,,,
-SYC,Seychelles,Sub-Saharan Africa,todo,,,,,,,
+SYC,Seychelles,Sub-Saharan Africa,not_found,,,,,,,CentreforGIS_Seychelles district_islands returns no layers. Other Seychelles district layers on ArcGIS Online are personal uploads.
 TCD,Chad,Sub-Saharan Africa,todo,,,,,,,
 TGO,Togo,Sub-Saharan Africa,todo,,,,,,,
 TZA,United Republic of Tanzania,Sub-Saharan Africa,todo,,,,,,,
@@ -76,7 +76,7 @@ COL,Colombia,Latin America and the Caribbean,candidate,Departamento Administrati
 CRI,Costa Rica,Latin America and the Caribbean,candidate,Instituto Geográfico Nacional (SNIT),https://www.snitcr.go.cr,wfs,"1 provincia, 2 cantón, 3 distrito",,,SNIT WFS (geos.snitcr.go.cr) and www.snitcr.go.cr time out from this machine (no HTTP response). Official DTA declared by DE 44882-MGP (Jan 2025). User to check access.
 CUB,Cuba,Latin America and the Caribbean,todo,,,,,,,
 CUW,Curaçao,Latin America and the Caribbean,todo,,,,,,,
-CYM,Cayman Islands,Latin America and the Caribbean,todo,,,,,,,
+CYM,Cayman Islands,Latin America and the Caribbean,not_found,,,,,,,"ArcGIS Online search finds only esri_dm (Esri commercial) boundaries, no government layer."
 DMA,Dominica,Latin America and the Caribbean,todo,,,,,,,
 DOM,Dominican Republic,Latin America and the Caribbean,not_found,Oficina Nacional de Estadística (ONE),,,"1 provincia, 2 municipio, 3 distrito municipal",,,"ONE publishes División Territorial (2020, 2021) as documents. No geometry download found."
 ECU,Ecuador,Latin America and the Caribbean,candidate,Instituto Nacional de Estadística y Censos (INEC); CONALI (Ministerio de Gobierno),https://www.ecuadorencifras.gob.ec/documentos/web-inec/Geografia_Estadistica/Documentos/GEODATABASE_NACIONAL_2021.zip,file,"1 provincia, 2 cantón, 3 parroquia",,,"INEC GEODATABASE_NACIONAL_2021.zip is 2.9 GB (census cartography); INEC classifier 2024-2026 zips hold code lists only. Current limits (CONALI) by request through gob.ec procedure MDG-12, needs authorization. services7.arcgis.com/iFGeGXTAJXnjq0YN Parroquias_del_Ecuador (1040) is a third-party re-upload of INEC data, not used."
@@ -88,7 +88,7 @@ GUF,French Guiana,Latin America and the Caribbean,eurogeographics,,,,,,,
 GUY,Guyana,Latin America and the Caribbean,todo,,,,,,,
 HND,Honduras,Latin America and the Caribbean,todo,,,,,,,
 HTI,Haiti,Latin America and the Caribbean,todo,,,,,,,
-JAM,Jamaica,Latin America and the Caribbean,todo,,,,,,,
+JAM,Jamaica,Latin America and the Caribbean,candidate,Statistical Institute of Jamaica (STATIN),,,1 parish,,,Lead: rricketts_GOJ publishes JAMAICA 2022 ED and COMMUNITIES (preliminary) feature services (services6.arcgis.com/3R3y1KXaPJ9BFnsU). Parish layer not found; esri_dm parish layers are Esri commercial.
 KNA,Saint Kitts and Nevis,Latin America and the Caribbean,todo,,,,,,,
 LCA,Saint Lucia,Latin America and the Caribbean,todo,,,,,,,
 MAF,Saint Martin (French Part),Latin America and the Caribbean,eurogeographics,,,,,,,
@@ -104,14 +104,14 @@ SGS,South Georgia and the South Sandwich Islands,Latin America and the Caribbean
 SLV,El Salvador,Latin America and the Caribbean,todo,,,,,,,
 SUR,Suriname,Latin America and the Caribbean,todo,,,,,,,
 SXM,Sint Maarten (Dutch part),Latin America and the Caribbean,todo,,,,,,,
-TCA,Turks and Caicos Islands,Latin America and the Caribbean,todo,,,,,,,
-TTO,Trinidad and Tobago,Latin America and the Caribbean,todo,,,,,,,
+TCA,Turks and Caicos Islands,Latin America and the Caribbean,not_found,,,,,,,"ArcGIS Online search finds only esri_dm (Esri commercial) boundaries, no government layer."
+TTO,Trinidad and Tobago,Latin America and the Caribbean,not_found,,,,,,,Only a personal copy (Terryn) of electoral district boundaries found on ArcGIS Online.
 URY,Uruguay,Latin America and the Caribbean,candidate,Instituto Nacional de Estadística (INE),https://www5.ine.gub.uy/documents/Cartograf%C3%ADa/Vectoriales/2011/mapas%20vectoriales%202011.zip,file,"1 departamento, 2 sección censal",,,"INE 2011 census shapefiles (ine_depto 20 rows for 19 departments, ine_seccen 232 census sections; sections are statistical, not administrative). IDE Uruguay WFS (mapas.ide.uy) has no boundary layer. IDE runs a 2024 departmental-limits update project (diagnostic report Oct 2024); recheck for its release."
 VCT,Saint Vincent and the Grenadines,Latin America and the Caribbean,todo,,,,,,,
 VEN,Venezuela (Bolivarian Republic of),Latin America and the Caribbean,todo,,,,,,,
 VGB,British Virgin Islands,Latin America and the Caribbean,todo,,,,,,,
 VIR,United States Virgin Islands,Latin America and the Caribbean,configured,U.S. Census Bureau,https://www2.census.gov/geo/tiger/TIGER2025/COUNTY/tl_2025_us_county.zip,file,1 island,Public domain,yes,STATEFP 78.
-BMU,Bermuda,Northern America,todo,,,,,,,
+BMU,Bermuda,Northern America,candidate,"Government of Bermuda, Department of Land Surveys",https://services5.arcgis.com/YFNj7IqppWGZsn5o/arcgis/rest/services/Parishes1/FeatureServer/0,arcgis,1 parish,,,"BDAGOV ArcGIS Online org. Parishes1: 9 parishes plus City of Hamilton and Town of St. George, whose AREA and PERIMETER equal St. George's (likely overlapping). Parishes (Land Surveys) holds 292 rows all PARISHID 1 (working layer). Parish_Density_2025 is thematic. None configured."
 CAN,Canada,Northern America,configured,Statistics Canada,https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Digital_boundary_files/MapServer,arcgis,"1 province, 2 census division, 3 census subdivision",OGL Canada,yes,2021 digital boundary files (into water) over cartographic. Download site www12.statcan.gc.ca returns 403 to scripts; its ArcGIS server answers. 2026 census files not out yet.
 GRL,Greenland,Northern America,eurogeographics,,,,,,,
 SPM,Saint Pierre and Miquelon,Northern America,eurogeographics,,,,,,,
