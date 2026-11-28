@@ -52,8 +52,9 @@ Each dissolved unit is named by the polygon holding its inscribed-circle
 centre. The run fails unless units and polygons match one to one.
 
 `fetch: arcgis` reads ArcGIS map and feature services. `fetch: file` reads a
-zipped shapefile, GeoPackage or GeoJSON by URL, with `#<layer name>` after the
-URL when the file holds several layers, and `where` as DuckDB SQL. Another
+shapefile, GeoPackage, GeoJSON or FileGDB by URL, bare or in a zip or RAR
+archive. Add `#<layer name>` after the URL when the file holds several layers.
+`where` takes DuckDB SQL. RAR archives need `bsdtar` (libarchive) on the path. Another
 kind of server needs a new entry in `FETCHERS` in
 `cod_data/catalog/explorer/gov.py`.
 

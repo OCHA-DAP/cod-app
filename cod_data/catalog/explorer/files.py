@@ -1,6 +1,7 @@
 """Boundary files (zipped shapefiles, GeoPackages, GeoJSON) fetched by URL and converted with geoparquet-io."""
 
 import hashlib
+import json
 import subprocess
 import zipfile
 from pathlib import Path
@@ -79,17 +80,23 @@ def fetch_file(name: str, layer: str, out: Path, where: str = "1=1") -> Path:
         )
         con = connect()
         try:
-            # geoparquet-io names the column geom and adds bbox and GDAL's OGC_FID.
-            added = {"geom", "bbox", "OGC_FID"} & {
+            # geoparquet-io keeps the source's geometry name (geom, or shape from a FileGDB)
+            # and adds bbox and GDAL's OGC_FID.
+            geo = con.execute(
+                f"SELECT decode(value) FROM parquet_kv_metadata('{crs84}') WHERE key = 'geo'"
+            ).fetchall()[0][0]
+            geom = json.loads(geo)["primary_column"]
+            cols = {
                 c
                 for (c,) in con.execute(
                     f"SELECT name FROM parquet_schema('{crs84}')"
                 ).fetchall()
             }
+            added = {geom, "bbox", "OGC_FID"} & cols
             write_geoparquet(
                 con,
-                f"""SELECT * EXCLUDE ({", ".join(sorted(added))}), geom AS geometry
-                FROM '{crs84}' WHERE {where}""",
+                f"""SELECT * EXCLUDE ({", ".join(f'"{c}"' for c in sorted(added))}),
+                "{geom}" AS geometry FROM '{crs84}' WHERE {where}""",
                 out,
             )
             n, nulls = con.execute(

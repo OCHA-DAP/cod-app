@@ -1,0 +1,15 @@
+authority: Gouvernement de la Polynésie française
+producer: Service de l'informatique de la Polynésie française (Tefenua)
+host: government
+licence: null
+licence_url: null
+url: https://services.arcgis.com/L4H4rU26VyhEF588/arcgis/rest/services/D%C3%A9coupage_administratif/FeatureServer
+valid_from: 2021-09-02
+langs: [fr]
+fetch: arcgis
+layer: https://services.arcgis.com/L4H4rU26VyhEF588/arcgis/rest/services/D%C3%A9coupage_administratif/FeatureServer/0
+# commune_300m extends each commune 300 m into the sea and takes in its lagoons.
+where: nature_administrative = 'commune_300m'
+levels:
+  1: {code: subdi_id, name: subdi_nom}
+  2: {code: com_id, name: com_nom}

@@ -7,7 +7,7 @@ MAR,Morocco,Northern Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) fo
 SDN,Sudan,Northern Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 TUN,Tunisia,Northern Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 AGO,Angola,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
-ATF,French Southern Territories,Sub-Saharan Africa,todo,,,,,,,
+ATF,French Southern Territories,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 BDI,Burundi,Sub-Saharan Africa,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
 BEN,Benin,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 BFA,Burkina Faso,Sub-Saharan Africa,not_found,,,,,,,"adminbfdatahub 'Burkina Faso Region Boundaries 2021' is served from Esri's own org (P3ePLMYs2RVChkJx, same as esri_dm). No government layer found."
@@ -45,7 +45,7 @@ NGA,Nigeria,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28)
 REU,Réunion,Sub-Saharan Africa,eurogeographics,,,,,,,
 RWA,Rwanda,Sub-Saharan Africa,configured,National Institute of Statistics of Rwanda (NISR),https://services5.arcgis.com/deNm5epdmeZgcm16/arcgis/rest/services/Cell_Boundary_2022_/FeatureServer/2,arcgis,"1 province, 2 district, 3 sector, 4 cell",,,"NISR_Publisher ArcGIS Online: Sector (416), Cell (2148) and Village (14823) Boundary 2022, nested ids. Village layer available as a 5th level. Landlocked."
 SEN,Senegal,Sub-Saharan Africa,not_found,Agence Nationale de la Statistique et de la Démographie (ANSD),,,,,,"ANSD_SENEGAL ArcGIS Online services are thematic (CartePopulationSenegal2013, SDG indicators). No boundary layer found."
-SHN,Saint Helena,Sub-Saharan Africa,todo,,,,,,,
+SHN,Saint Helena,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found no St Helena Government layer. Its three parts (Saint Helena, Ascension, Tristan da Cunha) and St Helena's districts would be the levels."
 SLE,Sierra Leone,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 SOM,Somalia,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 SSD,South Sudan,Sub-Saharan Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
@@ -117,63 +117,63 @@ GRL,Greenland,Northern America,eurogeographics,,,,,,,
 SPM,Saint Pierre and Miquelon,Northern America,eurogeographics,,,,,,,
 USA,United States of America,Northern America,configured,U.S. Census Bureau,https://www2.census.gov/geo/tiger/TIGER2025/COUNTY/tl_2025_us_county.zip,file,"1 state, 2 county",Public domain,yes,TIGER/Line 2025 picked over cartographic cb_ files (clipped). State names from the TIGER state file.
 KAZ,Kazakhstan,Central Asia,not_found,,,,,,,"ArcGIS Online layers are personal (zrakhymbay) or a CAC geoportal project (vragulin_cacgeoportal2, open dataset of admin boundaries); no government publisher found."
-KGZ,Kyrgyzstan,Central Asia,todo,,,,,,,
-TJK,Tajikistan,Central Asia,todo,,,,,,,
-TKM,Turkmenistan,Central Asia,todo,,,,,,,
-UZB,Uzbekistan,Central Asia,todo,,,,,,,
+KGZ,Kyrgyzstan,Central Asia,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
+TJK,Tajikistan,Central Asia,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
+TKM,Turkmenistan,Central Asia,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
+UZB,Uzbekistan,Central Asia,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 CHN,China,Eastern Asia,todo,,,,,,,Not researched: national products include areas under dispute. Left for the user to decide scope.
 HKG,"China, Hong Kong Special Administrative Region",Eastern Asia,configured,Home Affairs Department,https://www.had.gov.hk/psi/hong-kong-administrative-boundaries/hksar_18_district_boundary.json,file,1 district,,,"HAD 18 District Council districts (DATA.GOV.HK, 2025-11-14), extend into the sea (2755 km2 vs about 1106 km2 land). Census and Statistics Department DCD boundaries 2001-2021 also served."
 JPN,Japan,Eastern Asia,configured,"Ministry of Land, Infrastructure, Transport and Tourism (MLIT)",https://nlftp.mlit.go.jp/ksj/gml/data/N03/N03-2025/N03-20250101_GML.zip,file,"1 prefecture, 2 municipality or ward",National Land Numerical Information terms,no,N03 2025. Designated-city wards are units. Unassigned land (所属未定地) carries XX000 prefecture codes. Also holds the villages of the area under the Kuril dispute as served. e-Stat census boundaries are the alternative (also clipped).
 KOR,Republic of Korea,Eastern Asia,candidate,Statistics Korea (SGIS),https://sgis.kostat.go.kr,,"1 sido, 2 sigungu, 3 eupmyeondong",,,Boundary downloads need an SGIS login or API key. NGII/V-World also needs a key. Needs a key from the user.
 MAC,"China, Macao Special Administrative Region",Eastern Asia,candidate,,,browser,,,,data.gov.mo is a JS app; search not reachable by script. User to check for DSCC parish (freguesia) boundaries.
 MNG,Mongolia,Eastern Asia,not_found,,,,,,,ArcGIS Online copies of the NSO-sourced COD (mng_admbnda_adm2_nso_20201019) and personal uploads only.
-PRK,Democratic People's Republic of Korea,Eastern Asia,todo,,,,,,,
+PRK,Democratic People's Republic of Korea,Eastern Asia,not_found,,,,,,,No public government source reachable.
 BRN,Brunei Darussalam,South-eastern Asia,not_found,,,,,,,Mukim layers on ArcGIS Online belong to NiAT Sdn Bhd (private company). No government publisher found.
 IDN,Indonesia,South-eastern Asia,configured,Badan Informasi Geospasial (BIG),https://geoservices.big.go.id/rbi/rest/services/BATASWILAYAH/BATAS_KECAMATAN_AR/MapServer/0,arcgis,"1 provinsi, 2 kabupaten/kota, 3 kecamatan",,,"BIG Batas Wilayah 2026-06-12 (1:10K kecamatan, 7285 with TIPADM 3). 147 TIPADM 999 rows (Area Tidak Terdefinisi) left out. Also served: BATAS_KABKOTA_AR 1:50K (541 rows incl. 21 province-level islands per Kepmendagri 300.2.2-2340/2025), BATAS_DESAKEL_AR villages. Coastline-clipped."
 KHM,Cambodia,South-eastern Asia,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
 LAO,Lao People's Democratic Republic,South-eastern Asia,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
-MMR,Myanmar,South-eastern Asia,todo,,,,,,,
+MMR,Myanmar,South-eastern Asia,not_found,,,,,,,"ArcGIS Online layers from mimuwebgis (MIMU, a UN unit), not a government publisher."
 MYS,Malaysia,South-eastern Asia,candidate,Department of Survey and Mapping Malaysia (JUPEM); Department of Statistics Malaysia (DOSM),https://www.mygeoportal.gov.my,file,"1 state, 2 district",,,No open boundary file found. MyGeoportal (JUPEM) needs registration. OpenDOSM publishes district tables (160 districts) without geometry; its dashboard maps may load a GeoJSON worth inspecting in a browser.
 PHL,Philippines,South-eastern Asia,candidate,Philippine Statistics Authority (PSA); NAMRIA,https://psa.gov.ph/classification/psgc,browser,"1 region, 2 province, 3 city/municipality, 4 barangay",,,psa.gov.ph returns 403 to scripts (gov_browser path; user to check). NAMRIA Geoportal (www.geoportal.gov.ph) is a JS app with no public ArcGIS REST at /arcgis/rest/services.
 SGP,Singapore,South-eastern Asia,candidate,Urban Redevelopment Authority (URA),https://data.gov.sg/datasets/d_8594ae9ff96d0c708bc2af633048edfb/view,datagovsg,"1 region, 2 planning area, 3 subzone",Singapore Open Data Licence,no,"Master Plan 2019 Subzone Boundary (No Sea) GeoJSON with REGION_N, PLN_AREA_N, SUBZONE_N. data.gov.sg poll-download returns a signed URL valid 1 hour, so it needs a small fetcher that calls the API first. Check for a with-sea version."
-THA,Thailand,South-eastern Asia,not_found,Royal Thai Survey Department (RTSD); Department of Provincial Administration (DOPA),,,"1 changwat, 2 amphoe, 3 tambon",,,"No open RTSD, DOPA or GISTDA download found by search; data.go.th not yet probed directly."
+THA,Thailand,South-eastern Asia,candidate,Royal Thai Survey Department (RTSD); Department of Provincial Administration (DOPA),,browser,"1 changwat, 2 amphoe, 3 tambon",,,"data.go.th CKAN API returns 403 to scripts (gov_browser path; user to check for DOPA or RTSD tambon boundaries). No open RTSD, DOPA or GISTDA download found by search."
 TLS,Timor-Leste,South-eastern Asia,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
 VNM,Viet Nam,South-eastern Asia,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
-AFG,Afghanistan,Southern Asia,todo,,,,,,,
+AFG,Afghanistan,Southern Asia,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 BGD,Bangladesh,Southern Asia,not_found,Bangladesh Bureau of Statistics (BBS),,,"1 division, 2 district, 3 upazila, 4 union",,,"No open BBS, LGED or Survey of Bangladesh download or service found. Copies credited to BBS circulate via HDX and the CRAN bangladesh package."
-BTN,Bhutan,Southern Asia,todo,,,,,,,
+BTN,Bhutan,Southern Asia,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 IND,India,Southern Asia,candidate,National Informatics Centre (Bharat Maps),https://mapservice.gov.in/gismapservice/rest/services/BharatMapService/Admin_Boundary_District/MapServer/1,arcgis,"1 state/UT, 2 district",,,"Open ArcGIS service, 36 states/UTs (State_LGD) and 786 districts (dist_lgd, state_lgd). Not configured: national layers include areas under dispute. User to decide scope. Subdistricts and villages in other mapservice.gov.in folders (Panchayat, GramManchitra) not checked."
-IRN,Iran (Islamic Republic of),Southern Asia,todo,,,,,,,
+IRN,Iran (Islamic Republic of),Southern Asia,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 LKA,Sri Lanka,Southern Asia,not_found,Survey Department of Sri Lanka,,,"1 province, 2 district, 3 DS division, 4 GN division",,,"No open download found. Global Map Sri Lanka v2 (2013, ISCGM) holds DS divisions only. GN data by request to the Survey General."
 MDV,Maldives,Southern Asia,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
 NPL,Nepal,Southern Asia,candidate,Survey Department; National Statistics Office,https://nationalgeoportal.gov.np,wfs,"1 province, 2 district, 3 local level",,,nationalgeoportal.gov.np and geoportal.nsonepal.gov.np resolve but time out from this machine (no HTTP response). User to check.
 PAK,Pakistan,Southern Asia,todo,,,,,,,Not researched: national products include areas under dispute. Left for the user to decide scope.
 ARE,United Arab Emirates,Western Asia,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
-ARM,Armenia,Western Asia,todo,,,,,,,
-AZE,Azerbaijan,Western Asia,todo,,,,,,,
+ARM,Armenia,Western Asia,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
+AZE,Azerbaijan,Western Asia,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 BHR,Bahrain,Western Asia,configured,Ministry of Municipalities Affairs and Agriculture,https://www.ma-investment.gov.bh/arcgis/rest/services/MunBaseMapEn_pg/MapServer/15,browser,"1, 2, 3",,,
 CYP,Cyprus,Western Asia,eurogeographics,,,,,,,
 GEO,Georgia,Western Asia,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
-IRQ,Iraq,Western Asia,todo,,,,,,,
+IRQ,Iraq,Western Asia,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 ISR,Israel,Western Asia,todo,,,,,,,Not researched: national products include areas under dispute. Left for the user to decide scope.
 JOR,Jordan,Western Asia,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
 KWT,Kuwait,Western Asia,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
-LBN,Lebanon,Western Asia,todo,,,,,,,
+LBN,Lebanon,Western Asia,not_found,,,,,,,atlas.lebanon (Esri Lebanon) republishes the COD (CDR source via OCHA and HDX). No government publisher found.
 OMN,Oman,Western Asia,configured,National Centre for Statistics and Information (NCSI),https://ncsigeostatportal.ncsi.gov.om/server/rest/services/NCSIData/WilayatB/MapServer/3,arcgis,"1, 2","Open Government Licence, Sultanate of Oman",,
-PSE,State of Palestine,Western Asia,todo,,,,,,,
+PSE,State of Palestine,Western Asia,todo,,,,,,,Not researched: area under dispute. Left for the user to decide scope.
 QAT,Qatar,Western Asia,candidate,Planning and Statistics Authority (unverified),https://services7.arcgis.com/mffQJB8rpVa5We20/arcgis/rest/services/1__Administrative_Boundary_2020_2_WFL1/FeatureServer,arcgis,"1 municipality, 2 zone",,,"Census 2020 boundaries (8 municipalities, 91 zones with MUNICIPAL_CODE, 781 districts, blocks) under personal ArcGIS Online account khulood, organisation not shown. Publisher unverified; not configured."
 SAU,Saudi Arabia,Western Asia,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
-SYR,Syrian Arab Republic,Western Asia,todo,,,,,,,
+SYR,Syrian Arab Republic,Western Asia,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 TUR,Türkiye,Western Asia,candidate,EuroGeographics,,eurogeographics,,,,"EuroGlobalMap has 39 PolbndA rows for TR, unused because EGM.only is BA, GL, RS. Adding TR to EGM.only is a one-line change for the user to decide."
-YEM,Yemen,Western Asia,todo,,,,,,,
+YEM,Yemen,Western Asia,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 BGR,Bulgaria,Eastern Europe,candidate,EuroGeographics,,eurogeographics,,,,"EuroGlobalMap has 35 PolbndA rows for BG, unused because EGM.only is BA, GL, RS. Adding BG to EGM.only is a one-line change for the user to decide."
-BLR,Belarus,Eastern Europe,todo,,,,,,,
+BLR,Belarus,Eastern Europe,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 CZE,Czechia,Eastern Europe,eurogeographics,,,,,,,
 HUN,Hungary,Eastern Europe,candidate,EuroGeographics,,eurogeographics,,,,"EuroGlobalMap has 20 PolbndA rows for HU, unused because EGM.only is BA, GL, RS. Adding HU to EGM.only is a one-line change for the user to decide."
 MDA,Republic of Moldova,Eastern Europe,eurogeographics,,,,,,,
 POL,Poland,Eastern Europe,eurogeographics,,,,,,,
 ROU,Romania,Eastern Europe,candidate,EuroGeographics,,eurogeographics,,,,"EuroGlobalMap has 44 PolbndA rows for RO, unused because EGM.only is BA, GL, RS. Adding RO to EGM.only is a one-line change for the user to decide."
-RUS,Russian Federation,Eastern Europe,todo,,,,,,,
+RUS,Russian Federation,Eastern Europe,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 SVK,Slovakia,Eastern Europe,eurogeographics,,,,,,,
 UKR,Ukraine,Eastern Europe,eurogeographics,,,,,,,
 ALA,Åland Islands,Northern Europe,eurogeographics,,,,,,,
@@ -244,6 +244,6 @@ PYF,French Polynesia,Polynesia,configured,"Gouvernement de la Polynésie frança
 TKL,Tokelau,Polynesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
 TON,Tonga,Polynesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
 TUV,Tuvalu,Polynesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
-WLF,Wallis and Futuna Islands,Polynesia,todo,,,,,,,
+WLF,Wallis and Futuna Islands,Polynesia,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 WSM,Samoa,Polynesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
 ATA,Antarctica,,none,,,,,,,No subnational administrative units.
