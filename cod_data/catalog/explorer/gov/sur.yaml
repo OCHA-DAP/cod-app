@@ -1,0 +1,13 @@
+authority: Algemeen Bureau voor de Statistiek (ABS)
+producer: Algemeen Bureau voor de Statistiek (ABS)
+host: government
+licence: null
+licence_url: null
+url: https://abscartografie.maps.arcgis.com
+valid_from: 2026-11-24
+langs: [nl]
+fetch: arcgis
+layer: https://services5.arcgis.com/GS2lXXhqinTU1bxu/arcgis/rest/services/261124_Census_9_Data/FeatureServer/0
+levels:
+  1: {code: DISTR_CODE, name: DISTR_NM}
+  2: {code: "DISTR_CODE || RES_CODE", name: RES_NM}
