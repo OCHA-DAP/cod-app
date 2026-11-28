@@ -24,6 +24,7 @@ from cod_data.catalog.explorer.gov import (
     build,
     load,
     merge,
+    refresh_tables,
     stored,
     write_record,
 )
@@ -114,7 +115,7 @@ def page(iso3: str, mode: str, targets: list, token: str) -> str:
 def receive(handler: BaseHTTPRequestHandler, out: Path) -> None:
     """Stream the request body to out."""
     out.parent.mkdir(parents=True, exist_ok=True)
-    left = int(handler.headers["Content-Length"])
+    left = int(handler.headers.get("Content-Length", ""))
     with out.open("wb") as f:
         while left:
             chunk = handler.rfile.read(min(CHUNK, left))
@@ -140,7 +141,17 @@ def serve(html: str, token: str, on_post=None, state=None, port: int = 0) -> dic
     received: dict = {}
 
     class Handler(BaseHTTPRequestHandler):
+        def refused(self) -> bool:
+            """Refuse a Host other than this server's own, which a DNS-rebinding page sends."""
+            if self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}":
+                return False
+            self.send_response(403)
+            self.end_headers()
+            return True
+
         def do_GET(self):
+            if self.refused():
+                return
             if state and self.path == f"/{token}/state":
                 body, kind = json.dumps(state()).encode(), "application/json"
             elif self.path == "/":
@@ -156,21 +167,15 @@ def serve(html: str, token: str, on_post=None, state=None, port: int = 0) -> dic
             self.end_headers()
             self.wfile.write(body)
 
-        def do_OPTIONS(self):
-            # The bookmarklet posts from the portal's own tab.
-            self.send_response(204)
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type")
-            self.send_header("Access-Control-Allow-Private-Network", "true")
-            self.end_headers()
-
         def do_POST(self):
+            if self.refused():
+                return
             path = urlsplit(self.path)
             try:
                 if path.path == f"/{token}/upload":
                     receive(self, upload_path(path.query))
                 elif path.path == f"/{token}":
-                    size = int(self.headers["Content-Length"])
+                    size = int(self.headers.get("Content-Length", ""))
                     data = json.loads(self.rfile.read(size))
                     if on_post:
                         on_post(data)
@@ -186,7 +191,6 @@ def serve(html: str, token: str, on_post=None, state=None, port: int = 0) -> dic
                 self.end_headers()
                 return
             self.send_response(200)
-            self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
 
         def log_message(self, *args):
@@ -206,7 +210,8 @@ def serve(html: str, token: str, on_post=None, state=None, port: int = 0) -> dic
 
 
 def store(cfg: Config, saved: dict, when: date) -> None:
-    """Store each layer the page fetched as the location's served copy, then build and merge it."""
+    """Store each layer the page fetched as the location's served copy, then build and merge
+    it and rewrite the tables the explorer reads."""
     want = {(s["suffix"], s["layer"], s["where"]) for s in layers(cfg)}
     got = {(s["suffix"], s["layer"], s["where"]) for s in saved["layers"]}
     if saved["iso3"] != cfg.iso3 or got != want:
@@ -221,7 +226,9 @@ def store(cfg: Config, saved: dict, when: date) -> None:
         if spec.get("kind") == "file":
             tmp = out.with_name(f".{out.name}")
             layer_name = spec["layer"].partition("#")[2]
-            convert(name, work / spec["file"], layer_name, tmp, spec["where"])
+            convert(
+                name, work / Path(spec["file"]).name, layer_name, tmp, spec["where"]
+            )
             tmp.replace(out)
             write_record(out, spec["layer"], spec["where"], when)
             continue
@@ -246,6 +253,7 @@ def store(cfg: Config, saved: dict, when: date) -> None:
         write_record(out, spec["layer"], spec["where"], when)
     build(cfg)
     merge()
+    refresh_tables()
 
 
 def describe(iso3: str, saved: dict) -> None:

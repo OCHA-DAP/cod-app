@@ -74,8 +74,8 @@ a unit in an overlap has no land in that layer.
 `fetch: arcgis` reads ArcGIS map and feature services. `fetch: file` reads a
 shapefile, GeoPackage, GeoJSON or FileGDB by URL, bare or in a zip or RAR
 archive. Add `#<layer name>` after the URL when the file holds several layers.
-`where` is ArcGIS SQL run by the server for `arcgis` and `browser`, and DuckDB
-SQL for `file`. RAR archives need `bsdtar` (libarchive) on the path. Another
+`where` is ArcGIS SQL run by the server for ArcGIS layers, fetched by `arcgis`
+or `browser`, and DuckDB SQL for files, fetched by `file` or `browser`. RAR archives need `bsdtar` (libarchive) on the path. Another
 kind of server needs a new entry in `FETCHERS` in
 `cod_data/catalog/explorer/gov.py`.
 
@@ -135,7 +135,8 @@ uv run -m cod_data.catalog.explorer.gov_browser BHR
 The page's Download button fetches every layer the config reads and hands it
 to the command. The command stores each layer, checks it holds the server's
 count of rows with one per object id and a geometry each, and builds the
-location. Later runs build from the stored copy and never contact the server.
+location. It then rewrites `source_metadata` and the gov rows of
+`source_stats`, as `--only` does. Later runs build from the stored copy and never contact the server.
 Run it again when the agency updates the layer.
 
 A `fetch: browser` layer that is not an ArcGIS REST layer is a file, read
