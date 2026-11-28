@@ -7,7 +7,13 @@ url: https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line
 valid_from: 2025-01-01
 langs: [en]
 fetch: file
-layer: https://www2.census.gov/geo/tiger/TIGER2025/COUNTY/tl_2025_us_county.zip
-where: STATEFP = '69'
+layer: https://www2.census.gov/geo/tiger/TIGER2025/COUSUB/tl_2025_69_cousub.zip
+where: COUSUBFP <> '00000'
 levels:
-  1: {code: GEOID, name: NAME}
+  1:
+    code: STATEFP || COUNTYFP
+    names:
+      layer: https://www2.census.gov/geo/tiger/TIGER2025/COUNTY/tl_2025_us_county.zip
+      where: STATEFP = '69'
+      name: NAME
+  2: {code: GEOID, name: NAME}
