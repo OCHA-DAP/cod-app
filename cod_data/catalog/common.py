@@ -245,19 +245,29 @@ def tile_parquet(parquet: Path, pmtiles: Path, layer: str) -> None:
         )
 
 
-def tile_labels(parquet: Path, pmtiles: Path, layer: str) -> None:
-    """Tile one label point per unit, at its maximum inscribed circle center."""
+LABEL_POINT = "ST_MaximumInscribedCircle(geometry, 1e-6).center"
+
+
+def tile_points(select_sql: str, pmtiles: Path, layer: str) -> None:
+    """Tile the points select_sql returns (geometry column named geometry)."""
     with tempfile.TemporaryDirectory(dir=DUCKDB_TMP.parent) as tmp:
         points = Path(tmp) / "points.parquet"
         con = connect()
         con.execute(f"""
-            COPY (
-                SELECT * REPLACE (ST_MaximumInscribedCircle(geometry, 1e-6).center AS geometry)
-                FROM read_parquet('{parquet}')
-            ) TO '{points}' (FORMAT PARQUET, COMPRESSION ZSTD, GEOPARQUET_VERSION V2)
+            COPY ({select_sql}) TO '{points}'
+            (FORMAT PARQUET, COMPRESSION ZSTD, GEOPARQUET_VERSION V2)
         """)
         con.close()
         tile_parquet(points, pmtiles, layer)
+
+
+def tile_labels(parquet: Path, pmtiles: Path, layer: str) -> None:
+    """Tile one label point per unit, at its maximum inscribed circle center."""
+    tile_points(
+        f"SELECT * REPLACE ({LABEL_POINT} AS geometry) FROM read_parquet('{parquet}')",
+        pmtiles,
+        layer,
+    )
 
 
 def public_url(*parts: str) -> str:

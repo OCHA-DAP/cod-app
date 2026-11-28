@@ -4,6 +4,7 @@ national mapping agency layers, dissolved per level into gov_adm1..4."""
 import argparse
 import hashlib
 import json
+import runpy
 import shutil
 import sys
 from dataclasses import dataclass
@@ -18,7 +19,14 @@ from geoparquet_io.core.exceptions import GeoParquetError
 from geoparquet_io.core.http_retry import RetryExhaustedError
 from topo_tools.api import edge_extend
 
-from cod_data.catalog.common import CATALOG, COD_AB_CACHE, connect
+from cod_data.catalog.common import (
+    CATALOG,
+    COD_AB_CACHE,
+    LABEL_POINT,
+    connect,
+    path_of,
+    tile_points,
+)
 from cod_data.catalog.explorer import arcgis, dissolve, files
 from cod_data.catalog.explorer.arcgis import fetch_layer
 from cod_data.catalog.explorer.boundaries import write_boundary
@@ -361,8 +369,47 @@ def build(cfg: Config) -> None:
     print(f"{cfg.iso3}: {' / '.join(map(str, units))} units")
 
 
+MERGE_COLUMNS = "lang, lang1, lang2, lang3, src_name, src_date"
+
+
+def level_files(original: Path, level: int) -> tuple[Path, Path]:
+    """A location's dissolved level and its label points, next to its original layer."""
+    key = original.name.removesuffix("_original.parquet")
+    return (
+        original.with_name(f"{key}_adm{level}.parquet"),
+        original.with_name(f"{key}_adm{level}_labels.parquet"),
+    )
+
+
+def location_levels(source: tuple[str, int, str, str]) -> None:
+    """Write each level of one location dissolved, and its label points, unless both are
+    newer than its original layer."""
+    original, lvl = Path(source[0]), source[1]
+    built = original.stat().st_mtime
+    con = None
+    for level in range(1, lvl + 1):
+        out, labels = level_files(original, level)
+        if all(f.exists() and f.stat().st_mtime >= built for f in (out, labels)):
+            continue
+        con = con or connect()
+        units = dissolved([source], level, MERGE_COLUMNS, top=1)
+        write_geoparquet(
+            con,
+            f"SELECT * REPLACE (ST_MakeValid(geometry) AS geometry) FROM ({units})",
+            out,
+        )
+        write_geoparquet(
+            con,
+            f"SELECT iso3, adm{level}_pcode, {LABEL_POINT} AS geometry FROM '{out}'",
+            labels,
+        )
+    if con:
+        con.close()
+
+
 def merge() -> None:
-    """Write gov_adm1..4 from every location's cache and the EuroGeographics cache."""
+    """Write gov_adm1..4 from every location's cache and the EuroGeographics cache, each
+    level from the locations' dissolved levels, skipping a level whose inputs are unchanged."""
     eg = rows(EG_CACHE, ["erm", "egm"])
     agency = rows(CACHE, ["gov"])
     if both := sorted(eg.keys() & agency.keys()):
@@ -370,13 +417,43 @@ def merge() -> None:
     found = {**eg, **agency}
     sources = [found[k] for k in sorted(found)]
     check_all(sources)
+    for source in sources:
+        location_levels(source)
     for level in LEVELS:
-        write_boundary(
-            dissolved(
-                sources, level, "lang, lang1, lang2, lang3, src_name, src_date", top=1
-            ),
-            f"gov_adm{level}",
+        name = f"gov_adm{level}"
+        inputs = [level_files(Path(s[0]), level) for s in sources if s[1] >= level]
+        state = [[str(f), f.stat().st_mtime] for pair in inputs for f in pair]
+        stamp = path_of(name).with_name(f".{name}.inputs.json")
+        tiles = path_of(name).with_name(f"{name}_labels.pmtiles")
+        if tiles.exists() and stamp.exists() and json.loads(stamp.read_text()) == state:
+            print(f"{name}: unchanged")
+            continue
+        stamp.unlink(missing_ok=True)
+        polygons = ", ".join(f"'{a}'" for a, _ in inputs)
+        points = ", ".join(f"'{b}'" for _, b in inputs)
+        out = write_boundary(
+            f"SELECT * FROM read_parquet([{polygons}], union_by_name = true) "
+            f"ORDER BY iso3, adm{level}_pcode",
+            name,
+            make_valid=False,
+            labels=False,
         )
+        tile_points(
+            f"""SELECT o.* EXCLUDE (geometry), l.geometry FROM read_parquet('{out}') o
+            JOIN read_parquet([{points}], union_by_name = true) l
+            USING (iso3, adm{level}_pcode)""",
+            tiles,
+            f"{name}_labels",
+        )
+        stamp.write_text(json.dumps(state))
+
+
+def refresh_tables() -> None:
+    """Rewrite source_metadata and the gov rows of source_stats, which the explorer table reads."""
+    for module, argv in (("source_metadata", []), ("stats", ["--source", "gov"])):
+        name = f"cod_data.catalog.explorer.{module}"
+        sys.argv = [name, *argv]
+        runpy.run_module(name, run_name="__main__", alter_sys=True)
 
 
 def main() -> None:
@@ -410,6 +487,8 @@ def main() -> None:
             failed[iso3] = str(e)
             print(f"{iso3}: failed, keeping its last build: {e}", file=sys.stderr)
     merge()
+    if only:
+        refresh_tables()
     if failed:
         sys.exit(f"gov: {len(failed)} locations failed: {failed}")
 
