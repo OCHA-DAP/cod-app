@@ -1,5 +1,5 @@
 """EuroGeographics admin 1-4 boundaries for the gov source: EuroRegionalMap (ERM_DIR) per country,
-EuroGlobalMap (EGM_DIR) for BIH, GRL and SRB, each ingested from its GeoPackage into CACHE."""
+EuroGlobalMap (EGM_DIR) for BGR, BIH, GRL, HUN, ROU and SRB, each ingested from its GeoPackage into CACHE."""
 
 import json
 import os
@@ -72,7 +72,10 @@ def _erm_agencies(root: Path, iccs: list[str]) -> list[str]:
 # Copyright holder per ICC, from the EGM User Guide.
 _EGM_AGENCIES = {
     "BA": "Federal Administration for Geodetic and Real Property Affairs",
+    "BG": "Cadastre Agency, MRDPW",
     "GL": "Kort og Matrikelstyrelsen",
+    "HU": "Földmérési és Távérzékelési Intézet",
+    "RO": "CNGCFT (National Center of Geodesie, Cartography, Fotogrametry and Remote Sensing)",
     "RS": "Republički geodetski zavod",
     "KS": "Kosovo Cadastral Agency",
 }
@@ -126,7 +129,7 @@ EGM = Product(
     # Serbia is only in the option layers (polygons, then names); optionKS draws Kosovo apart.
     extra={"RS": ("PolbndA_optionKS", "EBM_NAM_optionRS", "EBM_NAM_optionKS")},
     agencies=lambda _root, iccs: [_EGM_AGENCIES[i] for i in iccs if i in _EGM_AGENCIES],
-    only={"BA", "GL", "RS"},
+    only={"BA", "BG", "GL", "HU", "RO", "RS"},
 )
 
 
