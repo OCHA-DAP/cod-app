@@ -54,6 +54,7 @@ uv run -m cod_data.about.pcode_figures  # Render /about/ Morafeno and P-code lev
 uv run -m cod_data.about.population_maps <cod_population_admin2.csv>  # Render /about/ population maps
 uv run -m cod_data.catalog.explorer.decisions_sheet  # Pull the explorer picks from the Google Sheet (DECISIONS_SHEET_URL in .env) into src/lib/explorer/decisions.sheet.csv and merge them into decisions.csv, keeping rows edited locally; writes nothing if a row fails validation
 uv run -m cod_data.catalog.run [--step <name>] [--skip-build] [--push]  # Build the data catalog in catalog/ (push needs the service account in .env, see Publishing)
+uv run -m cod_data.catalog.explorer.gov [--only KWT,HND [--cached]] [--tiles]  # Gov sources: --only builds those locations and their dev tiles in seconds, --tiles rebuilds the global tiles, no flag the global parquet too
 uv run -m cod_data.catalog.global_build.build [--adm0 <improved|gaul|fieldmaps>] [--only AFG,DEU] [--merge-only]  # Build global COD-AB layers from the explorer picks into tmp/global/<adm0>/ (default improved, the one the catalog publishes); unchanged locations are skipped, --only forces a rebuild
 ```
 

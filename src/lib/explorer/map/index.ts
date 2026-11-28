@@ -6,6 +6,7 @@ import {
   addClickInteraction,
   addHoverInteraction,
 } from "./interactions/index";
+import { initDevTiles } from "./devTiles";
 import { createSpin } from "./spin";
 import { allLocations, mapStore, selectedIso3 } from "./store";
 import MAP_STYLE from "./style";
@@ -121,8 +122,10 @@ export function initMap(container: HTMLDivElement): () => void {
   mapStore.set(map);
   addAdminHoverInteraction(map);
   initLabelsToggle(map);
+  const stopDevTiles = initDevTiles(map);
 
   return () => {
+    stopDevTiles();
     mapStore.set(null);
     destroy();
   };

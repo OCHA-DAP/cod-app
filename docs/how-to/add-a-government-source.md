@@ -167,11 +167,19 @@ so an edit to codes or names rebuilds without fetching. A failed location
 keeps its last build, and the step exits with the failures after writing the
 layers.
 
-The merge reads each location's dissolved levels and label points, cached
-next to its build, and rewrites and retiles only the levels whose inputs
-changed. With `--only`, the step also rewrites `source_metadata` and the gov
-rows of `source_stats`, so the location shows on the Compare sources map and
-table once it finishes, in a few minutes.
+With `--only`, the step writes each location's dissolved levels and label
+points next to its build and tiles each level for that location alone. It
+also rewrites `source_metadata` and the location's gov rows of
+`source_stats`. It finishes in seconds and leaves the global `gov_adm1..4`
+layers stale. In dev, Compare sources draws a selected location from its own
+tiles. All locations draws the global tiles.
 
-Compare the counts with the agency's own published figures, then run
-`match` and `comparison`.
+```bash
+uv run -m cod_data.catalog.explorer.gov --tiles  # global tiles only, for the All locations view
+uv run -m cod_data.catalog.explorer.gov          # global parquet and tiles
+```
+
+Both rebuild only the levels whose inputs changed. `--tiles` takes a few
+minutes and leaves the parquet stale. Compare the counts with the agency's
+own published figures. Then run the step without flags, followed by `match`
+and `comparison`, which read the parquet.

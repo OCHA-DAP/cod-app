@@ -25,6 +25,14 @@ function localCatalog() {
         res.statusCode = 404;
         res.end();
       });
+      // Each location's gov tiles from its own build, which the explorer reads for one location.
+      const devTiles = sirv("tmp/catalog/cache/gov_tiles", { dev: true });
+      server.middlewares.use("/dev-tiles", (req, res, next) =>
+        devTiles(req, res, () => {
+          res.statusCode = 404;
+          res.end();
+        }),
+      );
     },
   };
 }
