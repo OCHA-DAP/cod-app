@@ -1,6 +1,7 @@
 """Boundary files (zipped shapefiles, GeoPackages, GeoJSON) fetched by URL and converted with geoparquet-io."""
 
 import hashlib
+import subprocess
 import zipfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -15,18 +16,32 @@ from cod_data.shared import http
 from cod_data.shared.geoparquet import CRS, GPIO_OPTIONS, write_geoparquet
 
 SPATIAL = (".shp", ".gpkg", ".geojson", ".json", ".gdb")
+RAR = b"Rar!\x1a\x07"
 
 
 def source(local: Path, layer_name: str, tmp: Path) -> tuple[Path, str | None]:
-    """The file to convert and the layer to read from it. A zip is unpacked to tmp: only the
-    files named layer_name when it names a shapefile set, else everything."""
-    if not zipfile.is_zipfile(local):
-        return local, layer_name or None
-    with zipfile.ZipFile(local) as z:
-        names = z.namelist()
+    """The file to convert and the layer to read from it. A zip or RAR is unpacked to tmp: only
+    the files named layer_name when it names a shapefile set, else everything."""
+    if zipfile.is_zipfile(local):
+        with zipfile.ZipFile(local) as z:
+            names = z.namelist()
+            named = [n for n in names if layer_name and Path(n).stem == layer_name]
+            z.extractall(tmp, named or None)
+    elif local.open("rb").read(len(RAR)) == RAR:
+        # GDAL and zipfile cannot read RAR; libarchive's bsdtar can.
+        listing = subprocess.run(
+            ["bsdtar", "-tf", local], check=True, capture_output=True, text=True
+        )
+        names = [n for n in listing.stdout.splitlines() if not n.endswith("/")]
         named = [n for n in names if layer_name and Path(n).stem == layer_name]
-        z.extractall(tmp, named or None)
-    spatial = [n for n in (named or names) if Path(n).suffix.lower() in SPATIAL]
+        subprocess.run(["bsdtar", "-xf", local, "-C", tmp, *named], check=True)
+    else:
+        return local, layer_name or None
+    # A FileGDB is a folder, so archives list only the files inside it.
+    gdbs = {p for n in names for p in Path(n).parents if p.suffix.lower() == ".gdb"}
+    spatial = [
+        n for n in (named or names) if Path(n).suffix.lower() in SPATIAL
+    ] + sorted(str(p) for p in gdbs)
     if not spatial:
         raise RuntimeError(
             f"{local.name}: no spatial file for {layer_name or 'its layer'}"
