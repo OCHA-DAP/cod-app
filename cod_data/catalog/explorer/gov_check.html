@@ -183,9 +183,10 @@ function visit(row) {
   current = row.iso3;
   post({ type: "active", iso3: row.iso3 });
   views[row.iso3].hint.textContent = "On the portal tab, click the Send to check page bookmark.";
-  const done = CONFIG.rows.filter((r) => r.url).length - queue.length - 1;
+  const portals = CONFIG.rows.filter((r) => r.url);
+  const sent = portals.filter((r) => views[r.iso3].shown).length;
   const progress = document.getElementById("progress");
-  progress.textContent = `Now open: ${row.name}. ${done} of ${CONFIG.rows.filter((r) => r.url).length} sent. Click Send to check page on its tab. `;
+  progress.textContent = `Now open: ${row.name}. ${sent} of ${portals.length} sent. Click Send to check page on its tab. `;
   const again = el("a", { href: row.url, target: "gov-portal", textContent: "Tab blank? Open it again." });
   const skip = el("button", { className: "plain", textContent: "Skip this portal" });
   skip.addEventListener("click", () => {
@@ -224,7 +225,11 @@ function card(row) {
   const view = { box, results: el("div", { className: "results" }), status: el("div", { className: "status", textContent: row.sent ? `Sent ${row.sent.sent}: ${row.sent.link || row.sent.notes}` : "" }), hint: el("div", { className: "notes" }), shown: "" };
   views[row.iso3] = view;
   const open = el("button", { textContent: "Open portal", disabled: !row.url });
-  open.addEventListener("click", () => visit(row));
+  open.addEventListener("click", () => {
+    queue = queue.filter((r) => r.iso3 !== row.iso3);
+    visit(row);
+    window.open(row.url, "gov-portal");
+  });
   const none = el("button", { className: "plain", textContent: "Nothing fits" });
   none.addEventListener("click", () => answer(row, view, "", text.value || "Nothing fits"));
   const bar = el("div", { className: "bar" });
