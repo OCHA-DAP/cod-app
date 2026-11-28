@@ -1,0 +1,12 @@
+authority: Instituto Geográfico Militar (IGM)
+producer: Instituto Geográfico Militar (IGM)
+host: government
+licence: null
+licence_url: null
+url: https://visualizador.ide.uy
+valid_from: 2026-08-18
+langs: [es]
+fetch: file
+layer: "https://mapas.ide.uy/geoserver-vectorial/ideuy/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=ideuy:lim_dep_20260414&outputFormat=application/json&srsName=EPSG:4326"
+levels:
+  1: {code: codigo, name: depto}
