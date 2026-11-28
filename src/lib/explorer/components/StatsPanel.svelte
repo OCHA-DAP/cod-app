@@ -8,6 +8,8 @@
   import SourceFilter from "./SourceFilter.svelte";
 
   import PickEditor from "./PickEditor.svelte";
+  import DevVariantSwitcher from "$lib/components/DevVariantSwitcher.svelte";
+  import { ENDORSEMENT_VARIANTS } from "$lib/explorer/endorsement";
 
   interface Props {
     iso3: string;
@@ -52,6 +54,7 @@
         </p>
         <LabelsToggle />
       {/if}
+      <DevVariantSwitcher name="endorsement" options={ENDORSEMENT_VARIANTS} inline />
     </div>
   </div>
   {#if iso3}

@@ -122,6 +122,7 @@ def main() -> None:
             SELECT * FROM (
                 SELECT *, src = 'gov' AS agency FROM {sidecars(EG_CACHE)}
                 UNION ALL BY NAME SELECT *, src = 'gov' AS agency FROM {sidecars(GOV_CACHE)}
+                UNION ALL BY NAME SELECT NULL::BOOLEAN AS endorsed WHERE false
             ) QUALIFY row_number() OVER (PARTITION BY iso3 ORDER BY agency DESC) = 1;
         CREATE TABLE metadata AS
             SELECT 'ocha' AS source, o.iso3, o.producer,
@@ -217,7 +218,9 @@ def main() -> None:
                 CASE WHEN g.agency THEN g.notice ELSE l.notice END AS notice, m.url,
                 CASE WHEN m.valid_from > DATE '1900-01-01' THEN m.valid_from END AS valid_from,
                 CASE WHEN m.updated > DATE '1900-01-01' THEN m.updated END AS updated,
-                coalesce(d.selected_source = m.source, false) AS picked
+                coalesce(d.selected_source = m.source, false) AS picked,
+                -- EuroGeographics layers come from national mapping agencies.
+                CASE WHEN m.source = 'gov' THEN coalesce(g.endorsed, true) END AS endorsed
             FROM metadata m
             LEFT JOIN read_csv('{RAW_DIR / "licence_terms.csv"}', header = true, all_varchar = true) t
                 USING (licence)

@@ -94,8 +94,6 @@ def load(path: Path) -> Config:
         raise ValueError(f"{path.name}: unknown keys {sorted(extra)}")
     if raw["fetch"] not in FETCHERS:
         raise ValueError(f"{path.name}: fetch {raw['fetch']!r} not in {[*FETCHERS]}")
-    if raw["host"] != "government" and not raw.get("endorsement"):
-        raise ValueError(f"{path.name}: host {raw['host']!r} needs an endorsement")
     if not isinstance(raw["valid_from"], date):
         raise TypeError(f"{path.name}: valid_from must be a date")
     levels = raw["levels"]
@@ -162,10 +160,16 @@ def write_record(path: Path, layer: str, where: str, fetched: date) -> None:
     fetch_record(path).write_text(json.dumps(record, indent=2) + "\n")
 
 
+# Set by --cached: build from a stored copy of the same layer and where without refetching.
+USE_STORED = False
+
+
 def fetched(cfg: Config, suffix: str, layer: str, where: str) -> Path:
     """The stored copy of layer, refreshed from the server unless fetch is browser.
     A failed fetch keeps the stored copy when it came from the same layer and where."""
     out = stored(cfg.key, suffix)
+    if USE_STORED and stored_from(out, layer, where):
+        return out
     if cfg.raw["fetch"] == "browser":
         if not stored_from(out, layer, where):
             raise RuntimeError(
@@ -360,6 +364,8 @@ def build(cfg: Config) -> None:
         "notice": r.get("notice"),
         "url": r["url"],
         "endorsement": r.get("endorsement"),
+        # Partner-hosted layers without a government endorsement are shown as not endorsed.
+        "endorsed": r["host"] == "government" or bool(r.get("endorsement")),
     }
     (out / f"{cfg.key}_metadata.json").write_text(
         json.dumps({"rows": [meta]}, indent=2, ensure_ascii=False)
@@ -460,7 +466,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--only", help="Rebuild only these ISO3 codes, comma-separated")
     parser.add_argument("--refresh", action="store_true", help="Rebuild every location")
+    parser.add_argument(
+        "--cached",
+        action="store_true",
+        help="Build from stored copies of unchanged layers instead of refetching",
+    )
     args = parser.parse_args()
+    global USE_STORED
+    USE_STORED = args.cached
     only = {c.strip().upper() for c in args.only.split(",")} if args.only else None
     configs = {p.stem.upper(): p for p in sorted(CONFIGS.glob("*.yaml"))}
     if only and (unknown := only - configs.keys()):

@@ -1,7 +1,12 @@
 <script lang="ts">
   import { devVariant } from "$lib/utils/devVariant";
 
-  let { name, options }: { name: string; options: readonly string[] } = $props();
+  // inline sits in the page flow, for pages where a fixed corner would cover app UI.
+  let {
+    name,
+    options,
+    inline = false,
+  }: { name: string; options: readonly string[]; inline?: boolean } = $props();
 
   const current = devVariant(name, options);
 
@@ -13,7 +18,7 @@
 </script>
 
 {#if import.meta.env.DEV}
-  <div class="dev-switcher">
+  <div class="dev-switcher" class:inline>
     <span>{name}</span>
     {#each options as option (option)}
       <button type="button" class:active={option === current} onclick={() => pick(option)}>
@@ -37,6 +42,9 @@
     color: #fff;
     border-radius: 4px;
     font: 11px/1.2 monospace;
+  }
+  .dev-switcher.inline {
+    position: static;
   }
   button {
     font: inherit;

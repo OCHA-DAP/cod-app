@@ -3,6 +3,7 @@
   import { getSourceMetadataForCountry, type SourceMetadata } from "$lib/explorer/parquet/sourceMetadata";
   import { ADMIN_SOURCES } from "$lib/explorer/sources";
   import { formatDate } from "$lib/utils/date";
+  import { endorsementVariant, NOT_ENDORSED } from "$lib/explorer/endorsement";
   import type { CodMetadata } from "./metadata";
 
   let { iso3, meta }: { iso3: string; meta: CodMetadata | null } = $props();
@@ -11,7 +12,13 @@
 
   const decision = $derived(getDecision(iso3));
   const pick = $derived(decision?.selectedSource ?? null);
-  const pickLabel = $derived(ADMIN_SOURCES.find((s) => s.id === pick)?.label ?? pick);
+  const endorsement = endorsementVariant();
+  const partner = $derived(provider?.endorsed === false);
+  const pickLabel = $derived(
+    endorsement === "header" && partner
+      ? "Government partner"
+      : (ADMIN_SOURCES.find((s) => s.id === pick)?.label ?? pick),
+  );
 
   $effect(() => {
     const i = iso3;
@@ -62,7 +69,10 @@
             {:else}
               {pickLabel}{#if provider}<span class="muted"
                   >, {provider.producer}{provider.validFrom ? `, ${formatDate(provider.validFrom)}` : ""}</span
-                >{/if}
+                >{#if partner && endorsement === "note"}<span class="muted not-endorsed">{NOT_ENDORSED}</span
+                  >{:else if partner && endorsement === "badge"}<span class="partner-badge" title={NOT_ENDORSED}
+                    >Partner</span
+                  >{/if}{/if}
             {/if}
           </dd>
         </div>
@@ -160,6 +170,17 @@
   dl,
   dd {
     margin: 0;
+  }
+  .not-endorsed {
+    display: block;
+    font-style: italic;
+  }
+  .partner-badge {
+    margin-left: 4px;
+    padding: 0 4px;
+    border: 1px solid var(--cd-grey--400);
+    border-radius: var(--brand-radius--sm);
+    font-size: 10px;
   }
   .pre {
     white-space: pre-line;

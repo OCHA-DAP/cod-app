@@ -7,6 +7,8 @@ export interface SourceMetadata {
   iso3: string;
   producer: string | null;
   validFrom: string | null;
+  // False for a Government layer from a partner the government has not endorsed.
+  endorsed: boolean | null;
 }
 
 let metadataPromise: Promise<SourceMetadata[]> | null = null;
@@ -17,7 +19,6 @@ function loadMetadata(): Promise<SourceMetadata[]> {
       new Promise((resolve) => {
         parquetRead({
           file: asyncBuffer,
-          columns: ["source", "iso3", "producer", "valid_from"],
           compressors,
           rowFormat: "object",
           onComplete(rows) {
@@ -27,12 +28,14 @@ function loadMetadata(): Promise<SourceMetadata[]> {
                 iso3: string;
                 producer: string | null;
                 valid_from: Date | null;
+                endorsed?: boolean | null;
               }>
             ).map((r) => ({
               source: r.source,
               iso3: r.iso3,
               producer: r.producer,
               validFrom: r.valid_from ? r.valid_from.toISOString().slice(0, 10) : null,
+              endorsed: r.endorsed ?? null,
             }));
             resolve(metadata);
           },

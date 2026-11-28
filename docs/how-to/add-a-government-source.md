@@ -7,6 +7,12 @@ locations without a file come from EuroGeographics (see
 `refresh-eurogeographics.md`). A file replaces the EuroGeographics layer for
 its location.
 
+Where no agency layer exists, a config can point at boundaries an
+organization makes with the government, such as SPC's census boundaries or
+GRID3's operational boundaries. A config whose `host` is not `government` and
+has no `endorsement` URL is marked not endorsed: its `endorsed` column in
+`source_metadata` is false. An agency layer replaces it once one is found.
+
 ## Write the config
 
 Point `layer` at the deepest level the agency serves. That layer has to carry
@@ -15,7 +21,7 @@ a code for every level above it. Upper levels are dissolved from it.
 ```yaml
 authority: Instituto Nacional de Estatística (INE)  # government body that owns the data
 producer: Instituto Nacional de Estatística (INE)   # who made it
-host: government            # or the partner hosting it, which needs endorsement
+host: government            # or the partner hosting it
 endorsement: null           # URL showing the government endorses partner-hosted data
 licence: null               # licence name or SPDX id, null when there are no written terms
 licence_url: null
@@ -151,7 +157,9 @@ uv run -m cod_data.catalog.explorer.gov --only MOZ
 The step prints the unit count per level. It exits when a code is empty or
 carries several names or parents. It also exits when a unit's code sits
 under more than one parent. Locations whose config, fetch and build code and
-engines are unchanged since their last build are skipped. A failed location
+engines are unchanged since their last build are skipped. `--cached` builds
+from the stored copy of each layer whose `layer` and `where` are unchanged,
+so an edit to codes or names rebuilds without fetching. A failed location
 keeps its last build, and the step exits with the failures after writing the
 layers.
 

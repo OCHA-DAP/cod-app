@@ -1,0 +1,13 @@
+authority: Pacific Community (SPC) Statistics for Development Division
+producer: Pacific Community (SPC) Statistics for Development Division
+host: Pacific Data Hub
+licence: Creative Commons Attribution
+licence_url: http://www.opendefinition.org/licenses/cc-by
+url: https://pacificdata.org/data/dataset/2017_tuv_phc_admin_boundaries
+valid_from: 2017-01-01
+langs: [tvl]
+fetch: browser
+layer: https://pacificdata.org/data/dataset/e5027bdf-ab88-4473-8148-f04e5a67b083/resource/9eefabe8-d129-44ee-a3a4-7f93a24b2349/download/2017_phc_tuv_vid_4326.geojson
+levels:
+  1: {code: "vid::INT // 100", names: {layer: https://pacificdata.org/data/dataset/e5027bdf-ab88-4473-8148-f04e5a67b083/resource/d6ed90e1-abaf-48d4-b28a-8d6836a36155/download/2017_phc_tuv_iid_4326.geojson, name: i_name}}
+  2: {code: vid, name: libgeo}

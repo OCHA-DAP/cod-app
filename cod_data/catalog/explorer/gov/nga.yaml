@@ -1,0 +1,17 @@
+authority: GRID3 (CIESIN, Columbia University)
+producer: GRID3 (CIESIN, Columbia University)
+host: GRID3
+licence: GRID3 terms of use (attribution, same terms on redistribution)
+licence_url: https://data.grid3.org/datasets/74cf76766bec4481aa03523e0e1fdddc
+url: https://data.grid3.org/datasets/74cf76766bec4481aa03523e0e1fdddc
+valid_from: 2026-11-06
+langs: [en]
+fetch: arcgis
+layer: https://services3.arcgis.com/BU6Aadhn6tbBEdyk/arcgis/rest/services/GRID3_NGA_operational_wards_v4_0/FeatureServer/0
+# 28 wards are listed with no geometry on the server.
+where: Shape__Area IS NOT NULL
+# Wards carry no codes, so LGA and ward codes join the names below their state code.
+levels:
+  1: {code: statecode, name: state}
+  2: {code: "statecode || '-' || lga", name: lga}
+  3: {code: "statecode || '-' || lga || '-' || ward", name: ward}

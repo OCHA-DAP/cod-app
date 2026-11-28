@@ -1,0 +1,13 @@
+authority: Pacific Community (SPC) Statistics for Development Division
+producer: Pacific Community (SPC) Statistics for Development Division
+host: Pacific Data Hub
+licence: Creative Commons Attribution
+licence_url: http://www.opendefinition.org/licenses/cc-by
+url: https://pacificdata.org/data/dataset/2011_cok_phc_admin_boundaries
+valid_from: 2011-01-01
+langs: [rar]
+fetch: browser
+layer: https://pacificdata.org/data/dataset/2e650db6-5eb3-4c60-ac2c-4eb5c2d52193/resource/b46c3299-881e-4751-b23a-6fd6b7648179/download/2011_phc_cok_cd_4326.geojson
+# Census districts carry an island id but no island names.
+levels:
+  1: {code: cdid, name: cd_name}
