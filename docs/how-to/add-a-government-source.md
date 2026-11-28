@@ -98,9 +98,15 @@ To check the candidates in `gov/candidates.csv` with `fetch: browser`:
 uv run -m cod_data.catalog.explorer.gov_browser --check
 ```
 
-It opens a page with one card per candidate: its portal link and notes on
-what to look for. Each card takes the link found, a note and any downloaded
-files, and sends them on its own. The command appends each answer to
+It opens a page at `http://127.0.0.1:8765/` with one card per candidate: its
+portal link and notes on what to look for. Drag its "Send to check page"
+button to the bookmarks toolbar once. The bookmark keeps working across
+restarts. Start opens the first portal in a second tab. On each portal page,
+the bookmark sends the page's search results, text and file links to the
+command, and the tab moves on to the next portal. A page opened by hand goes
+to the location last opened. The command appends results to
+`tmp/gov-import/found.jsonl`. Each card also takes the link chosen, a note and
+any downloaded files. The command appends those answers to
 `tmp/gov-import/checks.jsonl`, saves the files to `tmp/gov-import/<iso3>/`
 and runs until Ctrl-C.
 
@@ -149,5 +155,11 @@ engines are unchanged since their last build are skipped. A failed location
 keeps its last build, and the step exits with the failures after writing the
 layers.
 
+The merge reads each location's dissolved levels and label points, cached
+next to its build, and rewrites and retiles only the levels whose inputs
+changed. With `--only`, the step also rewrites `source_metadata` and the gov
+rows of `source_stats`, so the location shows on the Compare sources map and
+table once it finishes, in a few minutes.
+
 Compare the counts with the agency's own published figures, then run
-`source_metadata`, `stats`, `match` and `comparison`.
+`match` and `comparison`.

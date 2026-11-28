@@ -185,6 +185,8 @@ async function run() {
   button.disabled = false;
 }
 document.getElementById("go").addEventListener("click", run);
+// Nothing to drop, so start at once.
+if (!CONFIG.targets.some((t) => t.kind === "file")) run();
 </script>
 </body>
 </html>

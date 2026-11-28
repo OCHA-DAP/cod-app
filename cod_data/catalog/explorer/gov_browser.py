@@ -33,8 +33,39 @@ IMPORTS = Path("tmp/gov-import")
 PAGE = Path(__file__).with_name("gov_download.html")
 CHECK_PAGE = Path(__file__).with_name("gov_check.html")
 CHECKS = IMPORTS / "checks.jsonl"
+# The bookmark holds the check page's address, so it keeps one port and token.
+CHECK_PORT = 8765
+CHECK_TOKEN = IMPORTS / ".check_token"
+FOUND = IMPORTS / "found.jsonl"
 CANDIDATES = CONFIGS / "candidates.csv"
 CHUNK = 1 << 20
+# The bookmark moves the portal tab here with its findings gzipped in the hash. This page
+# posts them, then the check page answers on the channel with the next portal.
+RECEIVE_PAGE = """<!doctype html><meta charset="utf-8"><title>Sending</title>
+<body style="font:18px system-ui;margin:3rem">Sending to the check page.
+<script>
+(async () => {
+  const b64 = location.hash.slice(1).replace(/-/g, "+").replace(/_/g, "/");
+  const gz = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const body = await new Response(stream).text();
+  const r = await fetch(location.pathname.replace(/\\/receive$/, ""), {
+    method: "POST", headers: { "Content-Type": "application/json" }, body,
+  });
+  if (!r.ok) {
+    document.body.textContent = `Not sent (HTTP ${r.status}). The terminal shows why.`;
+    return;
+  }
+  history.replaceState(null, "", location.pathname);
+  document.body.textContent = "Sent to the check page. The next portal loads now.";
+  const channel = new BroadcastChannel("gov-check");
+  channel.onmessage = (e) => {
+    if (e.data.next) location.replace(e.data.next);
+    if (e.data.done) document.body.textContent = "Every portal is sent. This tab can be closed.";
+  };
+  channel.postMessage({ sent: true });
+})();
+</script>"""
 
 
 def is_arcgis(layer: str) -> bool:
@@ -102,19 +133,36 @@ def upload_path(query: str) -> Path:
     return IMPORTS / iso3.lower() / name
 
 
-def serve(html: str, token: str, on_post=None) -> dict:
+def serve(html: str, token: str, on_post=None, state=None, port: int = 0) -> dict:
     """Serve html on localhost and open it. Files posted to /<token>/upload are saved under
     IMPORTS. Without on_post, return the first JSON posted to /<token>; with it, hand each
-    JSON to on_post until Ctrl-C."""
+    JSON to on_post until Ctrl-C. GET /<token>/state returns state() as JSON."""
     received: dict = {}
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            self.send_response(200 if self.path == "/" else 404)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
+            if state and self.path == f"/{token}/state":
+                body, kind = json.dumps(state()).encode(), "application/json"
+            elif self.path == "/":
+                body, kind = html.encode(), "text/html; charset=utf-8"
+            elif state and self.path == f"/{token}/receive":
+                body, kind = RECEIVE_PAGE.encode(), "text/html; charset=utf-8"
+            else:
+                self.send_response(404)
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", kind)
             self.end_headers()
-            if self.path == "/":
-                self.wfile.write(html.encode())
+            self.wfile.write(body)
+
+        def do_OPTIONS(self):
+            # The bookmarklet posts from the portal's own tab.
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Allow-Private-Network", "true")
+            self.end_headers()
 
         def do_POST(self):
             path = urlsplit(self.path)
@@ -138,12 +186,13 @@ def serve(html: str, token: str, on_post=None) -> dict:
                 self.end_headers()
                 return
             self.send_response(200)
+            self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
 
         def log_message(self, *args):
             pass
 
-    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+    with HTTPServer(("127.0.0.1", port), Handler) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"Opened {url} (Ctrl-C to stop)")
         webbrowser.open(url)
@@ -211,14 +260,18 @@ def describe(iso3: str, saved: dict) -> None:
 
 
 def check_rows_csv() -> list[dict]:
-    """The candidates to check in a browser: rows with fetch browser, with any answers sent."""
+    """The unconfigured candidates to check in a browser, with any answers sent."""
     sent: dict[str, dict] = {}
     if CHECKS.exists():
         for line in CHECKS.read_text().splitlines():
             row = json.loads(line)
             sent[row["iso3"]] = row
     with CANDIDATES.open(newline="", encoding="utf-8") as f:
-        rows = [r for r in csv.DictReader(f) if r["fetch"] == "browser"]
+        rows = [
+            r
+            for r in csv.DictReader(f)
+            if r["fetch"] == "browser" and r["status"] == "candidate"
+        ]
     return [
         {k: r[k] for k in ("iso3", "name", "agency", "url", "notes")}
         | {"sent": sent.get(r["iso3"])}
@@ -242,12 +295,54 @@ def record_check(data: dict) -> None:
     print(f"{row['iso3']}: {row['link'] or '(no link)'}{files}  {row['notes']}")
 
 
+def usable(page: str | None) -> bool:
+    """Whether results came from a portal page, not a blank tab or the check page."""
+    host = urlsplit(page or "").hostname
+    return host not in {None, "127.0.0.1", "localhost"}
+
+
 def check(token: str) -> None:
+    """Serve the check page. Search results come from the page itself or from the
+    bookmarklet on a portal tab, which go to the location last opened from the page."""
     rows = check_rows_csv()
+    found: dict[str, list] = {}
+    if FOUND.exists():
+        for line in FOUND.read_text().splitlines():
+            row = json.loads(line)
+            if row.get("from") == "page" or usable(row.get("from")):
+                found[row["iso3"]] = row["results"]
+    active: dict = {"iso3": None}
+
+    def on_post(data: dict) -> None:
+        kind = data.get("type", "answer")
+        if kind == "active":
+            active["iso3"] = data["iso3"]
+        elif kind == "found":
+            if data.get("from") != "page" and not usable(data.get("from")):
+                raise ValueError(f"results from {data.get('from')}, not a portal")
+            iso3 = data.get("iso3") or active["iso3"]
+            if not iso3:
+                raise ValueError("results came before any portal was opened")
+            found[iso3] = data["results"]
+            keep = ("from", "title", "results", "text", "links")
+            row = {"iso3": iso3} | {k: data.get(k) for k in keep}
+            with FOUND.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+            n = sum(len(r.get("files", [])) for r in data["results"])
+            print(
+                f"{iso3}: {len(data['results'])} results, {n} files from {data.get('from', 'page')}"
+            )
+        else:
+            record_check(data)
+
     config = {"token": token, "rows": rows}
     html = CHECK_PAGE.read_text().replace("__CONFIG_JSON__", json.dumps(config))
-    print(f"{len(rows)} candidates to check; answers go to {CHECKS}")
-    serve(html, token, record_check)
+    FOUND.parent.mkdir(parents=True, exist_ok=True)
+    print(
+        f"{len(rows)} candidates to check; results go to {FOUND}, answers to {CHECKS}"
+    )
+    state = lambda: {"found": found, "active": active["iso3"]}
+    serve(html, token, on_post, state, CHECK_PORT)
 
 
 def main() -> None:
@@ -273,7 +368,10 @@ def main() -> None:
     args = parser.parse_args()
     token = secrets.token_urlsafe(16)
     if args.check:
-        check(token)
+        if not CHECK_TOKEN.exists():
+            CHECK_TOKEN.parent.mkdir(parents=True, exist_ok=True)
+            CHECK_TOKEN.write_text(token)
+        check(CHECK_TOKEN.read_text())
         return
     if not args.iso3:
         parser.error("iso3 is required without --check")
