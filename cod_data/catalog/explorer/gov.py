@@ -2,15 +2,19 @@
 national mapping agency layers, dissolved per level into gov_adm1..4."""
 
 import argparse
+import ast
 import hashlib
 import inspect
 import json
+import os
 import runpy
 import shutil
 import sys
+import textwrap
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from datetime import date
-from functools import cache
+from functools import cache, partial
 from pathlib import Path
 
 import duckdb
@@ -379,6 +383,8 @@ def build(cfg: Config) -> None:
 
 
 MERGE_COLUMNS = "lang, lang1, lang2, lang3, src_name, src_date"
+LEVEL_WORKERS = 3
+LEVEL_THREADS = max(1, (os.cpu_count() or 2) // 2 // LEVEL_WORKERS)
 
 
 def level_files(original: Path, level: int) -> tuple[Path, Path]:
@@ -390,24 +396,35 @@ def level_files(original: Path, level: int) -> tuple[Path, Path]:
     )
 
 
-def location_levels(source: tuple[str, int, str, str]) -> None:
-    """Write each level of one location dissolved, and its label points, unless both are
-    newer than its original layer and levels_digest() is unchanged."""
-    original, lvl = Path(source[0]), source[1]
+def location_levels(
+    source: tuple[str, int, str, str], threads: int | None = None
+) -> None:
+    """Write each level of one location dissolved from the level below, and its label
+    points, unless both are newer than its original layer and levels_digest() is unchanged."""
+    original, lvl, name, date = Path(source[0]), *source[1:]
     built = original.stat().st_mtime
     stamp = original.with_name(
         original.name.removesuffix("_original.parquet") + "_levels.digest"
     )
-    same_code = stamp.exists() and stamp.read_text() == levels_digest()
+    fresh = stamp.exists() and stamp.read_text() == levels_digest()
     con = None
-    for level in range(1, lvl + 1):
+    for level in range(lvl, 0, -1):
         out, labels = level_files(original, level)
-        if same_code and all(
+        if fresh and all(
             f.exists() and f.stat().st_mtime >= built for f in (out, labels)
         ):
             continue
-        con = con or connect()
-        units = dissolved([source], level, MERGE_COLUMNS, top=1)
+        fresh = False
+        con = con or connect(threads=threads)
+        if level < lvl:
+            below = (str(level_files(original, level + 1)[0]), level + 1, name, date)
+            units = dissolved([below], level, MERGE_COLUMNS, top=1)
+        else:
+            code = f"adm{lvl}_pcode"
+            unique = con.execute(
+                f"SELECT count(*) = count(DISTINCT {code}) FROM '{original}'"
+            ).fetchall()[0][0]
+            units = dissolved([source], level, MERGE_COLUMNS, top=1, union=not unique)
         write_geoparquet(
             con,
             f"SELECT * REPLACE (ST_MakeValid(geometry) AS geometry) FROM ({units})",
@@ -423,16 +440,25 @@ def location_levels(source: tuple[str, int, str, str]) -> None:
     stamp.write_text(levels_digest())
 
 
+def code_of(source: str) -> str:
+    """source's syntax tree without docstrings or comments."""
+    tree = ast.parse(textwrap.dedent(source))
+    for node in ast.walk(tree):
+        body = getattr(node, "body", None)
+        first = body[0] if isinstance(body, list) and body else None
+        value = first.value if isinstance(first, ast.Expr) else None
+        if isinstance(value, ast.Constant) and isinstance(value.value, str):
+            node.body = body[1:] or [ast.Pass()]
+    return ast.dump(tree)
+
+
 @cache
 def levels_digest() -> str:
     """Hash of the code that writes the level files and merged layers, which rebuild on a change."""
-    code = inspect.getsource(location_levels) + inspect.getsource(merge) + MERGE_COLUMNS
-    return hashlib.sha256(
-        code.encode()
-        + b"".join(
-            Path(m.__file__).read_bytes() for m in (dissolve, common, boundaries)
-        )
-    ).hexdigest()
+    sources = [inspect.getsource(location_levels), inspect.getsource(merge)]
+    sources += [Path(m.__file__).read_text() for m in (dissolve, common, boundaries)]
+    code = "".join(code_of(src) for src in sources) + MERGE_COLUMNS
+    return hashlib.sha256(code.encode()).hexdigest()
 
 
 def merge() -> None:
@@ -445,8 +471,10 @@ def merge() -> None:
     found = {**eg, **agency}
     sources = [found[k] for k in sorted(found)]
     check_all(sources)
-    for source in sources:
-        location_levels(source)
+    # Largest first, so the slowest locations don't start last.
+    biggest = sorted(sources, key=lambda s: Path(s[0]).stat().st_size, reverse=True)
+    with ProcessPoolExecutor(LEVEL_WORKERS) as pool:
+        list(pool.map(partial(location_levels, threads=LEVEL_THREADS), biggest))
     for level in LEVELS:
         name = f"gov_adm{level}"
         inputs = [level_files(Path(s[0]), level) for s in sources if s[1] >= level]

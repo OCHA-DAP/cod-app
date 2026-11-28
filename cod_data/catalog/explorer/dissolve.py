@@ -64,20 +64,30 @@ def check_all(sources: list[tuple[str, int, str, str]]) -> None:
 
 
 def dissolved(
-    sources: list[tuple[str, int, str, str]], level: int, columns: str, top: int = 0
+    sources: list[tuple[str, int, str, str]],
+    level: int,
+    columns: str,
+    top: int = 0,
+    union: bool = True,
 ) -> str:
-    """SQL dissolving the sources at or below level to its units with their parents up to
-    level top, keeping columns, which may read each layer's src_name and src_date."""
+    """SQL dissolving the sources at or below level to its units with parents up to level top,
+    keeping columns (which may read src_name and src_date). union=False keeps each row a unit."""
     parts = [
-        f"SELECT *, {quote(name)} AS src_name, {quote(date)}::DATE AS src_date "
+        "SELECT COLUMNS(lambda c: c NOT IN ('src_name', 'src_date')), "
+        f"{quote(name)} AS src_name, {quote(date)}::DATE AS src_date "
         f"FROM read_parquet('{path}')"
         for path, lvl, name, date in sources
         if lvl >= level
     ]
     keys = ", ".join(f"adm{n}_{f}" for n in range(level, top - 1, -1) for f in NAMES)
+    geometry, group = (
+        ("ST_CoverageUnion_Agg(geometry)", "GROUP BY ALL")
+        if union
+        else ("geometry", "")
+    )
     return f"""
-        SELECT iso3, {keys}, {columns}, ST_CoverageUnion_Agg(geometry) AS geometry
+        SELECT iso3, {keys}, {columns}, {geometry} AS geometry
         FROM ({" UNION ALL BY NAME ".join(parts)})
-        GROUP BY ALL
+        {group}
         ORDER BY iso3, adm{level}_pcode
     """
