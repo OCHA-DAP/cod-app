@@ -10,6 +10,11 @@ fetch: arcgis
 layer: https://services.arcgis.com/L4H4rU26VyhEF588/arcgis/rest/services/D%C3%A9coupage_administratif/FeatureServer/0
 # commune_300m extends each commune 300 m into the sea and takes in its lagoons.
 where: nature_administrative = 'commune_300m'
+# Rimatara and Rurutu share the Maria atoll; each keeps the lagoon nearest its own islets.
+overlaps:
+  layer: https://services.arcgis.com/L4H4rU26VyhEF588/arcgis/rest/services/D%C3%A9coupage_administratif/FeatureServer/0
+  where: nature_administrative IN ('commune', 'ile_rattachee')
+  code: com_id
 levels:
   1: {code: subdi_id, name: subdi_nom}
   2: {code: com_id, name: com_nom}

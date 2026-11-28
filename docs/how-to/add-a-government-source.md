@@ -51,6 +51,20 @@ from another layer's polygons:
 Each dissolved unit is named by the polygon holding its inscribed-circle
 centre. The run fails unless units and polygons match one to one.
 
+When the agency's deepest units overlap, as island units buffered into the sea
+can, split each shared area by nearest land from another layer the agency
+serves:
+
+```yaml
+overlaps:
+  layer: https://example.gov/server/rest/services/Islands/FeatureServer/0
+  where: kind IN ('main', 'attached')
+  code: island_commune_id    # the deepest level's code
+```
+
+Each unit keeps the part of an overlap nearer its own land. The run fails when
+a unit in an overlap has no land in that layer.
+
 `fetch: arcgis` reads ArcGIS map and feature services. `fetch: file` reads a
 shapefile, GeoPackage, GeoJSON or FileGDB by URL, bare or in a zip or RAR
 archive. Add `#<layer name>` after the URL when the file holds several layers.
@@ -67,7 +81,8 @@ product with `where`.
 Each fetch stores the layer as served, with every column, in the catalog at
 `explorer/gov/source/<iso3>/<iso3>.parquet`. `<iso3>_fetch.json` beside it
 records the layer, filter, row count and fetch date. Name lookup layers are
-stored as `<iso3>_names<n>.parquet`. The build reads the stored copy. When a
+stored as `<iso3>_names<n>.parquet` and the overlaps layer as
+`<iso3>_overlaps.parquet`. The build reads the stored copy. When a
 fetch fails, the build uses the copy already stored and prints its fetch date,
 as long as that copy came from the same `layer` and `where`.
 

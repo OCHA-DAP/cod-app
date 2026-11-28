@@ -43,6 +43,9 @@ def layers(cfg: Config) -> list[dict]:
             out.append(
                 {"suffix": f"_names{n}", "layer": names["layer"], "where": where}
             )
+    if over := cfg.raw.get("overlaps"):
+        where = over.get("where") or "1=1"
+        out.append({"suffix": "_overlaps", "layer": over["layer"], "where": where})
     return out
 
 

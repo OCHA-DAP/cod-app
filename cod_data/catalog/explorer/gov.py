@@ -16,6 +16,7 @@ import httpx2
 import yaml
 from geoparquet_io.core.exceptions import GeoParquetError
 from geoparquet_io.core.http_retry import RetryExhaustedError
+from topo_tools.api import edge_extend
 
 from cod_data.catalog.common import CATALOG, COD_AB_CACHE, connect
 from cod_data.catalog.explorer import arcgis, dissolve, files
@@ -25,6 +26,7 @@ from cod_data.catalog.explorer.dissolve import check, check_all, dissolved, quot
 from cod_data.catalog.explorer.eurogeographics import CACHE as EG_CACHE
 from cod_data.catalog.explorer.files import fetch_file
 from cod_data.catalog.global_build import extend
+from cod_data.catalog.global_build.config import THREADS
 from cod_data.catalog.global_build.extend import clean_layer
 from cod_data.shared import geoparquet
 from cod_data.shared.geoparquet import write_geoparquet
@@ -52,10 +54,11 @@ FAILURES = (
 )
 KEYS = {
     "authority", "producer", "host", "endorsement", "licence", "licence_url",
-    "notice", "url", "valid_from", "langs", "fetch", "layer", "where", "levels",
+    "notice", "url", "valid_from", "langs", "fetch", "layer", "where", "levels", "overlaps",
 }  # fmt: skip
 LEVEL_KEYS = {"code", "name", "name1", "names"}
 NAMES_KEYS = {"layer", "where", "name"}
+OVERLAPS_KEYS = {"layer", "where", "code"}
 
 
 @dataclass(frozen=True)
@@ -77,7 +80,7 @@ def load(path: Path) -> Config:
     """The config at path, or ValueError naming what is wrong with it."""
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     iso3 = path.stem.upper()
-    if missing := KEYS - raw.keys() - {"where", "endorsement", "notice"}:
+    if missing := KEYS - raw.keys() - {"where", "endorsement", "notice", "overlaps"}:
         raise ValueError(f"{path.name}: missing {sorted(missing)}")
     if extra := raw.keys() - KEYS:
         raise ValueError(f"{path.name}: unknown keys {sorted(extra)}")
@@ -104,6 +107,9 @@ def load(path: Path) -> Config:
         names = lvl.get("names", {})
         if names and ({"layer", "name"} - names.keys() or names.keys() - NAMES_KEYS):
             raise ValueError(f"{path.name}: level {n} names needs layer and name")
+    over = raw.get("overlaps", {})
+    if over and ({"layer", "code"} - over.keys() or over.keys() - OVERLAPS_KEYS):
+        raise ValueError(f"{path.name}: overlaps needs layer and code")
     digest = hashlib.sha256(
         path.read_bytes()
         + b"".join(
@@ -208,6 +214,61 @@ def lookup_names(con, cfg: Config, n: int) -> None:
         )
 
 
+def split_overlaps(con, cfg: Config, work: Path) -> None:
+    """Give each area two deepest-level units share to the unit whose land, from the overlaps
+    layer, is nearest, exiting when a unit in an overlap has no land of its own."""
+    spec = cfg.raw["overlaps"]
+    path = fetched(cfg, "_overlaps", spec["layer"], spec.get("where") or "1=1")
+    c = f"c{len(cfg.levels)}"
+    con.execute(f"""
+        CREATE TABLE units AS SELECT {c} AS code, ST_Union_Agg(geometry) AS geometry
+        FROM leaf GROUP BY 1;
+        CREATE TABLE ov AS
+        SELECT a.code AS a, b.code AS b,
+            ST_CollectionExtract(ST_Intersection(a.geometry, b.geometry), 3) AS geometry
+        FROM units a JOIN units b ON ST_Intersects(a.geometry, b.geometry)
+        WHERE a.code < b.code;
+        DELETE FROM ov WHERE ST_Area(geometry) = 0;
+        CREATE TABLE ov_code AS
+        SELECT code, ST_Union_Agg(geometry) AS geometry
+        FROM (SELECT a AS code, geometry FROM ov UNION ALL SELECT b, geometry FROM ov)
+        GROUP BY 1;
+        CREATE TABLE land AS
+        SELECT p.code, p.geometry FROM (
+            SELECT nullif(trim(({spec["code"]})::VARCHAR), '') AS code,
+                unnest(ST_Dump(ST_MakeValid(geometry))).geom AS geometry
+            FROM read_parquet('{path}')) p
+        JOIN units u ON u.code = p.code AND ST_Intersects(u.geometry, p.geometry)
+        WHERE p.code IN (SELECT code FROM ov_code) AND ST_Dimension(p.geometry) = 2;
+    """)
+    n, km2 = con.execute(
+        "SELECT count(*), coalesce(sum(ST_Area_Spheroid(geometry)), 0) / 1e6 FROM ov"
+    ).fetchall()[0]
+    if not n:
+        print(f"{cfg.iso3}: no overlaps to split")
+        return
+    if bare := con.execute(
+        "SELECT string_agg(code, ', ') FROM ov_code WHERE code NOT IN (SELECT code FROM land)"
+    ).fetchall()[0][0]:
+        sys.exit(
+            f"{cfg.iso3}: overlapping units {bare} have no land in the overlaps layer"
+        )
+    land = work / "overlaps_land.parquet"
+    write_geoparquet(con, "SELECT code, geometry FROM land", land)
+    cells = work / "overlaps_cells.parquet"
+    edge_extend(land, cells, threads=THREADS, tmp_dir=work)
+    con.execute(f"""
+        CREATE TABLE cell AS SELECT code, ST_Union_Agg(geometry) AS geometry
+        FROM '{cells}' GROUP BY 1;
+        CREATE TABLE lose AS
+        SELECT o.code, ST_Difference(o.geometry, c.geometry) AS geometry
+        FROM ov_code o JOIN cell c USING (code);
+        UPDATE leaf SET geometry = ST_MakeValid(ST_Difference(leaf.geometry, lose.geometry))
+        FROM lose WHERE leaf.{c} = lose.code;
+    """)
+    print(f"{cfg.iso3}: {n} overlaps, {km2:.2f} km² split by nearest land")
+
+
 def build(cfg: Config) -> None:
     """Fetch, normalize and clean cfg's layer into CACHE/<key>/ with its metadata sidecar."""
     out = CACHE / cfg.key
@@ -234,6 +295,8 @@ def build(cfg: Config) -> None:
         + " OR ".join(f"c{n} IS NULL" for n in cfg.levels)
     ).fetchall()[0][0]:
         sys.exit(f"{cfg.iso3}: {nulls} rows with an empty code")
+    if "overlaps" in cfg.raw:
+        split_overlaps(con, cfg, work)
     cols, keys, joins = [], [], []
     for n, v in sorted(cfg.levels.items(), reverse=True):
         if "names" in v:
