@@ -1,0 +1,14 @@
+authority: Office of the Surveyor General
+producer: Survey Department, Electoral Commission, Central Statistical Office, Local Government and Housing (NSDI Zambia)
+host: GRID3
+endorsement: https://www.arcgis.com/home/item.html?id=d27357c640394f11943316e36cebaba3
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+url: https://www.arcgis.com/home/item.html?id=d27357c640394f11943316e36cebaba3
+valid_from: 2022-01-01
+langs: [en]
+fetch: arcgis
+layer: https://services3.arcgis.com/BU6Aadhn6tbBEdyk/arcgis/rest/services/Zambia_Administrative_Boundaries_Districts_2020/FeatureServer/0
+levels:
+  1: {code: PROV_CODE, name: PROVINCE}
+  2: {code: DIST_CODE, name: DISTRICT}
