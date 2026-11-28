@@ -7,12 +7,13 @@ from geoparquet_io.core.arcgis import convert_arcgis_to_geoparquet, get_layer_in
 
 from cod_data.catalog.common import connect
 from cod_data.catalog.explorer.boundaries import DOWNLOADS, write_boundary
+from cod_data.shared.geoparquet import GPIO_OPTIONS
 
 
 def fetch_layer(
     name: str, layer: str, out: Path, where: str = "1=1", batch_size: int | None = None
 ) -> Path:
-    """Fetch the layer's rows matching where into out as GeoParquet in WGS84, geometry column
+    """Fetch the layer's rows matching where into out as GeoParquet in CRS84, geometry column
     geometry, in pages of batch_size (default the server's maximum), checked by check_rows."""
     info = get_layer_info(layer, where=where)
     oid = next(f["name"] for f in info.fields if f["type"] == "esriFieldTypeOID")
@@ -24,11 +25,9 @@ def fetch_layer(
         str(out),
         where=where,
         exclude_cols=",".join(shapes) or None,
-        skip_hilbert=True,
         skip_bbox=True,
-        compression="ZSTD",
-        compression_level=15,
         overwrite=True,
+        **GPIO_OPTIONS,
         batch_size=batch_size,
         # Single UNHCR units reach 100 MB of GeoJSON.
         timeout=600,
