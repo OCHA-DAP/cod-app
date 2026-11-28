@@ -1,6 +1,7 @@
 """ArcGIS layers fetched with geoparquet-io, each checked against the server's count."""
 
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 import truststore
@@ -15,19 +16,28 @@ truststore.inject_into_ssl()
 
 
 def fetch_layer(
-    name: str, layer: str, out: Path, where: str = "1=1", batch_size: int | None = None
+    name: str,
+    layer: str,
+    out: Path,
+    where: str = "1=1",
+    batch_size: int | None = None,
+    exclude: Sequence[str] = (),
 ) -> Path:
-    """Fetch the layer's rows matching where into out as GeoParquet in CRS84, geometry column
-    geometry, in pages of batch_size (default the server's maximum), checked by check_rows."""
+    """Fetch the layer's rows matching where, without the exclude columns, into out as
+    GeoParquet in CRS84, geometry column geometry, in pages of batch_size (default the
+    server's maximum), checked by check_rows."""
     info = get_layer_info(layer, where=where)
     oid = next(f["name"] for f in info.fields if f["type"] == "esriFieldTypeOID")
     # Map services list the geometry among the fields too.
     shapes = [f["name"] for f in info.fields if f["type"] == "esriFieldTypeGeometry"]
+    # The server leaves exclude out: geoparquet-io's exclude_cols drops columns only after its cast.
+    keep = [f["name"] for f in info.fields if f["name"] not in {*shapes, *exclude}]
     out.parent.mkdir(parents=True, exist_ok=True)
     convert_arcgis_to_geoparquet(
         layer,
         str(out),
         where=where,
+        include_cols=",".join(keep) if exclude else None,
         exclude_cols=",".join(shapes) or None,
         skip_bbox=True,
         overwrite=True,
