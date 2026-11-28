@@ -594,7 +594,7 @@ requires-dist = [
     { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "pyyaml", specifier = ">=6.0.4" },
     { name = "tenacity", specifier = ">=9.2.1" },
-    { name = "topo-tools", specifier = ">=0.26.2" },
+    { name = "topo-tools", specifier = ">=0.26.3" },
     { name = "truststore", specifier = ">=0.10.5" },
     { name = "tylertoo", specifier = ">=0.8.0" },
 ]
@@ -3368,16 +3368,16 @@ wheels = [
 
 [[package]]
 name = "topo-tools"
-version = "0.26.2"
+version = "0.26.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
     { name = "duckdb" },
     { name = "psutil" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a3/2a/b042a81fd6af4a7500d523b6b0d5f7b4d66463a3425bd00c8a45474f1c09/topo_tools-0.26.2.tar.gz", hash = "sha256:688340f1955e01868caa6ef5783a41f1b7185b2bf89c40b70d5f4c4417e8ee50", size = 8976030, upload-time = "2026-11-26T07:52:05.229Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c6/77/5429430703933fe47efe01762fad322f458f32892c689d72035eba1067e2/topo_tools-0.26.3.tar.gz", hash = "sha256:79ceb41cd19c0b1ba79fb403262882420788cab44f1aed3906f70be10726b640", size = 8982181, upload-time = "2026-11-28T11:42:49.405Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/05/d6/b714652b73076623e824ec73dbb329090a6f94a21444a544895765263426/topo_tools-0.26.2-py3-none-any.whl", hash = "sha256:cdd6feb90aba9809d9d86a34a05e9d7bbbb33e925b5f4ee27b213554a04373f2", size = 259302, upload-time = "2026-11-26T07:52:03.215Z" },
+    { url = "https://files.pythonhosted.org/packages/15/20/1027299e781c808c5f8a8b7a65d52e5e2160eb45314d940dbae37396896d/topo_tools-0.26.3-py3-none-any.whl", hash = "sha256:2333fcf24d4b1e31bd7bf4b5e85059c4bb1da7c384d4b281d9053a2454da758b", size = 261605, upload-time = "2026-11-28T11:42:47.455Z" },
 ]
 
 [[package]]
