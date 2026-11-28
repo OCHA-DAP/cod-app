@@ -12,7 +12,7 @@
   import { getDecision, pickSource } from "$lib/explorer/decisions";
   import { formatDate } from "$lib/utils/date";
   import { shownSources } from "$lib/explorer/hiddenSources";
-  import { endorsementVariant, NOT_ENDORSED } from "$lib/explorer/endorsement";
+  import { NOT_ENDORSED } from "$lib/explorer/endorsement";
   import { get } from "svelte/store";
 
   interface Props {
@@ -27,7 +27,6 @@
   let iso3166: Iso3166 | null = $state(null);
   let mapboxBoundaries: MapboxBoundaries | null = $state(null);
   let matches: SourceMatch[] = $state([]);
-  const endorsement = endorsementVariant();
 
   // In dev, clicking a source header also makes it the pick.
   function devPick(sourceId: string) {
@@ -222,7 +221,7 @@
                 decision?.accepted}
             >
               <button class="source-btn" onclick={() => onSourceClick(col.id)}>
-                {endorsement === "header" && col.metadata?.endorsed === false ? "Gov partner" : col.label}
+                {col.label}
                 {#if col.id === decision?.selectedSource}
                   <span
                     class="team-badge"
@@ -267,10 +266,8 @@
             <td class="provider-cell" class:active-col={col.id === $selectedSource}>
               {#if col.metadata?.producer}
                 {col.metadata.producer}
-                {#if col.metadata.endorsed === false && endorsement === "note"}
+                {#if col.metadata.endorsed === false}
                   <span class="not-endorsed">{NOT_ENDORSED}</span>
-                {:else if col.metadata.endorsed === false && endorsement === "badge"}
-                  <span class="partner-badge" title={NOT_ENDORSED}>Partner</span>
                 {/if}
               {:else}
                 <span class="muted">—</span>
@@ -514,14 +511,6 @@
     display: block;
     color: var(--cd-grey--600);
     font-style: italic;
-  }
-
-  .partner-badge {
-    margin-left: 4px;
-    padding: 0 4px;
-    border: 1px solid var(--cd-grey--400);
-    border-radius: var(--brand-radius--sm);
-    font-size: 10px;
   }
 
   .source-updated {
