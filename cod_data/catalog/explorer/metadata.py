@@ -89,6 +89,14 @@ def boundary(collection: Path) -> dict:
     }
 
 
+CLIPPED = "clipped to ±180° longitude and ±90° latitude"
+PROCESSING = {
+    "arcgis": "Fetched with every column and reprojected to OGC:CRS84 by the server. Nothing else changed.",
+    "browser": f"Saved from a browser with every column, reprojected to OGC:CRS84 by the server and {CLIPPED}.",
+    "file": f"Downloaded and converted with every column, reprojected to OGC:CRS84 and {CLIPPED}. The geometry column is named `geometry`.",
+}
+
+
 def gov_source(collection: Path) -> dict:
     name = collection.name
     iso3 = name.upper()
@@ -107,7 +115,7 @@ def gov_source(collection: Path) -> dict:
             HOST,
         ],
         "source_url": cfg["url"],
-        "processing_notes": "Fetched with every column and reprojected to OGC:CRS84 by the server. Nothing else changed.",
+        "processing_notes": PROCESSING[cfg["fetch"]],
         **PRODUCER_TERMS,
     }
 

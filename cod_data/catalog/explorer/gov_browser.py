@@ -112,6 +112,7 @@ def store(cfg: Config, saved: dict, when: date) -> None:
             json.dumps({"type": "FeatureCollection", "features": spec["features"]})
         )
         out = stored(cfg.key, spec["suffix"])
+        out.parent.mkdir(parents=True, exist_ok=True)
         tmp = out.with_name(f".{out.name}")
         con = connect()
         try:

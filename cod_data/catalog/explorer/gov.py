@@ -11,8 +11,11 @@ from datetime import date
 from pathlib import Path
 
 import duckdb
+import httpx
+import httpx2
 import yaml
 from geoparquet_io.core.exceptions import GeoParquetError
+from geoparquet_io.core.http_retry import RetryExhaustedError
 
 from cod_data.catalog.common import CATALOG, COD_AB_CACHE, connect
 from cod_data.catalog.explorer import arcgis, dissolve, files
@@ -23,6 +26,7 @@ from cod_data.catalog.explorer.eurogeographics import CACHE as EG_CACHE
 from cod_data.catalog.explorer.files import fetch_file
 from cod_data.catalog.global_build import extend
 from cod_data.catalog.global_build.extend import clean_layer
+from cod_data.shared import geoparquet
 from cod_data.shared.geoparquet import write_geoparquet
 
 CONFIGS = Path(__file__).with_name("gov")
@@ -41,6 +45,10 @@ FAILURES = (
     OSError,
     GeoParquetError,
     duckdb.Error,
+    # files downloads with httpx2; geoparquet-io requests with httpx.
+    httpx2.HTTPError,
+    httpx.HTTPError,
+    RetryExhaustedError,
 )
 KEYS = {
     "authority", "producer", "host", "endorsement", "licence", "licence_url",
@@ -100,7 +108,13 @@ def load(path: Path) -> Config:
         path.read_bytes()
         + b"".join(
             Path(f).read_bytes()
-            for f in (__file__, arcgis.__file__, files.__file__, dissolve.__file__)
+            for f in (
+                __file__,
+                arcgis.__file__,
+                files.__file__,
+                dissolve.__file__,
+                geoparquet.__file__,
+            )
         )
         + extend.engine().encode()
     ).hexdigest()
@@ -109,12 +123,19 @@ def load(path: Path) -> Config:
 
 def stored(key: str, suffix: str = "") -> Path:
     """The catalog copy of a location's layer as served, source/<key>/<key><suffix>.parquet."""
-    (SOURCE / key).mkdir(parents=True, exist_ok=True)
     return SOURCE / key / f"{key}{suffix}.parquet"
 
 
 def fetch_record(path: Path) -> Path:
     return path.with_name(f"{path.stem}_fetch.json")
+
+
+def stored_from(path: Path, layer: str, where: str) -> bool:
+    """Whether path exists and was fetched from layer with where."""
+    if not path.exists():
+        return False
+    record = json.loads(fetch_record(path).read_text())
+    return (record["layer"], record["where"]) == (layer, where)
 
 
 def write_record(path: Path, layer: str, where: str, fetched: date) -> None:
@@ -129,20 +150,24 @@ def write_record(path: Path, layer: str, where: str, fetched: date) -> None:
 
 def fetched(cfg: Config, suffix: str, layer: str, where: str) -> Path:
     """The stored copy of layer, refreshed from the server unless fetch is browser.
-    A failed fetch keeps the stored copy when there is one."""
+    A failed fetch keeps the stored copy when it came from the same layer and where."""
     out = stored(cfg.key, suffix)
     if cfg.raw["fetch"] == "browser":
-        if not out.exists():
+        if not stored_from(out, layer, where):
             raise RuntimeError(
-                "no stored copy, fetch it with "
+                "no stored copy of this layer and where, fetch it with "
                 f"uv run -m cod_data.catalog.explorer.gov_browser {cfg.iso3}"
             )
         return out
+    out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(f".{out.name}")
     try:
         FETCHERS[cfg.raw["fetch"]](f"gov_{cfg.key}{suffix}", layer, tmp, where)
     except FAILURES as e:
-        if not out.exists():
+        if not stored_from(out, layer, where):
+            tmp.unlink(missing_ok=True)
+            if not any(out.parent.iterdir()):
+                out.parent.rmdir()
             raise
         when = json.loads(fetch_record(out).read_text())["fetched"]
         print(

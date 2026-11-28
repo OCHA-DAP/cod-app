@@ -54,7 +54,8 @@ centre. The run fails unless units and polygons match one to one.
 `fetch: arcgis` reads ArcGIS map and feature services. `fetch: file` reads a
 shapefile, GeoPackage, GeoJSON or FileGDB by URL, bare or in a zip or RAR
 archive. Add `#<layer name>` after the URL when the file holds several layers.
-`where` takes DuckDB SQL. RAR archives need `bsdtar` (libarchive) on the path. Another
+`where` is ArcGIS SQL run by the server for `arcgis` and `browser`, and DuckDB
+SQL for `file`. RAR archives need `bsdtar` (libarchive) on the path. Another
 kind of server needs a new entry in `FETCHERS` in
 `cod_data/catalog/explorer/gov.py`.
 
@@ -67,7 +68,8 @@ Each fetch stores the layer as served, with every column, in the catalog at
 `explorer/gov/source/<iso3>/<iso3>.parquet`. `<iso3>_fetch.json` beside it
 records the layer, filter, row count and fetch date. Name lookup layers are
 stored as `<iso3>_names<n>.parquet`. The build reads the stored copy. When a
-fetch fails, the build uses the copy already stored and prints its fetch date.
+fetch fails, the build uses the copy already stored and prints its fetch date,
+as long as that copy came from the same `layer` and `where`.
 
 ## Servers that refuse scripts
 
@@ -109,9 +111,10 @@ uv run -m cod_data.catalog.explorer.gov --only MOZ
 
 The step prints the unit count per level. It exits when a code is empty or
 carries several names or parents. It also exits when a unit's code sits
-under more than one parent. Locations whose config, `gov.py` and engines are
-unchanged since their last build are skipped. A failed location keeps its
-last build, and the step exits with the failures after writing the layers.
+under more than one parent. Locations whose config, fetch and build code and
+engines are unchanged since their last build are skipped. A failed location
+keeps its last build, and the step exits with the failures after writing the
+layers.
 
 Compare the counts with the agency's own published figures, then run
 `source_metadata`, `stats`, `match` and `comparison`.
