@@ -61,8 +61,6 @@ CODE = [
         for f in ("build.py", "conform.py", "config.py", "adm0.py", "extend.py")
     ),
     Path(__file__).parents[1] / "common.py",
-    Path(__file__).parents[1] / "explorer" / "eurogeographics.py",
-    Path(__file__).parents[1] / "explorer" / "gov.py",
     Path(__file__).parents[2] / "shared" / "geoparquet.py",
 ]
 
