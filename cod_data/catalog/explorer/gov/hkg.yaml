@@ -1,12 +1,14 @@
-authority: Home Affairs Department
-producer: Home Affairs Department
+authority: Electoral Affairs Commission
+producer: Registration and Electoral Office
 host: government
 licence: DATA.GOV.HK terms and conditions
 licence_url: https://data.gov.hk/en/terms-and-conditions
-url: https://data.gov.hk/en-data/dataset/hk-had-json1-hong-kong-administrative-boundaries
-valid_from: 2025-11-14
+url: https://data.gov.hk/en-data/dataset/eac-eacpsi01-csdi-dc-boundaries-2023
+valid_from: 2023-12-10
 langs: [en, zh]
-fetch: file
-layer: https://www.had.gov.hk/psi/hong-kong-administrative-boundaries/hksar_18_district_boundary.json
+fetch: arcgis
+# District Council geographical constituencies of the 2023 election, within the 18 districts.
+layer: https://portal.csdi.gov.hk/server/rest/services/common/reo_rcd_1634528082461_24797/FeatureServer/0
 levels:
-  1: {code: '"地區號碼"', name: District, name1: '"地區"'}
+  1: {code: DISTRICT_CODE, name: DISTRICT_ENAME, name1: DISTRICT_CNAME}
+  2: {code: DCGCCODE, name: ENAME, name1: CNAME}
