@@ -1,0 +1,16 @@
+authority: Instituto Geográfico Agustín Codazzi (IGAC)
+producer: Instituto Geográfico Agustín Codazzi (IGAC)
+host: government
+licence: null
+licence_url: null
+url: https://mapas.igac.gov.co/server/rest/services/atlas/potmunicipal/MapServer
+valid_from: 2024-01-01
+langs: [es]
+fetch: arcgis
+# Atlas de Colombia 2024 edition. 00000 is the Cauca-Huila area in litigation.
+layer: https://mapas.igac.gov.co/server/rest/services/atlas/potmunicipal/MapServer/0
+where: COD_MPIO <> '00000'
+levels:
+  # The layer labels Bogotá (11) with Cundinamarca.
+  1: {code: COD_DEPTO, name: "CASE COD_DEPTO WHEN '11' THEN 'BOGOTÁ, D.C.' ELSE NOM_DEPTO END"}
+  2: {code: COD_MPIO, name: NOM_MPIO}
