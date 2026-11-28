@@ -1,0 +1,15 @@
+authority: National Informatics Centre (NIC)
+producer: National Informatics Centre (NIC)
+host: government
+licence: null
+licence_url: null
+url: https://mapservice.gov.in/gismapservice/rest/services/BharatMapService/Admin_Boundary_District/MapServer
+# The service gives no edit date; its newest district changes are marked 2026.
+valid_from: 2026-01-01
+langs: [en]
+fetch: arcgis
+layer: https://mapservice.gov.in/gismapservice/rest/services/BharatMapService/Admin_Boundary_District/MapServer/1
+levels:
+  1: {code: state_lgd, name: stname}
+  # Mirpur and Muzaffarabad have no LGD code, so their census 2011 code stands in.
+  2: {code: "CASE WHEN dist_lgd = 0 THEN 'C' || stcode11 || dtcode11 ELSE dist_lgd::VARCHAR END", name: dtname}
