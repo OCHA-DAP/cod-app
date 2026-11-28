@@ -1,0 +1,42 @@
+authority: Instituto Geográfico de Venezuela Simón Bolívar (IGVSB)
+producer: Instituto Geográfico de Venezuela Simón Bolívar (IGVSB)
+host: government
+licence: null
+licence_url: null
+url: https://igvsb.gob.ve/servicios_cartograficos
+valid_from: 2015-07-07
+langs: [es]
+fetch: file
+layer: https://igvsb.gob.ve/qgis2web_new/data/ba_4189_dpt_estadal_de_venezuela_250000_20150707_1.js
+# Unnamed islets and slivers join the state they touch or lie nearest.
+unassigned: nearest
+levels:
+  # Every polygon has cod_ent 1 or -1, so codes follow the state numbering by name.
+  # Portuguesa's polygon is unnamed and carries a boundary note. The unnamed cod_ent 1 islands are the Dependencias Federales.
+  1:
+    code: >-
+      CASE
+        WHEN txt LIKE '%Barinas-Portuguesa' THEN '18'
+        WHEN coalesce(trim(nam), '') = '' THEN CASE WHEN cod_ent = '1' THEN '25' END
+        WHEN nam LIKE 'GUAYANA ESEQUIBA%' THEN '26'
+        ELSE CASE trim(nam)
+          WHEN 'DISTRITO CAPITAL' THEN '01' WHEN 'ESTADO AMAZONAS' THEN '02'
+          WHEN 'ESTADO ANZOÁTEGUI' THEN '03' WHEN 'ESTADO APURE' THEN '04'
+          WHEN 'ESTADO ARAGUA' THEN '05' WHEN 'ESTADO BARINAS' THEN '06'
+          WHEN 'ESTADO BOLÍVAR' THEN '07' WHEN 'ESTADO CARABOBO' THEN '08'
+          WHEN 'ESTADO COJEDES' THEN '09' WHEN 'ESTADO DELTA AMACURO' THEN '10'
+          WHEN 'ESTADO FALCÓN' THEN '11' WHEN 'ESTADO GUÁRICO' THEN '12'
+          WHEN 'ESTADO LARA' THEN '13' WHEN 'ESTADO MÉRIDA' THEN '14'
+          WHEN 'ESTADO BOLIVARIANO MIRANDA' THEN '15' WHEN 'ESTADO MONAGAS' THEN '16'
+          WHEN 'ESTADO NUEVA ESPARTA' THEN '17' WHEN 'ESTADO SUCRE' THEN '19'
+          WHEN 'ESTADO TÁCHIRA' THEN '20' WHEN 'ESTADO TRUJILLO' THEN '21'
+          WHEN 'ESTADO YARACUY' THEN '22' WHEN 'ESTADO ZULIA' THEN '23'
+          WHEN 'ESTADO LA GUAIRA' THEN '24'
+        END
+      END
+    name: >-
+      CASE
+        WHEN txt LIKE '%Barinas-Portuguesa' THEN 'ESTADO PORTUGUESA'
+        WHEN coalesce(trim(nam), '') = '' THEN CASE WHEN cod_ent = '1' THEN 'DEPENDENCIAS FEDERALES' END
+        ELSE regexp_replace(trim(nam), '\s+', ' ', 'g')
+      END

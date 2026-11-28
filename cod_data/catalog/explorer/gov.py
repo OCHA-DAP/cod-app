@@ -75,9 +75,9 @@ FAILURES = (
 KEYS = {
     "authority", "producer", "host", "endorsement", "licence", "licence_url",
     "notice", "url", "valid_from", "langs", "fetch", "layer", "where", "exclude", "levels",
-    "overlaps",
+    "overlaps", "unassigned",
 }  # fmt: skip
-OPTIONAL_KEYS = {"where", "exclude", "endorsement", "notice", "overlaps"}
+OPTIONAL_KEYS = {"where", "exclude", "endorsement", "notice", "overlaps", "unassigned"}
 LEVEL_KEYS = {"code", "name", "name1", "names"}
 NAMES_KEYS = {"layer", "where", "name"}
 OVERLAPS_KEYS = {"layer", "where", "code"}
@@ -129,6 +129,8 @@ def load(path: Path) -> Config:
         names = lvl.get("names", {})
         if names and ({"layer", "name"} - names.keys() or names.keys() - NAMES_KEYS):
             raise ValueError(f"{path.name}: level {n} names needs layer and name")
+    if raw.get("unassigned", "nearest") != "nearest":
+        raise ValueError(f"{path.name}: unassigned must be nearest")
     over = raw.get("overlaps", {})
     if over and ({"layer", "code"} - over.keys() or over.keys() - OVERLAPS_KEYS):
         raise ValueError(f"{path.name}: overlaps needs layer and code")
@@ -233,6 +235,31 @@ def lookup_names(con, cfg: Config, n: int) -> None:
         )
 
 
+def assign_unassigned(con, cfg: Config) -> None:
+    """Give each leaf row with an empty deepest code the codes and names of the nearest coded
+    row, the one sharing the longest boundary among those it touches."""
+    c = f"c{len(cfg.levels)}"
+    cols = [r[0] for r in con.execute("DESCRIBE leaf").fetchall() if r[0] != "geometry"]
+    con.execute(f"""
+        ALTER TABLE leaf ADD COLUMN rid BIGINT;
+        UPDATE leaf SET rid = rowid;
+        CREATE TABLE pick AS
+        SELECT o.rid, arg_min(l.rid, {{
+            'd': ST_Distance(o.geometry, l.geometry),
+            'shared': -ST_Length(ST_Intersection(ST_Boundary(o.geometry), ST_Boundary(l.geometry)))
+        }}) AS src
+        FROM (SELECT rid, geometry FROM leaf WHERE {c} IS NULL) o
+        CROSS JOIN (SELECT rid, geometry FROM leaf WHERE {c} IS NOT NULL) l
+        GROUP BY o.rid;
+        UPDATE leaf SET {", ".join(f"{k} = s.{k}" for k in cols)}
+        FROM (SELECT p.rid AS target, l.* FROM pick p JOIN leaf l ON l.rid = p.src) s
+        WHERE leaf.rid = s.target;
+        ALTER TABLE leaf DROP COLUMN rid;
+    """)
+    n = con.execute("SELECT count(*) FROM pick").fetchall()[0][0]
+    print(f"{cfg.iso3}: {n} rows without a code joined to their nearest unit")
+
+
 def split_overlaps(con, cfg: Config, work: Path) -> None:
     """Give each area two deepest-level units share to the unit whose land, from the overlaps
     layer, is nearest, exiting when a unit in an overlap has no land of its own."""
@@ -309,6 +336,8 @@ def build(cfg: Config) -> None:
         SELECT {", ".join(exprs)}, ST_MakeValid(geometry) AS geometry
         FROM read_parquet('{raw}')
     """)
+    if cfg.raw.get("unassigned"):
+        assign_unassigned(con, cfg)
     if nulls := con.execute(
         "SELECT count(*) FROM leaf WHERE "
         + " OR ".join(f"c{n} IS NULL" for n in cfg.levels)
@@ -387,7 +416,7 @@ def build_code() -> bytes:
     """The fetch and build functions without docstrings or comments, the modules they call,
     and the engines."""
     funcs = (load, stored, fetch_record, stored_from, write_record, fetched)
-    funcs += (lookup_names, split_overlaps, build)
+    funcs += (lookup_names, assign_unassigned, split_overlaps, build)
     code = "".join(code_of(inspect.getsource(f)) for f in funcs)
     modules = (arcgis, files, dissolve, geoparquet)
     return (

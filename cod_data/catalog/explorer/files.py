@@ -1,4 +1,4 @@
-"""Boundary files (zipped shapefiles, GeoPackages, GeoJSON) fetched by URL and converted with geoparquet-io."""
+"""Boundary files (zipped shapefiles, GeoPackages, GeoJSON, qgis2web layers) fetched by URL and converted with geoparquet-io."""
 
 import hashlib
 import json
@@ -38,6 +38,12 @@ def source(local: Path, layer_name: str, tmp: Path) -> tuple[Path, str | None]:
         names = [n for n in listing.stdout.splitlines() if not n.endswith("/")]
         named = [n for n in names if layer_name and Path(n).stem == layer_name]
         subprocess.run(["bsdtar", "-xf", local, "-C", tmp, *named], check=True)
+    elif local.suffix == ".js":
+        # qgis2web web maps serve each layer as GeoJSON assigned to a variable.
+        text = local.read_text(encoding="utf-8")
+        geojson = tmp / f"{local.stem}.geojson"
+        geojson.write_text(text[text.index("=") + 1 :].strip().rstrip(";"), "utf-8")
+        return geojson, None
     else:
         return local, layer_name or None
     # A FileGDB is a folder, so archives list only the files inside it.
