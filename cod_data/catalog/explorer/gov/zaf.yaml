@@ -7,9 +7,10 @@ url: https://dataportal-mdb-sa.opendata.arcgis.com
 valid_from: 2026-11-04
 langs: [en]
 fetch: arcgis
-layer: https://services7.arcgis.com/oeoyTUJC8HEeYsRB/arcgis/rest/services/MDB_L_ocal_Municipalities_2026/FeatureServer/0
-# Provinces carry no code, so their name is the code; metros are their own districts.
+layer: https://services7.arcgis.com/oeoyTUJC8HEeYsRB/arcgis/rest/services/MDB_Wards_2026/FeatureServer/0
+# Provinces carry no code, so their name is the code; metros are their own districts. Wards are numbered within their municipality.
 levels:
-  1: {code: PROVINCE, name: PROVINCE}
-  2: {code: DISTRICT, name: DISTRICT_N}
+  1: {code: Province, name: Province}
+  2: {code: DISTRICTCO, name: DISTRICT}
   3: {code: CAT_B, name: MUNICNAME}
+  4: {code: WardID, name: "MUNICNAME || ' Ward ' || WardNo"}
