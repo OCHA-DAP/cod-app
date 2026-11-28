@@ -88,8 +88,21 @@ as long as that copy came from the same `layer` and `where`.
 
 ## Servers that refuse scripts
 
-Some servers answer a browser but refuse scripted requests with 403. These
-are fetched by the browser instead, one command and one click each.
+Some servers answer a browser but refuse scripted requests with 403, need a
+login, or only work as a JavaScript app. These are fetched by the browser
+instead, one command and one click each.
+
+To check the candidates in `gov/candidates.csv` with `fetch: browser`:
+
+```bash
+uv run -m cod_data.catalog.explorer.gov_browser --check
+```
+
+It opens a page with one card per candidate: its portal link and notes on
+what to look for. Each card takes the link found, a note and any downloaded
+files, and sends them on its own. The command appends each answer to
+`tmp/gov-import/checks.jsonl`, saves the files to `tmp/gov-import/<iso3>/`
+and runs until Ctrl-C.
 
 To see what a service holds before writing the config:
 
@@ -113,10 +126,15 @@ count of rows with one per object id and a geometry each, and builds the
 location. Later runs build from the stored copy and never contact the server.
 Run it again when the agency updates the layer.
 
-The page needs the server to allow cross-origin requests. When it does not,
+A `fetch: browser` layer that is not an ArcGIS REST layer is a file, read
+like `fetch: file`. The page links to it and has a box to drop it in once
+downloaded. The command stores it as served and builds the location.
+
+For ArcGIS layers the page needs the server to allow cross-origin requests. When it does not,
 the page says the server refused it. When the command has stopped before the
 page finishes, the page saves `<iso3>_source.json` to the browser's downloads,
-and `--file ~/Downloads/<iso3>_source.json` stores it.
+and `--file ~/Downloads/<iso3>_source.json` stores it. For a config that reads
+one file, `--file` takes the downloaded file itself.
 
 ## Build and check
 

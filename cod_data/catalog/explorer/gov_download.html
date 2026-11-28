@@ -10,12 +10,15 @@
   code { word-break: break-all; }
   #log { margin-top: 1.5rem; white-space: pre-wrap; }
   .error { color: #b3261e; }
+  .file { margin: 1rem 0; padding: .8rem 1rem; border: 2px dashed #8a8a8a; border-radius: 4px; }
+  .file.ready { border-color: #1f69b3; border-style: solid; }
 </style>
 </head>
 <body>
 <h1>__ISO3__ government layers</h1>
-<p>Your browser reads these from the government server and hands them to the command that opened this page.</p>
+<p>The browser reads these from the government server and passes them to the command that opened this page.</p>
 <ul>__ITEMS__</ul>
+<div id="files"></div>
 <button id="go">Download</button>
 <div id="log"></div>
 <script>
@@ -69,6 +72,45 @@ async function fetchLayer({ suffix, layer, where }) {
   return { suffix, layer, where, objectIdField: oid, count, features };
 }
 
+const files = {};
+if (CONFIG.targets.some((t) => t.kind === "file")) {
+  const p = document.createElement("p");
+  p.textContent = "Download each file below by hand, then drop it in its box.";
+  document.getElementById("files").append(p);
+}
+for (const spec of CONFIG.targets.filter((t) => t.kind === "file")) {
+  const box = document.createElement("div");
+  box.className = "file";
+  const link = document.createElement("a");
+  link.href = spec.layer.split("#")[0];
+  link.target = "_blank";
+  link.rel = "noopener";
+  link.textContent = "Download this file";
+  const input = document.createElement("input");
+  input.type = "file";
+  const note = document.createElement("div");
+  note.textContent = "Then drop it here or choose it.";
+  const pick = (f) => {
+    files[spec.suffix] = f;
+    box.classList.add("ready");
+    note.textContent = `${f.name}, ${(f.size / 1e6).toFixed(1)} MB`;
+  };
+  input.addEventListener("change", () => input.files[0] && pick(input.files[0]));
+  box.addEventListener("dragover", (e) => e.preventDefault());
+  box.addEventListener("drop", (e) => {
+    e.preventDefault();
+    if (e.dataTransfer.files[0]) pick(e.dataTransfer.files[0]);
+  });
+  box.append(link, note, input);
+  document.getElementById("files").append(box);
+}
+
+async function upload(file) {
+  const q = new URLSearchParams({ iso3: CONFIG.iso3, name: file.name });
+  const r = await fetch(`/${CONFIG.token}/upload?${q}`, { method: "POST", body: file });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+}
+
 async function describeService(service) {
   const info = await getJson(url(service, "", { f: "json" }));
   const layers = [];
@@ -95,8 +137,17 @@ async function run() {
     if (CONFIG.mode === "service") {
       result = { iso3: CONFIG.iso3, ...(await describeService(CONFIG.targets[0])) };
     } else {
+      const missing = CONFIG.targets.filter((t) => t.kind === "file" && !files[t.suffix]);
+      if (missing.length) {
+        say(`Drop the ${missing.length === 1 ? "file" : `${missing.length} files`} above first.`, "error");
+        button.disabled = false;
+        return;
+      }
       const layers = [];
-      for (const spec of CONFIG.targets) layers.push(await fetchLayer(spec));
+      for (const spec of CONFIG.targets) {
+        if (spec.kind === "file") layers.push({ ...spec, file: files[spec.suffix].name });
+        else layers.push(await fetchLayer(spec));
+      }
       result = { iso3: CONFIG.iso3, layers };
     }
   } catch (e) {
@@ -106,10 +157,24 @@ async function run() {
   }
   const body = JSON.stringify(result);
   try {
+    for (const spec of result.layers || []) {
+      if (spec.kind !== "file") continue;
+      say(`Sending ${spec.file}`);
+      await upload(files[spec.suffix]);
+    }
     const r = await fetch(`/${CONFIG.token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     say("Done. The terminal shows the rest, and this tab can be closed.");
   } catch (e) {
+    const dropped = CONFIG.targets.filter((t) => t.kind === "file");
+    if (dropped.length) {
+      const only = dropped.length === 1 && CONFIG.targets.length === 1;
+      say(only
+        ? `The command that opened this page has stopped. Store the file with: uv run -m cod_data.catalog.explorer.gov_browser ${CONFIG.iso3} --file <path to ${files[dropped[0].suffix].name}>`
+        : `The command that opened this page has stopped. Run it again and send the files once more.`, "error");
+      button.disabled = false;
+      return;
+    }
     const file = `${CONFIG.iso3.toLowerCase()}_source.json`;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([body], { type: "application/json" }));

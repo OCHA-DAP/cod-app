@@ -63,6 +63,12 @@ def fetch_file(name: str, layer: str, out: Path, where: str = "1=1") -> Path:
     if url not in FETCHED:
         http.download(url, local, refresh=True)
         FETCHED.add(url)
+    return convert(name, local, layer_name, out, where)
+
+
+def convert(name: str, local: Path, layer_name: str, out: Path, where: str) -> Path:
+    """Convert the downloaded file local (layer layer_name when it holds several) into out
+    in CRS84, keeping rows matching where, raising on none or a null geometry."""
     out.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=out.parent, prefix=".") as tmp:
         src, src_layer = source(local, layer_name, Path(tmp))

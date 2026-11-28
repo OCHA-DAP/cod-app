@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Government portals to check</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 3rem auto; padding: 0 1rem; color: #1f1f1f; }
+  .card { margin: 1rem 0; padding: 1rem 1.2rem; border: 1px solid #c8c8c8; border-radius: 6px; }
+  .card.sent { border-color: #1f69b3; background: #f2f7fc; }
+  .card h2 { margin: 0 0 .3rem; font-size: 1.1rem; }
+  .notes { color: #4a4a4a; font-size: .92rem; }
+  label { display: block; margin-top: .6rem; font-size: .9rem; }
+  input[type=text], textarea { width: 100%; box-sizing: border-box; font: inherit; padding: .4rem; }
+  textarea { min-height: 3.5rem; }
+  .drop { margin-top: .6rem; padding: .6rem; border: 2px dashed #8a8a8a; border-radius: 4px; font-size: .9rem; }
+  .drop.ready { border-style: solid; border-color: #1f69b3; }
+  button { margin-top: .6rem; font: inherit; padding: .4rem 1rem; background: #1f69b3; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
+  button:disabled { background: #8a8a8a; cursor: default; }
+  .status { margin-top: .4rem; font-size: .9rem; }
+  .error { color: #b3261e; }
+</style>
+</head>
+<body>
+<h1>Government portals to check</h1>
+<p>These portals refuse scripts. Open each link and look for the boundary layer its notes describe. Each location sends on its own, so stopping partway loses nothing.</p>
+<div id="cards"></div>
+<script>
+const CONFIG = __CONFIG_JSON__;
+const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
+
+function card(row) {
+  const files = [];
+  const box = el("div", { className: row.sent ? "card sent" : "card" });
+  const head = el("h2", { textContent: `${row.iso3} ${row.name}` });
+  const where = row.url
+    ? el("a", { href: row.url, target: "_blank", rel: "noopener", textContent: row.url })
+    : el("span", { textContent: "No page recorded yet. Search the agency's site." });
+  const agency = el("div", { className: "notes", textContent: row.agency || "" });
+  const notes = el("p", { className: "notes", textContent: row.notes });
+  const link = el("input", { type: "text", placeholder: "Link to the layer or file found", value: row.sent?.link || "" });
+  const text = el("textarea", { placeholder: "Levels, year, format and licence, or why nothing fits", value: row.sent?.notes || "" });
+  const drop = el("div", { className: "drop", textContent: "Drop a downloaded file here (optional)" });
+  const status = el("div", { className: "status", textContent: row.sent ? `Sent ${row.sent.sent}` : "" });
+  const send = el("button", { textContent: "Send" });
+  drop.addEventListener("dragover", (e) => e.preventDefault());
+  drop.addEventListener("drop", (e) => {
+    e.preventDefault();
+    files.push(...e.dataTransfer.files);
+    drop.className = "drop ready";
+    drop.textContent = files.map((f) => `${f.name} (${(f.size / 1e6).toFixed(1)} MB)`).join(", ");
+  });
+  send.addEventListener("click", async () => {
+    send.disabled = true;
+    status.className = "status";
+    try {
+      for (const f of files) {
+        status.textContent = `Sending ${f.name}`;
+        const q = new URLSearchParams({ iso3: row.iso3, name: f.name });
+        const r = await fetch(`/${CONFIG.token}/upload?${q}`, { method: "POST", body: f });
+        if (!r.ok) throw new Error(`HTTP ${r.status} for ${f.name}`);
+      }
+      const body = JSON.stringify({ iso3: row.iso3, link: link.value, notes: text.value, files: files.map((f) => f.name) });
+      const r = await fetch(`/${CONFIG.token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      box.className = "card sent";
+      status.textContent = "Sent";
+    } catch (e) {
+      status.className = "status error";
+      status.textContent = `Not sent: ${e.message}. Check the command is still running.`;
+    }
+    send.disabled = false;
+  });
+  box.append(head, agency, where, notes,
+    el("label", { textContent: "Found link" }), link,
+    el("label", { textContent: "Notes" }), text, drop, send, status);
+  return box;
+}
+document.getElementById("cards").append(...CONFIG.rows.map(card));
+</script>
+</body>
+</html>

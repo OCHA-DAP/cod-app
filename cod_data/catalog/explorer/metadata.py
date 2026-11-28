@@ -92,7 +92,7 @@ def boundary(collection: Path) -> dict:
 CLIPPED = "clipped to ±180° longitude and ±90° latitude"
 PROCESSING = {
     "arcgis": "Fetched with every column and reprojected to OGC:CRS84 by the server. Nothing else changed.",
-    "browser": f"Saved from a browser with every column, reprojected to OGC:CRS84 by the server and {CLIPPED}.",
+    "browser": f"Saved from a browser with every column as served, reprojected to OGC:CRS84 and {CLIPPED}.",
     "file": f"Downloaded and converted with every column, reprojected to OGC:CRS84 and {CLIPPED}. The geometry column is named `geometry`.",
 }
 
