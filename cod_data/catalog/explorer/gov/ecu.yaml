@@ -1,0 +1,15 @@
+authority: Instituto Nacional de Estadística y Censos (INEC)
+producer: Instituto Nacional de Estadística y Censos (INEC)
+host: government
+licence: null
+licence_url: null
+url: https://www.ecuadorencifras.gob.ec/documentos/web-inec/Geografia_Estadistica/Micrositio_geoportal/index.html
+# Census 2022 sectors drawn on the 2020 census cartography (anio).
+valid_from: 2020-01-01
+langs: [es]
+fetch: file
+layer: https://www.ecuadorencifras.gob.ec/documentos/web-inec/capa/CapaSectores.zip
+levels:
+  1: {code: provincia, name: nom_pro}
+  2: {code: canton, name: nom_can}
+  3: {code: parroquia, name: nom_par}
