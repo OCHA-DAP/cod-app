@@ -61,29 +61,29 @@ ZMB,Zambia,Sub-Saharan Africa,todo,,,,,,,
 ZWE,Zimbabwe,Sub-Saharan Africa,todo,,,,,,,
 ABW,Aruba,Latin America and the Caribbean,todo,,,,,,,
 AIA,Anguilla,Latin America and the Caribbean,todo,,,,,,,
-ARG,Argentina,Latin America and the Caribbean,todo,Instituto Geográfico Nacional (IGN),https://dnsg.ign.gob.ar/apps/api/v1/capas-sig/Geodesia+y+demarcaci%C3%B3n/L%C3%ADmites/departamento/shp,file,"1 province, 2 department",,,"IGN Capas SIG shapefile (2024-04-19). Departments 94021 (Islas del Atlántico Sur) and 94028 (Antártida Argentina) are left to the FLK, SGS and ATA codes. The IGN WFS (wms.ign.gob.ar) works but geoparquet-io reads in1 (xsd:string) as a number, so the shapefile is used."
+ARG,Argentina,Latin America and the Caribbean,configured,Instituto Geográfico Nacional (IGN),https://dnsg.ign.gob.ar/apps/api/v1/capas-sig/Geodesia+y+demarcaci%C3%B3n/L%C3%ADmites/departamento/shp,file,"1 province, 2 department",,,"IGN Capas SIG shapefile (2024-04-19). Departments 94021 (Islas del Atlántico Sur) and 94028 (Antártida Argentina) are left to the FLK, SGS and ATA codes. The IGN WFS (wms.ign.gob.ar) works but geoparquet-io reads in1 (xsd:string) as a number, so the shapefile is used."
 ATG,Antigua and Barbuda,Latin America and the Caribbean,todo,,,,,,,
 BES,"Bonaire, Sint Eustatius and Saba",Latin America and the Caribbean,todo,,,,,,,
 BHS,Bahamas,Latin America and the Caribbean,todo,,,,,,,
 BLM,Saint Barthélemy,Latin America and the Caribbean,eurogeographics,,,,,,,
 BLZ,Belize,Latin America and the Caribbean,todo,,,,,,,
-BOL,Bolivia (Plurinational State of),Latin America and the Caribbean,todo,,,,,,,
+BOL,Bolivia (Plurinational State of),Latin America and the Caribbean,candidate,Ministerio de la Presidencia (SIOT); GeoBolivia (Vicepresidencia),,,"1 departamento, 2 provincia, 3 municipio",,,Lead: DS 5050 (2023) approved the inter- and intra-departmental limits layer in the SIOT. GeoBolivia's 2019 package (bol_adm_GeoBolivia_2019) exists. No live service URL confirmed.
 BRA,Brazil,Latin America and the Caribbean,configured,Instituto Brasileiro de Geografia e Estatística (IBGE),https://geoftp.ibge.gov.br/organizacao_do_territorio/malhas_territoriais/malhas_municipais/municipio_2025/Brasil/BR_Municipios_2025.zip,file,"1 state, 2 municipality",no written terms found,no,"Malha municipal 2025, the newest. Keeps the Lagoa Mirim and Lagoa dos Patos operational areas as served. No unclipped IBGE product."
 BRB,Barbados,Latin America and the Caribbean,todo,,,,,,,
 BVT,Bouvet Island,Latin America and the Caribbean,todo,,,,,,,
 CHL,Chile,Latin America and the Caribbean,candidate,Subsecretaría de Desarrollo Regional y Administrativo (SUBDERE),https://ide.subdere.gov.cl/descargas/SHP/Limite_DPA_03082023.rar,file,"1 region, 2 province, 3 comuna",,,"DPA 2023 (3 Aug 2023) is RAR only, 262 MB; GDAL and zipfile cannot read RAR, so it needs RAR support (bsdtar on macOS). BCN Mapoteca comunas_final.zip did not return a zip to scripts. MINVU GeoIDE holds DPA 2020 references only."
-COL,Colombia,Latin America and the Caribbean,todo,,,,,,,
+COL,Colombia,Latin America and the Caribbean,candidate,Departamento Administrativo Nacional de Estadística (DANE); Instituto Geográfico Agustín Codazzi (IGAC),https://geoportal.dane.gov.co,file,"1 departamento, 2 municipio",,,"DANE MGN (department and municipality limits from IGAC) downloads from geoportal.dane.gov.co, which times out from this machine; user to check. IGAC mapas.igac.gov.co atlas/politicoadministrativo (Atlas 2024) answers but holds departments only. ags.esri.co MGN folder is Esri Colombia's re-host, not used."
 CRI,Costa Rica,Latin America and the Caribbean,candidate,Instituto Geográfico Nacional (SNIT),https://www.snitcr.go.cr,wfs,"1 provincia, 2 cantón, 3 distrito",,,SNIT WFS (geos.snitcr.go.cr) and www.snitcr.go.cr time out from this machine (no HTTP response). Official DTA declared by DE 44882-MGP (Jan 2025). User to check access.
 CUB,Cuba,Latin America and the Caribbean,todo,,,,,,,
 CUW,Curaçao,Latin America and the Caribbean,todo,,,,,,,
 CYM,Cayman Islands,Latin America and the Caribbean,todo,,,,,,,
 DMA,Dominica,Latin America and the Caribbean,todo,,,,,,,
-DOM,Dominican Republic,Latin America and the Caribbean,todo,,,,,,,
+DOM,Dominican Republic,Latin America and the Caribbean,not_found,Oficina Nacional de Estadística (ONE),,,"1 provincia, 2 municipio, 3 distrito municipal",,,"ONE publishes División Territorial (2020, 2021) as documents. No geometry download found."
 ECU,Ecuador,Latin America and the Caribbean,candidate,Instituto Nacional de Estadística y Censos (INEC); CONALI (Ministerio de Gobierno),https://www.ecuadorencifras.gob.ec/documentos/web-inec/Geografia_Estadistica/Documentos/GEODATABASE_NACIONAL_2021.zip,file,"1 provincia, 2 cantón, 3 parroquia",,,"INEC GEODATABASE_NACIONAL_2021.zip is 2.9 GB (census cartography); INEC classifier 2024-2026 zips hold code lists only. Current limits (CONALI) by request through gob.ec procedure MDG-12, needs authorization. services7.arcgis.com/iFGeGXTAJXnjq0YN Parroquias_del_Ecuador (1040) is a third-party re-upload of INEC data, not used."
 FLK,Falkland Islands (Malvinas),Latin America and the Caribbean,todo,,,,,,,
 GLP,Guadeloupe,Latin America and the Caribbean,eurogeographics,,,,,,,
 GRD,Grenada,Latin America and the Caribbean,todo,,,,,,,
-GTM,Guatemala,Latin America and the Caribbean,todo,,,,,,,
+GTM,Guatemala,Latin America and the Caribbean,not_found,Instituto Geográfico Nacional (IGN),,,"1 departamento, 2 municipio",,,No open IGN or SEGEPLAN download or service found (ign.gob.gt home page has no download links).
 GUF,French Guiana,Latin America and the Caribbean,eurogeographics,,,,,,,
 GUY,Guyana,Latin America and the Caribbean,todo,,,,,,,
 HND,Honduras,Latin America and the Caribbean,todo,,,,,,,
@@ -92,14 +92,14 @@ JAM,Jamaica,Latin America and the Caribbean,todo,,,,,,,
 KNA,Saint Kitts and Nevis,Latin America and the Caribbean,todo,,,,,,,
 LCA,Saint Lucia,Latin America and the Caribbean,todo,,,,,,,
 MAF,Saint Martin (French Part),Latin America and the Caribbean,eurogeographics,,,,,,,
-MEX,Mexico,Latin America and the Caribbean,configured,Instituto Nacional de Estadística y Geografía (INEGI),https://www.inegi.org.mx/contenidos/productos/prod_serv/contenidos/espanol/bvinegi/productos/geografia/marcogeo/794551132173/mg_2024_integrado.zip,file,"1 entidad, 2 municipio",,,"INEGI Marco Geoestadístico 2024 (mg_2024_integrado, 00ent and 00mun), 32 / 2478. Statistical framework boundaries, which INEGI notes are not legal limits."
+MEX,Mexico,Latin America and the Caribbean,configured,Instituto Nacional de Estadística y Geografía (INEGI),https://www.inegi.org.mx/contenidos/productos/prod_serv/contenidos/espanol/bvinegi/productos/geografia/marcogeo/794551132173/mg_2024_integrado.zip,file,"1 entidad, 2 municipio",,,"INEGI Marco Geoestadístico 2024 (mg_2024_integrado, layers 00ent and 00mun), 32 / 2478."
 MSR,Montserrat,Latin America and the Caribbean,todo,,,,,,,
 MTQ,Martinique,Latin America and the Caribbean,eurogeographics,,,,,,,
 NIC,Nicaragua,Latin America and the Caribbean,todo,,,,,,,
 PAN,Panama,Latin America and the Caribbean,configured,"Instituto Geográfico Nacional ""Tommy Guardia"" (IGNTG)",https://sigigntg.anati.gob.pa/arcgisserver/rest/services/Hosted/CORREGIMIENTOS/FeatureServer/0,arcgis,"1, 2, 3",,,
 PER,Peru,Latin America and the Caribbean,candidate,Instituto Nacional de Estadística e Informática (INEI),https://ide.inei.gob.pe/files/Distrito.rar,file,"1 departamento, 2 provincia, 3 distrito",,,"DISTRITO.gpkg in a RAR (13 MB, modified 2026-03-06): 1890 districts with CCDD, CCPP, CCDI, UBIGEO, NOMBDEP, NOMBPROV, NOMBDIST. Ready once RAR is supported. IGN/GEOIDEP shapefiles are older."
 PRI,Puerto Rico,Latin America and the Caribbean,configured,U.S. Census Bureau,https://www2.census.gov/geo/tiger/TIGER2025/COUNTY/tl_2025_us_county.zip,file,1 municipio,Public domain,yes,STATEFP 72 of the US county file.
-PRY,Paraguay,Latin America and the Caribbean,todo,,,,,,,
+PRY,Paraguay,Latin America and the Caribbean,candidate,Instituto Nacional de Estadística (INE),,,"1 departamento, 2 distrito",,,"Lead: INE's 2022 census lists updated digital maps of all departments and districts, and INE runs a Portal Geoestadístico (launched Dec 2023). Download location not found by script."
 SGS,South Georgia and the South Sandwich Islands,Latin America and the Caribbean,todo,,,,,,,
 SLV,El Salvador,Latin America and the Caribbean,todo,,,,,,,
 SUR,Suriname,Latin America and the Caribbean,todo,,,,,,,
@@ -121,7 +121,7 @@ KGZ,Kyrgyzstan,Central Asia,todo,,,,,,,
 TJK,Tajikistan,Central Asia,todo,,,,,,,
 TKM,Turkmenistan,Central Asia,todo,,,,,,,
 UZB,Uzbekistan,Central Asia,todo,,,,,,,
-CHN,China,Eastern Asia,todo,,,,,,,
+CHN,China,Eastern Asia,todo,,,,,,,Not researched: national products include areas under dispute. Left for the user to decide scope.
 HKG,"China, Hong Kong Special Administrative Region",Eastern Asia,todo,,,,,,,
 JPN,Japan,Eastern Asia,configured,"Ministry of Land, Infrastructure, Transport and Tourism (MLIT)",https://nlftp.mlit.go.jp/ksj/gml/data/N03/N03-2025/N03-20250101_GML.zip,file,"1 prefecture, 2 municipality or ward",National Land Numerical Information terms,no,N03 2025. Designated-city wards are units. Unassigned land (所属未定地) carries XX000 prefecture codes. Also holds the villages of the area under the Kuril dispute as served. e-Stat census boundaries are the alternative (also clipped).
 KOR,Republic of Korea,Eastern Asia,candidate,Statistics Korea (SGIS),https://sgis.kostat.go.kr,,"1 sido, 2 sigungu, 3 eupmyeondong",,,Boundary downloads need an SGIS login or API key. NGII/V-World also needs a key. Needs a key from the user.
@@ -129,25 +129,25 @@ MAC,"China, Macao Special Administrative Region",Eastern Asia,todo,,,,,,,
 MNG,Mongolia,Eastern Asia,todo,,,,,,,
 PRK,Democratic People's Republic of Korea,Eastern Asia,todo,,,,,,,
 BRN,Brunei Darussalam,South-eastern Asia,todo,,,,,,,
-IDN,Indonesia,South-eastern Asia,todo,,,,,,,
+IDN,Indonesia,South-eastern Asia,configured,Badan Informasi Geospasial (BIG),https://geoservices.big.go.id/rbi/rest/services/BATASWILAYAH/BATAS_KECAMATAN_AR/MapServer/0,arcgis,"1 provinsi, 2 kabupaten/kota, 3 kecamatan",,,"BIG Batas Wilayah 2026-06-12 (1:10K kecamatan, 7285 with TIPADM 3). 147 TIPADM 999 rows (Area Tidak Terdefinisi) left out. Also served: BATAS_KABKOTA_AR 1:50K (541 rows incl. 21 province-level islands per Kepmendagri 300.2.2-2340/2025), BATAS_DESAKEL_AR villages. Coastline-clipped."
 KHM,Cambodia,South-eastern Asia,todo,,,,,,,
 LAO,Lao People's Democratic Republic,South-eastern Asia,todo,,,,,,,
 MMR,Myanmar,South-eastern Asia,todo,,,,,,,
-MYS,Malaysia,South-eastern Asia,todo,,,,,,,
-PHL,Philippines,South-eastern Asia,todo,,,,,,,
+MYS,Malaysia,South-eastern Asia,candidate,Department of Survey and Mapping Malaysia (JUPEM); Department of Statistics Malaysia (DOSM),https://www.mygeoportal.gov.my,file,"1 state, 2 district",,,No open boundary file found. MyGeoportal (JUPEM) needs registration. OpenDOSM publishes district tables (160 districts) without geometry; its dashboard maps may load a GeoJSON worth inspecting in a browser.
+PHL,Philippines,South-eastern Asia,candidate,Philippine Statistics Authority (PSA); NAMRIA,https://psa.gov.ph/classification/psgc,browser,"1 region, 2 province, 3 city/municipality, 4 barangay",,,psa.gov.ph returns 403 to scripts (gov_browser path; user to check). NAMRIA Geoportal (www.geoportal.gov.ph) is a JS app with no public ArcGIS REST at /arcgis/rest/services.
 SGP,Singapore,South-eastern Asia,candidate,Urban Redevelopment Authority (URA),https://data.gov.sg/datasets/d_8594ae9ff96d0c708bc2af633048edfb/view,datagovsg,"1 region, 2 planning area, 3 subzone",Singapore Open Data Licence,no,"Master Plan 2019 Subzone Boundary (No Sea) GeoJSON with REGION_N, PLN_AREA_N, SUBZONE_N. data.gov.sg poll-download returns a signed URL valid 1 hour, so it needs a small fetcher that calls the API first. Check for a with-sea version."
-THA,Thailand,South-eastern Asia,todo,,,,,,,
+THA,Thailand,South-eastern Asia,not_found,Royal Thai Survey Department (RTSD); Department of Provincial Administration (DOPA),,,"1 changwat, 2 amphoe, 3 tambon",,,"No open RTSD, DOPA or GISTDA download found by search; data.go.th not yet probed directly."
 TLS,Timor-Leste,South-eastern Asia,todo,,,,,,,
 VNM,Viet Nam,South-eastern Asia,todo,,,,,,,
 AFG,Afghanistan,Southern Asia,todo,,,,,,,
-BGD,Bangladesh,Southern Asia,todo,,,,,,,
+BGD,Bangladesh,Southern Asia,not_found,Bangladesh Bureau of Statistics (BBS),,,"1 division, 2 district, 3 upazila, 4 union",,,"No open BBS, LGED or Survey of Bangladesh download or service found. Copies credited to BBS circulate via HDX and the CRAN bangladesh package."
 BTN,Bhutan,Southern Asia,todo,,,,,,,
-IND,India,Southern Asia,todo,,,,,,,
+IND,India,Southern Asia,candidate,National Informatics Centre (Bharat Maps),https://mapservice.gov.in/gismapservice/rest/services/BharatMapService/Admin_Boundary_District/MapServer/1,arcgis,"1 state/UT, 2 district",,,"Open ArcGIS service, 36 states/UTs (State_LGD) and 786 districts (dist_lgd, state_lgd). Not configured: national layers include areas under dispute. User to decide scope. Subdistricts and villages in other mapservice.gov.in folders (Panchayat, GramManchitra) not checked."
 IRN,Iran (Islamic Republic of),Southern Asia,todo,,,,,,,
-LKA,Sri Lanka,Southern Asia,todo,,,,,,,
+LKA,Sri Lanka,Southern Asia,not_found,Survey Department of Sri Lanka,,,"1 province, 2 district, 3 DS division, 4 GN division",,,"No open download found. Global Map Sri Lanka v2 (2013, ISCGM) holds DS divisions only. GN data by request to the Survey General."
 MDV,Maldives,Southern Asia,todo,,,,,,,
-NPL,Nepal,Southern Asia,todo,,,,,,,
-PAK,Pakistan,Southern Asia,todo,,,,,,,
+NPL,Nepal,Southern Asia,candidate,Survey Department; National Statistics Office,https://nationalgeoportal.gov.np,wfs,"1 province, 2 district, 3 local level",,,nationalgeoportal.gov.np and geoportal.nsonepal.gov.np resolve but time out from this machine (no HTTP response). User to check.
+PAK,Pakistan,Southern Asia,todo,,,,,,,Not researched: national products include areas under dispute. Left for the user to decide scope.
 ARE,United Arab Emirates,Western Asia,todo,,,,,,,
 ARM,Armenia,Western Asia,todo,,,,,,,
 AZE,Azerbaijan,Western Asia,todo,,,,,,,
@@ -155,7 +155,7 @@ BHR,Bahrain,Western Asia,configured,Ministry of Municipalities Affairs and Agric
 CYP,Cyprus,Western Asia,eurogeographics,,,,,,,
 GEO,Georgia,Western Asia,todo,,,,,,,
 IRQ,Iraq,Western Asia,todo,,,,,,,
-ISR,Israel,Western Asia,todo,,,,,,,
+ISR,Israel,Western Asia,todo,,,,,,,Not researched: national products include areas under dispute. Left for the user to decide scope.
 JOR,Jordan,Western Asia,todo,,,,,,,
 KWT,Kuwait,Western Asia,todo,,,,,,,
 LBN,Lebanon,Western Asia,todo,,,,,,,
@@ -164,15 +164,15 @@ PSE,State of Palestine,Western Asia,todo,,,,,,,
 QAT,Qatar,Western Asia,todo,,,,,,,
 SAU,Saudi Arabia,Western Asia,todo,,,,,,,
 SYR,Syrian Arab Republic,Western Asia,todo,,,,,,,
-TUR,Türkiye,Western Asia,todo,,,,,,,
+TUR,Türkiye,Western Asia,candidate,EuroGeographics,,eurogeographics,,,,"EuroGlobalMap has 39 PolbndA rows for TR, unused because EGM.only is BA, GL, RS. Adding TR to EGM.only is a one-line change for the user to decide."
 YEM,Yemen,Western Asia,todo,,,,,,,
-BGR,Bulgaria,Eastern Europe,todo,,,,,,,
+BGR,Bulgaria,Eastern Europe,candidate,EuroGeographics,,eurogeographics,,,,"EuroGlobalMap has 35 PolbndA rows for BG, unused because EGM.only is BA, GL, RS. Adding BG to EGM.only is a one-line change for the user to decide."
 BLR,Belarus,Eastern Europe,todo,,,,,,,
 CZE,Czechia,Eastern Europe,eurogeographics,,,,,,,
-HUN,Hungary,Eastern Europe,todo,,,,,,,
+HUN,Hungary,Eastern Europe,candidate,EuroGeographics,,eurogeographics,,,,"EuroGlobalMap has 20 PolbndA rows for HU, unused because EGM.only is BA, GL, RS. Adding HU to EGM.only is a one-line change for the user to decide."
 MDA,Republic of Moldova,Eastern Europe,eurogeographics,,,,,,,
 POL,Poland,Eastern Europe,eurogeographics,,,,,,,
-ROU,Romania,Eastern Europe,todo,,,,,,,
+ROU,Romania,Eastern Europe,candidate,EuroGeographics,,eurogeographics,,,,"EuroGlobalMap has 44 PolbndA rows for RO, unused because EGM.only is BA, GL, RS. Adding RO to EGM.only is a one-line change for the user to decide."
 RUS,Russian Federation,Eastern Europe,todo,,,,,,,
 SVK,Slovakia,Eastern Europe,eurogeographics,,,,,,,
 UKR,Ukraine,Eastern Europe,eurogeographics,,,,,,,
@@ -182,32 +182,32 @@ EST,Estonia,Northern Europe,eurogeographics,,,,,,,
 FIN,Finland,Northern Europe,eurogeographics,,,,,,,
 FRO,Faroe Islands,Northern Europe,eurogeographics,,,,,,,
 GBR,United Kingdom of Great Britain and Northern Ireland,Northern Europe,eurogeographics,,,,,,,
-GGY,Guernsey,Northern Europe,todo,,,,,,,
-IMN,Isle of Man,Northern Europe,todo,,,,,,,
+GGY,Guernsey,Northern Europe,candidate,EuroGeographics,,eurogeographics,,,,ERM has PolbndA rows for this ICC but the gov output has none. Check why ERM drops it before looking for a national source.
+IMN,Isle of Man,Northern Europe,candidate,EuroGeographics,,eurogeographics,,,,ERM has PolbndA rows for this ICC but the gov output has none. Check why ERM drops it before looking for a national source.
 IRL,Ireland,Northern Europe,eurogeographics,,,,,,,
 ISL,Iceland,Northern Europe,eurogeographics,,,,,,,
-JEY,Jersey,Northern Europe,todo,,,,,,,
+JEY,Jersey,Northern Europe,candidate,EuroGeographics,,eurogeographics,,,,ERM has PolbndA rows for this ICC but the gov output has none. Check why ERM drops it before looking for a national source.
 LTU,Lithuania,Northern Europe,eurogeographics,,,,,,,
 LVA,Latvia,Northern Europe,eurogeographics,,,,,,,
 NOR,Norway,Northern Europe,eurogeographics,,,,,,,
 SJM,Svalbard and Jan Mayen Islands,Northern Europe,eurogeographics,,,,,,,
 SWE,Sweden,Northern Europe,eurogeographics,,,,,,,
-ALB,Albania,Southern Europe,todo,,,,,,,
-AND,Andorra,Southern Europe,todo,,,,,,,
+ALB,Albania,Southern Europe,candidate,EuroGeographics,,eurogeographics,,,,"ERM has 9 and EGM 28 PolbndA rows for AL but neither reaches the gov output (EGM.only is BA, GL, RS). User to decide."
+AND,Andorra,Southern Europe,candidate,EuroGeographics,,eurogeographics,,,,ERM has PolbndA rows for this ICC but the gov output has none. Check why ERM drops it before looking for a national source.
 BIH,Bosnia and Herzegovina,Southern Europe,eurogeographics,,,,,,,
 ESP,Spain,Southern Europe,eurogeographics,,,,,,,
-GIB,Gibraltar,Southern Europe,todo,,,,,,,
+GIB,Gibraltar,Southern Europe,candidate,EuroGeographics,,eurogeographics,,,,ERM has PolbndA rows for this ICC but the gov output has none. Check why ERM drops it before looking for a national source.
 GRC,Greece,Southern Europe,eurogeographics,,,,,,,
 HRV,Croatia,Southern Europe,eurogeographics,,,,,,,
 ITA,Italy,Southern Europe,eurogeographics,,,,,,,
 MKD,North Macedonia,Southern Europe,eurogeographics,,,,,,,
 MLT,Malta,Southern Europe,eurogeographics,,,,,,,
-MNE,Montenegro,Southern Europe,todo,,,,,,,
+MNE,Montenegro,Southern Europe,candidate,EuroGeographics,,eurogeographics,,,,"EuroGlobalMap has 3 PolbndA rows for ME, unused because EGM.only is BA, GL, RS. Adding ME to EGM.only is a one-line change for the user to decide."
 PRT,Portugal,Southern Europe,eurogeographics,,,,,,,
-SMR,San Marino,Southern Europe,todo,,,,,,,
+SMR,San Marino,Southern Europe,candidate,EuroGeographics,,eurogeographics,,,,ERM has PolbndA rows for this ICC but the gov output has none. Check why ERM drops it before looking for a national source.
 SRB,Serbia,Southern Europe,eurogeographics,,,,,,,
 SVN,Slovenia,Southern Europe,eurogeographics,,,,,,,
-VAT,Holy See,Southern Europe,todo,,,,,,,
+VAT,Holy See,Southern Europe,candidate,EuroGeographics,,eurogeographics,,,,ERM has PolbndA rows for this ICC but the gov output has none. Check why ERM drops it before looking for a national source.
 AUT,Austria,Western Europe,eurogeographics,,,,,,,
 BEL,Belgium,Western Europe,eurogeographics,,,,,,,
 CHE,Switzerland,Western Europe,eurogeographics,,,,,,,
@@ -215,7 +215,7 @@ DEU,Germany,Western Europe,eurogeographics,,,,,,,
 FRA,France,Western Europe,eurogeographics,,,,,,,
 LIE,Liechtenstein,Western Europe,eurogeographics,,,,,,,
 LUX,Luxembourg,Western Europe,eurogeographics,,,,,,,
-MCO,Monaco,Western Europe,todo,,,,,,,
+MCO,Monaco,Western Europe,candidate,EuroGeographics,,eurogeographics,,,,ERM has PolbndA rows for this ICC but the gov output has none. Check why ERM drops it before looking for a national source.
 NLD,Netherlands (Kingdom of the),Western Europe,eurogeographics,,,,,,,
 AUS,Australia,Australia and New Zealand,configured,Australian Bureau of Statistics,https://geo.abs.gov.au/arcgis/rest/services/ASGS2026/LGA/FeatureServer/0,arcgis,"1 state, 2 LGA",CC BY 4.0,no,ASGS Edition 4 (2026). Geoscape LGAs on data.gov.au are also coastline-clipped. Jervis Bay left out: it shares the Unincorporated OT LGA with Norfolk Island.
 CCK,Cocos (Keeling) Islands,Australia and New Zealand,configured,Australian Bureau of Statistics,https://geo.abs.gov.au/arcgis/rest/services/ASGS2026/LGA/FeatureServer/0,arcgis,1 shire,CC BY 4.0,no,LGA 51860.
@@ -223,27 +223,27 @@ CXR,Christmas Island,Australia and New Zealand,configured,Australian Bureau of S
 HMD,Heard Island and McDonald Islands,Australia and New Zealand,none,Australian Bureau of Statistics,,,,,,Not in ASGS.
 NFK,Norfolk Island,Australia and New Zealand,configured,Australian Bureau of Statistics,https://geo.abs.gov.au/arcgis/rest/services/ASGS2026/SA2/FeatureServer/0,arcgis,1 island,CC BY 4.0,no,SA2 901041004 (its LGA also holds Jervis Bay).
 NZL,New Zealand,Australia and New Zealand,configured,Stats NZ,https://services2.arcgis.com/vKb0s8tBIA3bdocZ/ArcGIS/rest/services/Regional_Council_2025/FeatureServer/0,arcgis,1 regional council,CC BY 4.0,yes,"Regions run to 12 nmi. Territorial_Authority_2026 (67 TAs, also unclipped) is a level-2 candidate but TAs straddle regions, so the config needs intersection support first."
-FJI,Fiji,Melanesia,todo,,,,,,,
+FJI,Fiji,Melanesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
 NCL,New Caledonia,Melanesia,todo,,,,,,,
-PNG,Papua New Guinea,Melanesia,todo,,,,,,,
-SLB,Solomon Islands,Melanesia,todo,,,,,,,
-VUT,Vanuatu,Melanesia,todo,,,,,,,
-FSM,Micronesia (Federated States of),Micronesia,todo,,,,,,,
+PNG,Papua New Guinea,Melanesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
+SLB,Solomon Islands,Melanesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
+VUT,Vanuatu,Melanesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
+FSM,Micronesia (Federated States of),Micronesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
 GUM,Guam,Micronesia,configured,U.S. Census Bureau,https://www2.census.gov/geo/tiger/TIGER2025/COUSUB/tl_2025_66_cousub.zip,file,1 village,Public domain,partly,County subdivisions; the undefined water row 00000 is dropped.
-KIR,Kiribati,Micronesia,todo,,,,,,,
-MHL,Marshall Islands,Micronesia,todo,,,,,,,
+KIR,Kiribati,Micronesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
+MHL,Marshall Islands,Micronesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
 MNP,Northern Mariana Islands,Micronesia,configured,U.S. Census Bureau,https://www2.census.gov/geo/tiger/TIGER2025/COUNTY/tl_2025_us_county.zip,file,1 municipality,Public domain,yes,STATEFP 69.
-NRU,Naoero,Micronesia,todo,,,,,,,
-PLW,Palau,Micronesia,todo,,,,,,,
+NRU,Naoero,Micronesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
+PLW,Palau,Micronesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
 UMI,United States Minor Outlying Islands,Micronesia,none,U.S. Census Bureau,,,,,,Not in TIGER/Line county or subdivision files.
 ASM,American Samoa,Polynesia,configured,U.S. Census Bureau,https://www2.census.gov/geo/tiger/TIGER2025/COUNTY/tl_2025_us_county.zip,file,1 district,Public domain,yes,STATEFP 60.
-COK,Cook Islands,Polynesia,todo,,,,,,,
-NIU,Niue,Polynesia,todo,,,,,,,
+COK,Cook Islands,Polynesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
+NIU,Niue,Polynesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
 PCN,Pitcairn,Polynesia,todo,,,,,,,
 PYF,French Polynesia,Polynesia,todo,,,,,,,
-TKL,Tokelau,Polynesia,todo,,,,,,,
-TON,Tonga,Polynesia,todo,,,,,,,
-TUV,Tuvalu,Polynesia,todo,,,,,,,
+TKL,Tokelau,Polynesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
+TON,Tonga,Polynesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
+TUV,Tuvalu,Polynesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
 WLF,Wallis and Futuna Islands,Polynesia,todo,,,,,,,
-WSM,Samoa,Polynesia,todo,,,,,,,
+WSM,Samoa,Polynesia,candidate,,,browser,,,,"Lead, unverified: the Pacific Data Hub (pacificdata.org, SPC) may host this location's national statistics office census boundaries. Its CKAN API returns a Cloudflare challenge (403) to scripts. User to check in a browser."
 ATA,Antarctica,,todo,,,,,,,

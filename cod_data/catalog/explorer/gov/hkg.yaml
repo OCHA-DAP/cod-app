@@ -1,0 +1,12 @@
+authority: Home Affairs Department
+producer: Home Affairs Department
+host: government
+licence: DATA.GOV.HK terms and conditions
+licence_url: https://data.gov.hk/en/terms-and-conditions
+url: https://data.gov.hk/en-data/dataset/hk-had-json1-hong-kong-administrative-boundaries
+valid_from: 2025-11-14
+langs: [en, zh]
+fetch: file
+layer: https://www.had.gov.hk/psi/hong-kong-administrative-boundaries/hksar_18_district_boundary.json
+levels:
+  1: {code: '"地區號碼"', name: District, name1: '"地區"'}
