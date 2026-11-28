@@ -3,12 +3,14 @@ national mapping agency layers, dissolved per level into gov_adm1..4."""
 
 import argparse
 import hashlib
+import inspect
 import json
 import runpy
 import shutil
 import sys
 from dataclasses import dataclass
 from datetime import date
+from functools import cache
 from pathlib import Path
 
 import duckdb
@@ -19,6 +21,7 @@ from geoparquet_io.core.exceptions import GeoParquetError
 from geoparquet_io.core.http_retry import RetryExhaustedError
 from topo_tools.api import edge_extend
 
+from cod_data.catalog import common
 from cod_data.catalog.common import (
     CATALOG,
     COD_AB_CACHE,
@@ -27,7 +30,7 @@ from cod_data.catalog.common import (
     path_of,
     tile_points,
 )
-from cod_data.catalog.explorer import arcgis, dissolve, files
+from cod_data.catalog.explorer import arcgis, boundaries, dissolve, files
 from cod_data.catalog.explorer.arcgis import fetch_layer
 from cod_data.catalog.explorer.boundaries import write_boundary
 from cod_data.catalog.explorer.dissolve import check, check_all, dissolved, quote, rows
@@ -389,13 +392,19 @@ def level_files(original: Path, level: int) -> tuple[Path, Path]:
 
 def location_levels(source: tuple[str, int, str, str]) -> None:
     """Write each level of one location dissolved, and its label points, unless both are
-    newer than its original layer."""
+    newer than its original layer and levels_digest() is unchanged."""
     original, lvl = Path(source[0]), source[1]
     built = original.stat().st_mtime
+    stamp = original.with_name(
+        original.name.removesuffix("_original.parquet") + "_levels.digest"
+    )
+    same_code = stamp.exists() and stamp.read_text() == levels_digest()
     con = None
     for level in range(1, lvl + 1):
         out, labels = level_files(original, level)
-        if all(f.exists() and f.stat().st_mtime >= built for f in (out, labels)):
+        if same_code and all(
+            f.exists() and f.stat().st_mtime >= built for f in (out, labels)
+        ):
             continue
         con = con or connect()
         units = dissolved([source], level, MERGE_COLUMNS, top=1)
@@ -411,6 +420,19 @@ def location_levels(source: tuple[str, int, str, str]) -> None:
         )
     if con:
         con.close()
+    stamp.write_text(levels_digest())
+
+
+@cache
+def levels_digest() -> str:
+    """Hash of the code that writes the level files and merged layers, which rebuild on a change."""
+    code = inspect.getsource(location_levels) + inspect.getsource(merge) + MERGE_COLUMNS
+    return hashlib.sha256(
+        code.encode()
+        + b"".join(
+            Path(m.__file__).read_bytes() for m in (dissolve, common, boundaries)
+        )
+    ).hexdigest()
 
 
 def merge() -> None:
@@ -428,10 +450,13 @@ def merge() -> None:
     for level in LEVELS:
         name = f"gov_adm{level}"
         inputs = [level_files(Path(s[0]), level) for s in sources if s[1] >= level]
-        state = [[str(f), f.stat().st_mtime] for pair in inputs for f in pair]
+        state = [levels_digest()] + [
+            [str(f), f.stat().st_mtime] for pair in inputs for f in pair
+        ]
         stamp = path_of(name).with_name(f".{name}.inputs.json")
         tiles = path_of(name).with_name(f"{name}_labels.pmtiles")
-        if tiles.exists() and stamp.exists() and json.loads(stamp.read_text()) == state:
+        built = all(f.exists() for f in (tiles, stamp, path_of(name)))
+        if built and json.loads(stamp.read_text()) == state:
             print(f"{name}: unchanged")
             continue
         stamp.unlink(missing_ok=True)
