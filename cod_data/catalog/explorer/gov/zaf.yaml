@@ -1,0 +1,15 @@
+authority: Municipal Demarcation Board
+producer: Municipal Demarcation Board
+host: government
+licence: null
+licence_url: null
+url: https://dataportal-mdb-sa.opendata.arcgis.com
+valid_from: 2026-11-04
+langs: [en]
+fetch: arcgis
+layer: https://services7.arcgis.com/oeoyTUJC8HEeYsRB/arcgis/rest/services/MDB_L_ocal_Municipalities_2026/FeatureServer/0
+# Provinces carry no code, so their name is the code; metros are their own districts.
+levels:
+  1: {code: PROVINCE, name: PROVINCE}
+  2: {code: DISTRICT, name: DISTRICT_N}
+  3: {code: CAT_B, name: MUNICNAME}

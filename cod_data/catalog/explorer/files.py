@@ -1,5 +1,6 @@
 """Boundary files (zipped shapefiles, GeoPackages, GeoJSON) fetched by URL and converted with geoparquet-io."""
 
+import hashlib
 import zipfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -19,7 +20,7 @@ SPATIAL = (".shp", ".gpkg", ".geojson", ".json", ".gdb")
 def source(local: Path, layer_name: str, tmp: Path) -> tuple[Path, str | None]:
     """The file to convert and the layer to read from it. A zip is unpacked to tmp: only the
     files named layer_name when it names a shapefile set, else everything."""
-    if local.suffix.lower() != ".zip":
+    if not zipfile.is_zipfile(local):
         return local, layer_name or None
     with zipfile.ZipFile(local) as z:
         names = z.namelist()
@@ -38,7 +39,9 @@ def fetch_file(name: str, layer: str, out: Path, where: str = "1=1") -> Path:
     """Fetch the file at layer (URL, then #<layer name> when it holds several) into out as
     served in CRS84, keeping rows matching where, raising on none or a null geometry."""
     url, _, layer_name = layer.partition("#")
-    local = DOWNLOADS / "files" / Path(urlsplit(url).path).name
+    # Agencies reuse file names across URLs (IGN serves every layer as .../shp).
+    digest = hashlib.sha1(url.encode()).hexdigest()[:12]
+    local = DOWNLOADS / "files" / f"{digest}_{Path(urlsplit(url).path).name}"
     http.download(url, local, refresh=True)
     out.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=out.parent, prefix=".") as tmp:
