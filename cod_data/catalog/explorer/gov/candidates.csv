@@ -106,7 +106,7 @@ SUR,Suriname,Latin America and the Caribbean,not_found,,,,,,,"ArcGIS Online swee
 SXM,Sint Maarten (Dutch part),Latin America and the Caribbean,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 TCA,Turks and Caicos Islands,Latin America and the Caribbean,not_found,,,,,,,"ArcGIS Online search finds only esri_dm (Esri commercial) boundaries, no government layer."
 TTO,Trinidad and Tobago,Latin America and the Caribbean,not_found,,,,,,,Only a personal copy (Terryn) of electoral district boundaries found on ArcGIS Online.
-URY,Uruguay,Latin America and the Caribbean,candidate,Instituto Nacional de Estadística (INE),https://www5.ine.gub.uy/documents/Cartograf%C3%ADa/Vectoriales/2011/mapas%20vectoriales%202011.zip,file,"1 departamento, 2 sección censal",,,"INE 2011 census shapefiles (ine_depto 20 rows for 19 departments, ine_seccen 232 census sections; sections are statistical, not administrative). IDE Uruguay WFS (mapas.ide.uy) has no boundary layer. IDE runs a 2024 departmental-limits update project (diagnostic report Oct 2024); recheck for its release."
+URY,Uruguay,Latin America and the Caribbean,candidate,Instituto Nacional de Estadística (INE),https://www5.ine.gub.uy/documents/Cartograf%C3%ADa/Vectoriales/2011/mapas%20vectoriales%202011.zip,file,"1 departamento, 2 sección censal",,,"INE 2011 census shapefiles (ine_depto 20 rows for 19 departments, ine_seccen 232 census sections; sections are statistical). IDE Uruguay WFS (mapas.ide.uy) has no boundary layer. IDE ran a 2024 departmental-limits update project (diagnostic report Oct 2024, GTLA publication guide Sep 2024); no released layer found 2026-11-28. IDE GeoNetwork search (visualizador.ide.uy) returns 403 to scripts; user to check its catalogue for the limits layer."
 VCT,Saint Vincent and the Grenadines,Latin America and the Caribbean,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 VEN,Venezuela (Bolivarian Republic of),Latin America and the Caribbean,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 VGB,British Virgin Islands,Latin America and the Caribbean,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
@@ -129,7 +129,7 @@ MAC,"China, Macao Special Administrative Region",Eastern Asia,candidate,,,browse
 MNG,Mongolia,Eastern Asia,not_found,,,,,,,ArcGIS Online copies of the NSO-sourced COD (mng_admbnda_adm2_nso_20201019) and personal uploads only.
 PRK,Democratic People's Republic of Korea,Eastern Asia,not_found,,,,,,,No public government source reachable.
 BRN,Brunei Darussalam,South-eastern Asia,not_found,,,,,,,Mukim layers on ArcGIS Online belong to NiAT Sdn Bhd (private company). No government publisher found.
-IDN,Indonesia,South-eastern Asia,configured,Badan Informasi Geospasial (BIG),https://geoservices.big.go.id/rbi/rest/services/BATASWILAYAH/BATAS_KECAMATAN_AR/MapServer/0,arcgis,"1 provinsi, 2 kabupaten/kota, 3 kecamatan",,,"BIG Batas Wilayah 2026-06-12 (1:10K kecamatan, 7285 with TIPADM 3). 147 TIPADM 999 rows (Area Tidak Terdefinisi) left out. Also served: BATAS_KABKOTA_AR 1:50K (541 rows incl. 21 province-level islands per Kepmendagri 300.2.2-2340/2025), BATAS_DESAKEL_AR villages. Coastline-clipped."
+IDN,Indonesia,South-eastern Asia,configured,Badan Informasi Geospasial (BIG),https://geoservices.big.go.id/rbi/rest/services/BATASWILAYAH/BATAS_KECAMATAN_AR/MapServer/0,arcgis,"1 provinsi, 2 kabupaten/kota, 3 kecamatan",,,"BIG BATAS_KECAMATAN_AR (TIPADM 3, 7285 rows) built 38/514/7282. TIPADM 999 undefined areas left out. Three district codes carry a second spelling on a sliver; the largest piece names each. Server returns HTTP 500 above 10 rows per page for some offsets, so a fetch takes about an hour."
 KHM,Cambodia,South-eastern Asia,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
 LAO,Lao People's Democratic Republic,South-eastern Asia,candidate,National Geographic Department (NGD),https://gis.cde.unibe.ch/gis/rest/services/Hosted/laos_2015_district_boundary/FeatureServer,arcgis,"1 province, 2 district",,,"NGD 2015 province and district layers (also 2005, 2011 villages) hosted by the University of Bern CDE for the Lao DECIDE/K4D platform. Partner host needs an endorsement URL; 2015 edition predates later district changes."
 MMR,Myanmar,South-eastern Asia,not_found,,,,,,,"ArcGIS Online layers from mimuwebgis (MIMU, a UN unit), not a government publisher."
@@ -164,15 +164,15 @@ PSE,State of Palestine,Western Asia,todo,,,,,,,Not researched: area under disput
 QAT,Qatar,Western Asia,candidate,Planning and Statistics Authority (unverified),https://services7.arcgis.com/mffQJB8rpVa5We20/arcgis/rest/services/1__Administrative_Boundary_2020_2_WFL1/FeatureServer,arcgis,"1 municipality, 2 zone",,,"Census 2020 boundaries (8 municipalities, 91 zones with MUNICIPAL_CODE, 781 districts, blocks) under personal ArcGIS Online account khulood, organisation not shown. Publisher unverified; not configured."
 SAU,Saudi Arabia,Western Asia,not_found,,,,,,,ArcGIS Online search for a national agency boundary layer found none (2026-11-28). National portal not probed.
 SYR,Syrian Arab Republic,Western Asia,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
-TUR,Türkiye,Western Asia,candidate,EuroGeographics,,eurogeographics,,,,"EuroGlobalMap has 39 PolbndA rows for TR, unused because EGM.only is BA, GL, RS. Adding TR to EGM.only is a one-line change for the user to decide."
+TUR,Türkiye,Western Asia,not_found,EuroGeographics,,eurogeographics,,,,"EGM 2026 holds 39 Türkiye pieces, all SHN codes UNK. No national download found."
 YEM,Yemen,Western Asia,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
-BGR,Bulgaria,Eastern Europe,candidate,EuroGeographics,,eurogeographics,,,,"EuroGlobalMap has 35 PolbndA rows for BG, unused because EGM.only is BA, GL, RS. Adding BG to EGM.only is a one-line change for the user to decide."
+BGR,Bulgaria,Eastern Europe,candidate,EuroGeographics,,eurogeographics,,,,"EGM 2026 codes 28 oblasts (SHN1) on 34 of 35 pieces, plus one coastal-water piece. Usable at level 1 if EGM.only is extended (user to decide). Not in ERM."
 BLR,Belarus,Eastern Europe,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 CZE,Czechia,Eastern Europe,eurogeographics,,,,,,,
-HUN,Hungary,Eastern Europe,candidate,EuroGeographics,,eurogeographics,,,,"EuroGlobalMap has 20 PolbndA rows for HU, unused because EGM.only is BA, GL, RS. Adding HU to EGM.only is a one-line change for the user to decide."
+HUN,Hungary,Eastern Europe,candidate,EuroGeographics,,eurogeographics,,,,"EGM 2026 codes 7 SHN1 units (regions above the counties) and 20 SHN2 counties incl. Budapest on all 20 pieces. Usable if EGM.only is extended, with a skip for SHN1 if those regions are not wanted (user to decide)."
 MDA,Republic of Moldova,Eastern Europe,eurogeographics,,,,,,,
 POL,Poland,Eastern Europe,eurogeographics,,,,,,,
-ROU,Romania,Eastern Europe,candidate,EuroGeographics,,eurogeographics,,,,"EuroGlobalMap has 44 PolbndA rows for RO, unused because EGM.only is BA, GL, RS. Adding RO to EGM.only is a one-line change for the user to decide."
+ROU,Romania,Eastern Europe,candidate,EuroGeographics,,eurogeographics,,,,EGM 2026 codes 42 counties incl. Bucharest (SHN1) on all 44 pieces; no coastal-water piece. Usable at level 1 if EGM.only is extended (user to decide). ANCPI geoportal does not answer from this machine.
 RUS,Russian Federation,Eastern Europe,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 SVK,Slovakia,Eastern Europe,eurogeographics,,,,,,,
 UKR,Ukraine,Eastern Europe,eurogeographics,,,,,,,
@@ -192,7 +192,7 @@ LVA,Latvia,Northern Europe,eurogeographics,,,,,,,
 NOR,Norway,Northern Europe,eurogeographics,,,,,,,
 SJM,Svalbard and Jan Mayen Islands,Northern Europe,eurogeographics,,,,,,,
 SWE,Sweden,Northern Europe,eurogeographics,,,,,,,
-ALB,Albania,Southern Europe,candidate,EuroGeographics,,eurogeographics,,,,"ERM has 9 and EGM 28 PolbndA rows for AL but neither reaches the gov output (EGM.only is BA, GL, RS). User to decide."
+ALB,Albania,Southern Europe,candidate,EuroGeographics,,eurogeographics,,,,"EGM 2026 codes 12 counties (SHN1, SHN2 AL0087-AL0099) on 16 of 28 pieces; 12 pieces carry UNK. Would need the UNK pieces assigned before use (user to decide)."
 AND,Andorra,Southern Europe,not_found,EuroGeographics,,eurogeographics,,,,ERM holds the outline only. Govern d'Andorra (Ordenament Territorial) holds parish maps; no open download found. 7 parishes.
 BIH,Bosnia and Herzegovina,Southern Europe,eurogeographics,,,,,,,
 ESP,Spain,Southern Europe,eurogeographics,,,,,,,
@@ -202,7 +202,7 @@ HRV,Croatia,Southern Europe,eurogeographics,,,,,,,
 ITA,Italy,Southern Europe,eurogeographics,,,,,,,
 MKD,North Macedonia,Southern Europe,eurogeographics,,,,,,,
 MLT,Malta,Southern Europe,eurogeographics,,,,,,,
-MNE,Montenegro,Southern Europe,candidate,EuroGeographics,,eurogeographics,,,,"EuroGlobalMap has 3 PolbndA rows for ME, unused because EGM.only is BA, GL, RS. Adding ME to EGM.only is a one-line change for the user to decide."
+MNE,Montenegro,Southern Europe,not_found,EuroGeographics,,eurogeographics,,,,"EGM 2026 holds 3 Montenegro pieces, all SHN codes UNK. No national download found."
 PRT,Portugal,Southern Europe,eurogeographics,,,,,,,
 SMR,San Marino,Southern Europe,not_found,EuroGeographics,,eurogeographics,,,,ERM holds the outline only. Castelli limits are set in Annex A of law 158/2020 (cartography); no UGRAA download found.
 SRB,Serbia,Southern Europe,eurogeographics,,,,,,,
