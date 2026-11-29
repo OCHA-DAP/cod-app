@@ -1,6 +1,8 @@
 authority: Municipal Demarcation Board
 producer: Municipal Demarcation Board
 host: ArcGIS Online
+# MDB links a story map by MDBUser1, the account in the organization that owns the layer.
+endorsement: https://www.demarcation.org.za/
 licence: null
 licence_url: null
 url: https://dataportal-mdb-sa.opendata.arcgis.com

@@ -1,6 +1,8 @@
 authority: Algemeen Bureau voor de Statistiek (ABS)
 producer: Algemeen Bureau voor de Statistiek (ABS)
 host: ArcGIS Online
+# ABS links a dashboard of its ArcGIS Online organization ABScartografie, which owns the layer.
+endorsement: https://statistics-suriname.org/
 licence: null
 licence_url: null
 url: https://abscartografie.maps.arcgis.com

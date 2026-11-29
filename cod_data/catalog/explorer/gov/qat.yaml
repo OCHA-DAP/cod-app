@@ -1,6 +1,8 @@
 authority: National Planning Council (NPC)
 producer: National Planning Council (NPC)
 host: ArcGIS Online
+# NPC links its SDG hub sdg-en-psaqatar.opendata.arcgis.com, of the organization that owns the layer.
+endorsement: https://www.npc.qa/en/
 licence: null
 licence_url: null
 url: https://www.arcgis.com/home/item.html?id=bd7f9d93afa743f0ac87c7fe0f927082

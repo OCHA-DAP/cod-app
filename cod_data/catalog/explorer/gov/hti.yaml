@@ -1,6 +1,8 @@
 authority: Centre National de l'Information Géo-Spatiale (CNIGS)
 producer: Centre National de l'Information Géo-Spatiale (CNIGS)
 host: HaitiData (haitidata.org)
+# CNIGS links haitidata.org, which serves the layer, from its HaitiData page.
+endorsement: https://cnigs.ht/site/haitidata
 licence: null
 licence_url: null
 url: https://haitidata.org/

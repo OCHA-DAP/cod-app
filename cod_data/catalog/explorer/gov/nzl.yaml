@@ -1,6 +1,8 @@
 authority: Stats NZ
 producer: Stats NZ
 host: ArcGIS Online
+# Stats NZ Datafinder links its ArcGIS Online organization statsnz.maps.arcgis.com, which owns the layer.
+endorsement: https://datafinder.stats.govt.nz/
 licence: CC BY 4.0
 licence_url: https://creativecommons.org/licenses/by/4.0/
 url: https://services2.arcgis.com/vKb0s8tBIA3bdocZ/ArcGIS/rest/services/Meshblock_Higher_Geographies_2026/FeatureServer
