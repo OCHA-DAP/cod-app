@@ -13,6 +13,12 @@ GRID3's operational boundaries. A config whose `host` is not `government` and
 has no `endorsement` URL is marked not endorsed: its `endorsed` column in
 `source_metadata` is false. An agency layer replaces it once one is found.
 
+`host` is `government` only when `url` is a page on the agency's own site that
+links explicitly to the layer. A layer found on ArcGIS Online or another
+platform, attributed by its account or organization name, names that platform
+as `host` and stays not endorsed until such a page is found. That page then
+goes in `endorsement`.
+
 ## Write the config
 
 Point `layer` at the deepest level the agency serves. That layer has to carry

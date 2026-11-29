@@ -1,6 +1,6 @@
 authority: Gouvernement de la Polynésie française
 producer: Service de l'informatique de la Polynésie française (Tefenua)
-host: government
+host: ArcGIS Online
 licence: null
 licence_url: null
 url: https://services.arcgis.com/L4H4rU26VyhEF588/arcgis/rest/services/D%C3%A9coupage_administratif/FeatureServer
