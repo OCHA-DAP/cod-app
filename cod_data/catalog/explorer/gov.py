@@ -34,7 +34,6 @@ from cod_data.catalog.common import (
     DUCKDB_TMP,
     LABEL_POINT,
     connect,
-    explorer_lock,
     junk_filter,
     path_of,
     tile_parquet,
@@ -49,6 +48,7 @@ from cod_data.catalog.explorer.files import fetch_file
 from cod_data.catalog.global_build import extend
 from cod_data.catalog.global_build.config import THREADS
 from cod_data.catalog.global_build.extend import clean_layer
+from cod_data.catalog.lock import explorer_lock
 from cod_data.shared import geoparquet
 from cod_data.shared.geoparquet import write_geoparquet
 
@@ -610,7 +610,11 @@ def location_stats(
     original, lvl = Path(source[0]), source[1]
     out = stats_file(original)
     stamp = out.with_suffix(".digest")
-    digest = hashlib.sha256(code_of(inspect.getsource(unit_stats)).encode()).hexdigest()
+    src = next(b for b in BOUNDARY_SOURCES if b.name == "gov")
+    code = code_of(inspect.getsource(unit_stats)) + code_of(
+        inspect.getsource(location_stats)
+    )
+    digest = hashlib.sha256((code + repr(src)).encode()).hexdigest()
     levels = [level_files(original, n)[0] for n in range(1, lvl + 1)]
     if (
         out.exists()
@@ -619,7 +623,6 @@ def location_stats(
         and all(out.stat().st_mtime >= f.stat().st_mtime for f in levels)
     ):
         return
-    src = next(b for b in BOUNDARY_SOURCES if b.name == "gov")
     con = connect(threads=threads)
     try:
         con.execute(f"CREATE TEMP TABLE stats ({unit_stats.COLUMNS})")
@@ -651,13 +654,12 @@ def check_tables() -> None:
     """Exit unless source_stats holds one gov row per located location and level, with that
     level file's unit count, and no other gov rows."""
     con = connect()
-    table = {
-        (i, n): c
-        for i, n, c in con.execute(
-            f"SELECT iso3, level, feature_count FROM '{path_of('source_stats')}' "
-            "WHERE source = 'gov'"
-        ).fetchall()
-    }
+    rows = con.execute(
+        f"SELECT iso3, level, feature_count FROM '{path_of('source_stats')}' WHERE source = 'gov'"
+    ).fetchall()
+    table = {(i, n): c for i, n, c in rows}
+    if len(table) != len(rows):
+        sys.exit("source_stats has more than one gov row for a location and level")
     disk = {}
     for key, (original, lvl, *_) in located().items():
         for n in range(1, lvl + 1):
@@ -690,6 +692,9 @@ def require_merged(level: int) -> None:
     name = f"gov_adm{level}"
     stamp = path_of(name).with_name(f".{name}.inputs.json")
     sources = [s for _, s in sorted(located().items())]
+    # With no local gov builds, the merged layer is the one synced from the catalog.
+    if not sources:
+        return
     if not stamp.exists() or json.loads(stamp.read_text()) != merge_state(
         sources, level
     ):
@@ -763,6 +768,9 @@ def merge(tiles_only: bool = False) -> None:
 def refresh_tables() -> None:
     """Rewrite source_metadata and the gov rows of source_stats from every location's files;
     stats checks them against the level files."""
+    # Writes any stats file a location lacks, such as after a EuroGeographics rebuild.
+    for source in located().values():
+        location_stats(source)
     for module, argv in (("source_metadata", []), ("stats", ["--source", "gov"])):
         name = f"cod_data.catalog.explorer.{module}"
         sys.argv = [name, *argv]
@@ -800,7 +808,8 @@ def run() -> None:
     if args.tiles:
         if args.only or args.refresh or args.cached:
             sys.exit("--tiles takes no other flag")
-        return merge(tiles_only=True)
+        merge(tiles_only=True)
+        return refresh_tables()
     global USE_STORED
     USE_STORED = args.cached
     only = {c.strip().upper() for c in args.only.split(",")} if args.only else None

@@ -8,12 +8,12 @@ from pathlib import Path
 from cod_data.catalog.common import (
     BOUNDARY_SOURCES,
     connect,
-    explorer_lock,
     junk_filter,
     path_of,
 )
 from cod_data.catalog.explorer.gov import check_tables, stats_files
 from cod_data.catalog.explorer.unit_stats import COLUMNS, insert_level_stats
+from cod_data.catalog.lock import explorer_lock
 from cod_data.shared.geoparquet import TABLE_OPTIONS
 
 OUT = path_of("source_stats")
@@ -43,11 +43,12 @@ def main() -> None:
         # Gov rows are each location's stats file, written with its level files.
         if src.name == "gov":
             files = stats_files()
+            if not files:
+                sys.exit("no gov builds in tmp/catalog/cache: run gov before stats")
             if missing := [str(f) for f in files if not f.exists()]:
                 sys.exit(f"gov stats files missing, run gov: {missing}")
-            if files:
-                paths = ", ".join(f"'{f}'" for f in files)
-                con.execute(f"INSERT INTO stats SELECT * FROM read_parquet([{paths}])")
+            paths = ", ".join(f"'{f}'" for f in files)
+            con.execute(f"INSERT INTO stats SELECT * FROM read_parquet([{paths}])")
             continue
         for level in src.levels:
             file = path_of(f"{src.name}_adm{level}")

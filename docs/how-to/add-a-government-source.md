@@ -183,8 +183,9 @@ points and stats next to its build and tiles each level for that location
 alone. It then rebuilds the gov rows of `source_metadata` and `source_stats`
 from every location's files, so a failed or partial run cannot drop another
 location's rows. Every run ends by checking that `source_stats` holds each
-location's unit count per level and exits on a difference. Only one gov,
-`stats` or `source_metadata` run goes at a time; a second one waits. The step
+location's unit count per level and exits on a difference. Only one gov run,
+browser import, `stats` or `source_metadata` run goes at a time. A second one
+waits. The step
 finishes in seconds and leaves the global `gov_adm1..4` layers stale. In dev, Compare sources draws a selected location from its own
 tiles. All locations draws the global tiles.
 

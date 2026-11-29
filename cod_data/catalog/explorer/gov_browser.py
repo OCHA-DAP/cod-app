@@ -27,6 +27,7 @@ from cod_data.catalog.explorer.gov import (
     stored,
     write_record,
 )
+from cod_data.catalog.lock import explorer_lock
 from cod_data.shared.geoparquet import write_geoparquet
 
 IMPORTS = Path("tmp/gov-import")
@@ -402,4 +403,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    with explorer_lock():
+        main()

@@ -11,7 +11,6 @@ from cod_data.catalog.common import (
     PARTNERS,
     WB_DATES,
     connect,
-    explorer_lock,
     path_of,
 )
 from cod_data.catalog.explorer.eurogeographics import CACHE as EG_CACHE
@@ -20,6 +19,7 @@ from cod_data.catalog.explorer.gov import CACHE as GOV_CACHE
 from cod_data.catalog.explorer.gov import level_paths, located
 from cod_data.catalog.explorer.overture import BUCKET as OV_BUCKET
 from cod_data.catalog.explorer.overture import META as OV_META
+from cod_data.catalog.lock import explorer_lock
 from cod_data.shared.geoparquet import TABLE_OPTIONS
 
 RAW_DIR = Path(__file__).parent / "data" / "provenance"
