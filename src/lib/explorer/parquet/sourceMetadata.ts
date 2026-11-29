@@ -7,7 +7,7 @@ export interface SourceMetadata {
   iso3: string;
   producer: string | null;
   validFrom: string | null;
-  // False for a Government layer from a partner the government has not endorsed.
+  // False for a Government layer not verified as government data.
   endorsed: boolean | null;
 }
 

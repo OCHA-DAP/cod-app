@@ -1,1 +1,1 @@
-export const NOT_ENDORSED = "Not endorsed by the government";
+export const NOT_ENDORSED = "Not verified as government data";
