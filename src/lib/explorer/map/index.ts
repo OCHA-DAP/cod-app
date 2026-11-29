@@ -6,6 +6,7 @@ import {
   addClickInteraction,
   addHoverInteraction,
 } from "./interactions/index";
+import { initBasemap } from "./basemap";
 import { initDevTiles } from "./devTiles";
 import { createSpin } from "./spin";
 import { allLocations, mapStore, selectedIso3 } from "./store";
@@ -46,6 +47,7 @@ export function createExplorerMap(
   map.on("style.load", () => {
     map.setProjection({ type: "globe" });
   });
+  const stopBasemap = initBasemap(maplibregl, map);
 
   // Idle globe spin, shown only until a location is picked or the user touches the map;
   // one way, since nothing returns to the overview once a location is selected.
@@ -111,6 +113,7 @@ export function createExplorerMap(
       window.removeEventListener("pagehide", saveCamera);
       unsubscribeSpin();
       unsubscribeAllSpin();
+      stopBasemap();
       spin.stop();
       map.remove();
     },

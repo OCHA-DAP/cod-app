@@ -3,6 +3,7 @@
   import { sourceComparisonCsv } from "$lib/explorer/parquet/comparisonCsv";
   import { allLocations } from "$lib/explorer/map/store";
   import LabelsToggle from "./LabelsToggle.svelte";
+  import BasemapToggle from "$lib/explorer/components/BasemapToggle.svelte";
   import StatsComparisonTable from "./StatsComparisonTable.svelte";
   import GlobalStatsTable from "./GlobalStatsTable.svelte";
   import SourceFilter from "./SourceFilter.svelte";
@@ -51,6 +52,7 @@
           <span class="tooltip">Use [ and ] to cycle through boundary sources</span>
         </p>
         <LabelsToggle />
+        <BasemapToggle />
       {/if}
     </div>
   </div>
