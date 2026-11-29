@@ -1,0 +1,19 @@
+authority: Central Bureau of Statistics (CBS)
+producer: Central Bureau of Statistics (CBS)
+host: government
+licence: CBS terms of use
+licence_url: http://www.cbs.gov.il/www/usage.pdf
+url: https://www.arcgis.com/home/item.html?id=f0b8dd3d7cde4e999e34c93219c53aed
+# 2008 census subdistricts as served, including the Golan and Jerusalem; data last edited 2015-05-25.
+valid_from: 2015-05-25
+langs: [en, he]
+fetch: arcgis
+layer: https://services2.arcgis.com/xMRYm7cNgdR5RN6F/arcgis/rest/services/SubDistrict_for_Census_2008/FeatureServer/0
+levels:
+  # Subdistrict codes start with their district's code.
+  1:
+    code: left(CODE::VARCHAR, 1)
+    names:
+      layer: https://services2.arcgis.com/xMRYm7cNgdR5RN6F/arcgis/rest/services/Districts_for_Census_2008/FeatureServer/0
+      name: ENG_NAME
+  2: {code: CODE::VARCHAR, name: trim(ENG_NAME), name1: trim(HEB_NAME)}
