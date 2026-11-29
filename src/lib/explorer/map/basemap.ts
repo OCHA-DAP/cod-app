@@ -5,10 +5,12 @@ import { MAP_STATUS_OPACITY } from "$lib/utils/mapColors";
 import { SATELLITE, SATELLITE_PROTOCOL, satelliteTile } from "$lib/utils/basemap/satellite";
 
 export type Basemap = "map" | "satellite";
-// Boundary paint on imagery, by layer id prefix or suffix; other layers keep the map style.
+// Boundary paint on imagery, by layer id or id suffix; other layers keep the map style.
 const SAT_PAINT: [suffix: string, paint: Record<string, unknown>][] = [
   ["-line", { "line-color": "#ffffff", "line-width": 1.5 }],
   ["country-lines", { "line-color": "#ffffff", "line-width": 1.5 }],
+  ["country-lines-disputed", { "line-color": "#ffffff" }],
+  ["country-lines-other", { "line-color": "#ffffff" }],
   ["-mismatch", { "fill-opacity": MAP_STATUS_OPACITY / 2 }],
 ];
 
@@ -59,7 +61,9 @@ function applyOverlay(map: maplibregl.Map, satellite: boolean): void {
   const saved = mapPaint.get(map)!;
   for (const { id } of map.getStyle().layers) {
     if (POSITRON_IDS.has(id)) continue;
-    const paint = SAT_PAINT.find(([suffix]) => id.endsWith(suffix) || id.startsWith(suffix))?.[1];
+    const paint = SAT_PAINT.find(
+      ([key]) => id === key || (key.startsWith("-") && id.endsWith(key)),
+    )?.[1];
     if (!paint) continue;
     if (!saved.has(id))
       saved.set(
