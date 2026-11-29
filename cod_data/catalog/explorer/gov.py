@@ -75,11 +75,14 @@ FAILURES = (
 KEYS = {
     "authority", "producer", "host", "endorsement", "licence", "licence_url",
     "notice", "url", "valid_from", "langs", "fetch", "layer", "where", "exclude", "levels",
-    "overlaps", "unassigned",
+    "overlaps", "unassigned", "append",
 }  # fmt: skip
-OPTIONAL_KEYS = {"where", "exclude", "endorsement", "notice", "overlaps", "unassigned"}
+OPTIONAL_KEYS = {
+    "where", "exclude", "endorsement", "notice", "overlaps", "unassigned", "append",
+}  # fmt: skip
 LEVEL_KEYS = {"code", "name", "name1", "names"}
 NAMES_KEYS = {"layer", "where", "name"}
+APPEND_KEYS = {"layer", "where"}
 OVERLAPS_KEYS = {"layer", "where", "code"}
 
 
@@ -129,6 +132,13 @@ def load(path: Path) -> Config:
         names = lvl.get("names", {})
         if names and ({"layer", "name"} - names.keys() or names.keys() - NAMES_KEYS):
             raise ValueError(f"{path.name}: level {n} names needs layer and name")
+    for extra in raw.get("append", []):
+        if (
+            not isinstance(extra, dict)
+            or "layer" not in extra
+            or extra.keys() - APPEND_KEYS
+        ):
+            raise ValueError(f"{path.name}: each append needs layer and at most where")
     if raw.get("unassigned", "nearest") != "nearest":
         raise ValueError(f"{path.name}: unassigned must be nearest")
     over = raw.get("overlaps", {})
@@ -322,6 +332,13 @@ def build(cfg: Config) -> None:
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     raw = fetched(cfg, "", cfg.raw["layer"], cfg.raw.get("where") or "1=1")
+    parts = [raw] + [
+        fetched(cfg, f"_append{i}", a["layer"], a.get("where") or "1=1")
+        for i, a in enumerate(cfg.raw.get("append", []), 1)
+    ]
+    rows = " UNION ALL BY NAME ".join(
+        f"SELECT * FROM read_parquet('{q}')" for q in parts
+    )
     lvl = len(cfg.levels)
     langs = [*cfg.raw["langs"], None, None, None, None][:4]
     exprs = []
@@ -334,7 +351,7 @@ def build(cfg: Config) -> None:
     con.execute(f"""
         CREATE TABLE leaf AS
         SELECT {", ".join(exprs)}, ST_MakeValid(geometry) AS geometry
-        FROM read_parquet('{raw}')
+        FROM ({rows})
     """)
     if cfg.raw.get("unassigned"):
         assign_unassigned(con, cfg)

@@ -57,6 +57,18 @@ from another layer's polygons:
 Each dissolved unit is named by the polygon holding its inscribed-circle
 centre. The run fails unless units and polygons match one to one.
 
+When the agency splits the deepest units across layers, such as rural units
+in one and urban areas in another, add the other layers' rows with `append`:
+
+```yaml
+append:
+  - layer: https://example.gov/files/urban_areas.zip
+    where: class IN ('1', '2')
+```
+
+Rows join by column name, so a level's `code` and `name` can `coalesce` the
+columns each layer uses.
+
 When the agency's deepest units overlap, as island units buffered into the sea
 can, split each shared area by nearest land from another layer the agency
 serves:
@@ -90,9 +102,9 @@ product with `where`.
 Each fetch stores the layer as served, with every column, in the catalog at
 `explorer/gov/source/<iso3>/<iso3>.parquet`. `<iso3>_fetch.json` beside it
 records the layer, filter, row count and fetch date. Name lookup layers are
-stored as `<iso3>_names<n>.parquet` and the overlaps layer as
-`<iso3>_overlaps.parquet`. The build reads the stored copy. When a
-fetch fails, the build uses the copy already stored and prints its fetch date,
+stored as `<iso3>_names<n>.parquet`, appended layers as
+`<iso3>_append<i>.parquet` and the overlaps layer as
+`<iso3>_overlaps.parquet`. The build reads the stored copy. When a fetch fails, the build uses the copy already stored and prints its fetch date,
 as long as that copy came from the same `layer` and `where`.
 
 ## Servers that refuse scripts
