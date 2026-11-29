@@ -28,16 +28,19 @@ from topo_tools.api import edge_extend
 
 from cod_data.catalog import common
 from cod_data.catalog.common import (
+    BOUNDARY_SOURCES,
     CATALOG,
     COD_AB_CACHE,
     DUCKDB_TMP,
     LABEL_POINT,
     connect,
+    explorer_lock,
+    junk_filter,
     path_of,
     tile_parquet,
     tile_points,
 )
-from cod_data.catalog.explorer import arcgis, boundaries, dissolve, files
+from cod_data.catalog.explorer import arcgis, boundaries, dissolve, files, unit_stats
 from cod_data.catalog.explorer.arcgis import fetch_layer
 from cod_data.catalog.explorer.boundaries import write_boundary
 from cod_data.catalog.explorer.dissolve import check, check_all, dissolved, quote, rows
@@ -592,13 +595,105 @@ def all_levels(sources: list[tuple[str, int, str, str]]) -> None:
         list(pool.map(partial(location_outputs, threads=LEVEL_THREADS), biggest))
 
 
+def stats_file(original: Path) -> Path:
+    """A location's source_stats rows, next to its original layer."""
+    return original.with_name(
+        original.name.removesuffix("_original.parquet") + "_stats.parquet"
+    )
+
+
+def location_stats(
+    source: tuple[str, int, str, str], threads: int | None = None
+) -> None:
+    """Write one location's source_stats rows, one per level, unless the file is newer than
+    every level file and the stats code is unchanged."""
+    original, lvl = Path(source[0]), source[1]
+    out = stats_file(original)
+    stamp = out.with_suffix(".digest")
+    digest = hashlib.sha256(code_of(inspect.getsource(unit_stats)).encode()).hexdigest()
+    levels = [level_files(original, n)[0] for n in range(1, lvl + 1)]
+    if (
+        out.exists()
+        and stamp.exists()
+        and stamp.read_text() == digest
+        and all(out.stat().st_mtime >= f.stat().st_mtime for f in levels)
+    ):
+        return
+    src = next(b for b in BOUNDARY_SOURCES if b.name == "gov")
+    con = connect(threads=threads)
+    try:
+        con.execute(f"CREATE TEMP TABLE stats ({unit_stats.COLUMNS})")
+        for n, f in enumerate(levels, 1):
+            units = f"SELECT substr(iso3, 1, 3) AS iso3, geometry FROM '{f}' {junk_filter(src, n)}"
+            unit_stats.insert_level_stats(con, "stats", "gov", n, units)
+        con.execute(f"COPY stats TO '{out}' {geoparquet.TABLE_OPTIONS}")
+    finally:
+        con.close()
+    stamp.write_text(digest)
+
+
 def location_outputs(
     source: tuple[str, int, str, str], threads: int | None = None
 ) -> None:
-    """One location's level files, then their dev tiles."""
+    """One location's level files, then their dev tiles and source_stats rows."""
     location_levels(source, threads)
     for level in range(source[1], 0, -1):
         dev_tiles(Path(source[0]), level, threads)
+    location_stats(source, threads)
+
+
+def stats_files() -> list[Path]:
+    """Every located location's stats file, written by location_outputs."""
+    return [stats_file(Path(s[0])) for s in located().values()]
+
+
+def check_tables() -> None:
+    """Exit unless source_stats holds one gov row per located location and level, with that
+    level file's unit count, and no other gov rows."""
+    con = connect()
+    table = {
+        (i, n): c
+        for i, n, c in con.execute(
+            f"SELECT iso3, level, feature_count FROM '{path_of('source_stats')}' "
+            "WHERE source = 'gov'"
+        ).fetchall()
+    }
+    disk = {}
+    for key, (original, lvl, *_) in located().items():
+        for n in range(1, lvl + 1):
+            f = level_files(Path(original), n)[0]
+            disk[(key.upper(), n)] = con.execute(
+                f"SELECT count(*) FROM '{f}'"
+            ).fetchall()[0][0]
+    con.close()
+    bad = sorted(
+        f"{i} adm{n}: table {table.get((i, n))}, disk {disk.get((i, n))}"
+        for i, n in table.keys() | disk.keys()
+        if table.get((i, n)) != disk.get((i, n))
+    )
+    if bad:
+        sys.exit(f"source_stats gov rows differ from the level files: {bad}")
+    print(f"source_stats gov rows match {len(disk)} level files")
+
+
+def merge_state(sources: list[tuple[str, int, str, str]], level: int) -> list:
+    """The code and level files gov_adm<level> is built from, as its stamps record them."""
+    inputs = [level_files(Path(s[0]), level) for s in sources if s[1] >= level]
+    return [merged_digest()] + [
+        [str(f), f.stat().st_mtime] for pair in inputs for f in pair
+    ]
+
+
+@cache
+def require_merged(level: int) -> None:
+    """Exit unless gov_adm<level>.parquet was merged from the current level files."""
+    name = f"gov_adm{level}"
+    stamp = path_of(name).with_name(f".{name}.inputs.json")
+    sources = [s for _, s in sorted(located().items())]
+    if not stamp.exists() or json.loads(stamp.read_text()) != merge_state(
+        sources, level
+    ):
+        sys.exit(f"{name}.parquet is older than the gov builds: run gov to merge")
 
 
 def merge(tiles_only: bool = False) -> None:
@@ -611,9 +706,7 @@ def merge(tiles_only: bool = False) -> None:
     for level in LEVELS:
         name = f"gov_adm{level}"
         inputs = [level_files(Path(s[0]), level) for s in sources if s[1] >= level]
-        state = [merged_digest()] + [
-            [str(f), f.stat().st_mtime] for pair in inputs for f in pair
-        ]
+        state = merge_state(sources, level)
         stamp = path_of(name).with_name(f".{name}.inputs.json")
         # Tiles written without the parquet, which a full merge still rebuilds.
         tiles_stamp = stamp.with_name(f".{name}.tiles.json")
@@ -667,29 +760,29 @@ def merge(tiles_only: bool = False) -> None:
         (tiles_stamp if tiles_only else stamp).write_text(json.dumps(state))
 
 
-def refresh_tables(iso3s: set[str]) -> None:
-    """Rewrite source_metadata and the gov rows of iso3s in source_stats, which the explorer
-    table reads."""
-    stats = ["--source", "gov", *(a for i in sorted(iso3s) for a in ("--iso3", i))]
-    for module, argv in (("source_metadata", []), ("stats", stats)):
+def refresh_tables() -> None:
+    """Rewrite source_metadata and the gov rows of source_stats from every location's files;
+    stats checks them against the level files."""
+    for module, argv in (("source_metadata", []), ("stats", ["--source", "gov"])):
         name = f"cod_data.catalog.explorer.{module}"
         sys.argv = [name, *argv]
         runpy.run_module(name, run_name="__main__", alter_sys=True)
 
 
 def refresh_locations(iso3s: set[str]) -> None:
-    """Write iso3s' level files, dev tiles and table rows, leaving gov_adm1..4 stale."""
+    """Write iso3s' level files, dev tiles and stats, then every table, leaving gov_adm1..4
+    stale."""
     found = located()
     built = [found[k] for k in sorted(i.lower() for i in iso3s) if k in found]
     check_all(built)
     all_levels(built)
-    refresh_tables({i for i in iso3s if i.lower() in found})
+    refresh_tables()
     print(
         "gov_adm1..4 are stale: gov --tiles rebuilds their tiles, a plain gov run all"
     )
 
 
-def main() -> None:
+def run() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--only", help="Rebuild only these ISO3 codes, comma-separated")
     parser.add_argument("--refresh", action="store_true", help="Rebuild every location")
@@ -739,8 +832,14 @@ def main() -> None:
         refresh_locations(only - failed.keys())
     else:
         merge()
+        refresh_tables()
     if failed:
         sys.exit(f"gov: {len(failed)} locations failed: {failed}")
+
+
+def main() -> None:
+    with explorer_lock():
+        run()
 
 
 if __name__ == "__main__":

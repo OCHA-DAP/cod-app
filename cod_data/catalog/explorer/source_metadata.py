@@ -11,6 +11,7 @@ from cod_data.catalog.common import (
     PARTNERS,
     WB_DATES,
     connect,
+    explorer_lock,
     path_of,
 )
 from cod_data.catalog.explorer.eurogeographics import CACHE as EG_CACHE
@@ -238,4 +239,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    with explorer_lock():
+        main()

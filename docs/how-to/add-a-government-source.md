@@ -150,8 +150,7 @@ uv run -m cod_data.catalog.explorer.gov_browser BHR
 The page's Download button fetches every layer the config reads and hands it
 to the command. The command stores each layer, checks it holds the server's
 count of rows with one per object id and a geometry each, and builds the
-location. It then rewrites `source_metadata` and the gov rows of
-`source_stats`, as `--only` does. Later runs build from the stored copy and never contact the server.
+location. It then rewrites `source_metadata` and `source_stats`, as `--only` does. Later runs build from the stored copy and never contact the server.
 Run it again when the agency updates the layer.
 
 A `fetch: browser` layer that is not an ArcGIS REST layer is a file, read
@@ -179,11 +178,14 @@ so an edit to codes or names rebuilds without fetching. A failed location
 keeps its last build, and the step exits with the failures after writing the
 layers.
 
-With `--only`, the step writes each location's dissolved levels and label
-points next to its build and tiles each level for that location alone. It
-also rewrites `source_metadata` and the location's gov rows of
-`source_stats`. It finishes in seconds and leaves the global `gov_adm1..4`
-layers stale. In dev, Compare sources draws a selected location from its own
+With `--only`, the step writes each location's dissolved levels, label
+points and stats next to its build and tiles each level for that location
+alone. It then rebuilds the gov rows of `source_metadata` and `source_stats`
+from every location's files, so a failed or partial run cannot drop another
+location's rows. Every run ends by checking that `source_stats` holds each
+location's unit count per level and exits on a difference. Only one gov,
+`stats` or `source_metadata` run goes at a time; a second one waits. The step
+finishes in seconds and leaves the global `gov_adm1..4` layers stale. In dev, Compare sources draws a selected location from its own
 tiles. All locations draws the global tiles.
 
 ```bash
@@ -194,4 +196,5 @@ uv run -m cod_data.catalog.explorer.gov          # global parquet and tiles
 Both rebuild only the levels whose inputs changed. `--tiles` takes a few
 minutes and leaves the parquet stale. Compare the counts with the agency's
 own published figures. Then run the step without flags, followed by `match`
-and `comparison`, which read the parquet.
+and `comparison`. `match` and the global build read the parquet and exit when
+it is older than the location builds.
