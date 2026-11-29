@@ -1,0 +1,14 @@
+authority: Coordinadora Nacional para la Reducción de Desastres (CONRED)
+producer: Coordinadora Nacional para la Reducción de Desastres (CONRED)
+host: government
+licence: null
+licence_url: null
+url: https://sig.conred.gob.gt/portal/home/item.html?id=203c14f025c74f76bacaaa174bbb7768
+# Item last modified 2026-07-30.
+valid_from: 2026-07-30
+langs: [es]
+fetch: arcgis
+layer: https://sig.conred.gob.gt/server/rest/services/Hosted/Limites_municipales/FeatureServer/0
+levels:
+  1: {code: cod_dept_1, name: depto_1}
+  2: {code: cod_muni_1, name: nombre_1}
