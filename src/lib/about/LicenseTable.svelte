@@ -3,10 +3,7 @@
   import { decisions } from "$lib/explorer/decisions";
   import { ADMIN_SOURCES } from "$lib/explorer/sources";
   import { getCountries } from "$lib/explorer/parquet/countries";
-  import {
-    getAllSourceProvenance,
-    type SourceProvenance,
-  } from "$lib/explorer/parquet/sourceProvenance";
+  import { getAllSourceMetadata, type SourceMetadata } from "$lib/explorer/parquet/sourceMetadata";
   import { base } from "$lib/utils/paths";
 
   interface Row {
@@ -18,6 +15,7 @@
     license: string;
     licenseUrl: string;
     condition: string;
+    notice: string;
   }
 
   const COLUMNS: { key: keyof Row; label: string }[] = [
@@ -39,13 +37,10 @@
 
   onMount(async () => {
     try {
-      const [provenance, countries] = await Promise.all([
-        getAllSourceProvenance(),
-        getCountries(),
-      ]);
+      const [metadata, countries] = await Promise.all([getAllSourceMetadata(), getCountries()]);
       const names = new Map(countries.map((c) => [c.iso3, c.name]));
-      const byKey = new Map<string, SourceProvenance>(
-        provenance.map((p) => [`${p.source}:${p.iso3}`, p]),
+      const byKey = new Map<string, SourceMetadata>(
+        metadata.map((m) => [`${m.source}:${m.iso3}`, m]),
       );
       rows = [...decisions.values()].map((d) => {
         const p = d.selectedSource ? byKey.get(`${d.selectedSource}:${d.iso3}`) : undefined;
@@ -53,11 +48,12 @@
           iso3: d.iso3,
           name: names.get(d.iso3) ?? d.iso3,
           source: d.selectedSource ? (labels.get(d.selectedSource) ?? d.selectedSource) : NO_SOURCE,
-          producer: p?.provider ?? (d.selectedSource ? "" : "Admin 0 outline only"),
-          updated: p?.sourceUpdated ?? "",
-          license: p?.license ?? "",
-          licenseUrl: p?.licenseUrl ?? "",
-          condition: p?.licenseCondition ?? "",
+          producer: p?.producer ?? (d.selectedSource ? "" : "Admin 0 outline only"),
+          updated: p?.validFrom ?? "",
+          license: p?.licence ?? "",
+          licenseUrl: p?.licenceUrl ?? "",
+          condition: p?.licenceCondition ?? "",
+          notice: p?.notice ?? "",
         };
       });
     } catch (e) {
@@ -129,6 +125,7 @@
                 <a href={r.licenseUrl} target="_blank" rel="noopener">{r.license}</a>
               {:else}{r.license}{/if}
               {#if r.condition}<span class="flag">{r.condition}</span>{/if}
+              {#if r.notice}<span class="notice">{r.notice}</span>{/if}
             </td>
           </tr>
         {/each}
@@ -194,6 +191,11 @@
   .filters select {
     width: auto;
     max-width: 16rem;
+  }
+  .notice {
+    display: block;
+    font-size: 0.8em;
+    color: var(--brand-grey--text);
   }
   .flag {
     display: block;
