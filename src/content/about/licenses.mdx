@@ -1,0 +1,75 @@
+---
+title: Licenses and sources
+summary: The license on the global COD-AB layers, where each location's boundaries come from, and the terms each contributor and source sets.
+order: 3
+---
+
+import LicenseTable from "$lib/about/LicenseTable.svelte";
+import MapDisclaimer from "$lib/components/MapDisclaimer.svelte";
+
+## License
+
+The global COD-AB layers are released under
+[Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) (CC BY 4.0).
+This license covers the work of building them. The boundaries in each location keep the terms set by their contributor and
+source. Those terms are listed below.
+Check them before reusing the data.
+
+## How the layers are made
+
+Each location uses the layer of one contributor. Its fields are renamed to
+match the COD-AB Specification, and its units get P-codes under the Specification's rules.
+Gaps and overlaps between units are removed. The units are fitted to a world layer of
+locations so that neighbours share their borders and coastlines.
+Each unit also gets a label point, and the layers include the boundary lines between
+units.
+
+The shapes of the units inside each location come from the contributor's layer, so its
+terms apply to them.
+
+## Contributors and their terms
+
+These are the contributors the build can pick from:
+
+| Contributor | Where the data comes from | License |
+| --- | --- | --- |
+| OCHA | [COD-AB on HDX](https://data.humdata.org/dataset/cod-ab-global) | [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/) |
+| WFP | WFP's public boundary layers | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (unconfirmed) |
+| UNICEF | UNICEF's boundary layers, not published for download | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (unconfirmed) |
+| UNHCR | [Admin 1](https://data.humdata.org/dataset/first-level-administrative-divisions-admin1) and [admin 2](https://data.humdata.org/dataset/second-level-administrative-divisions-admin2) layers on HDX | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (unconfirmed) |
+| FAO | [GAUL 2025](https://data.apps.fao.org/catalog/dataset/global-administrative-unit-layers-gaul-2025) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| WHO | [WHO's admin 1 and admin 2 map service](https://extranet.who.int/map/rest/services/GISC/WHO_ADMIN_BOUNDARIES/MapServer) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (unconfirmed) |
+| World Bank | [World Bank Official Boundaries](https://datacatalog.worldbank.org/search/dataset/0038272) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Overture Maps | [Overture Maps divisions](https://docs.overturemaps.org/guides/divisions/) | [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| geoBoundaries | [geoBoundaries gbOpen](https://www.geoboundaries.org/globalDownloads.html) | Set per location by geoBoundaries |
+| Government | Each location's mapping or statistics agency, or [EuroGeographics](https://www.mapsforeurope.org/datasets) for European locations | Set per location by the agency |
+
+Some contributors build their layers from older datasets. Where the source named in a
+layer's metadata is one of the datasets below, its terms also apply to that location. The
+table of locations flags those terms under each license.
+
+| Source | Terms | Effect on reuse |
+| --- | --- | --- |
+| OpenStreetMap | [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | Share-alike: adapted databases must be shared under the same license. |
+| geoBoundaries | [Set per location by geoBoundaries](https://www.geoboundaries.org/) | Depends on the location. Check geoBoundaries' metadata for it. |
+
+The world layer used to match outer edges takes its land boundaries from UN Geodata 2025,
+under the [United Nations terms of use](https://www.un.org/en/about-us/terms-of-use), and
+FAO GAUL 2025, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its
+coastline currently comes from OpenStreetMap land polygons, under the
+[Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/), whose
+share-alike terms apply to it. The coastline source may change.
+
+## Source and license by location
+
+The table lists every location. The contributor is the organization whose layer the
+build uses. The source is the producer named in that layer's metadata, often a national
+mapping or statistics agency. The source date is the latest date the contributor gives.
+When the source names one of the datasets above, a line under the license flags its
+terms.
+
+<LicenseTable client:visible />
+
+## Disclaimer
+
+<MapDisclaimer />

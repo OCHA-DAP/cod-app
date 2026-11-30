@@ -157,32 +157,6 @@ const next = doc.pages[i + 1];
     color: var(--cd-white);
   }
 
-  .prose :global(table) {
-    width: 100%;
-    margin: 1.5rem 0 2rem;
-    border-collapse: separate;
-    border-spacing: 0;
-    border: 1px solid var(--cd-blue--lightest);
-    border-radius: var(--brand-radius);
-    font-size: 0.92rem;
-    line-height: 1.5;
-  }
-  .prose :global(th) {
-    padding: 0.7rem 1rem;
-    background: var(--brand-primary--lightest);
-    color: var(--brand-primary--dark);
-    font-weight: 700;
-    text-align: left;
-    white-space: nowrap;
-  }
-  .prose :global(td) {
-    padding: 0.7rem 1rem;
-    border-top: 1px solid var(--cd-blue--lightest);
-    vertical-align: top;
-  }
-  .prose :global(tbody tr:nth-child(even) td) {
-    background: color-mix(in srgb, var(--brand-primary--lightest) 35%, var(--cd-white));
-  }
   .prose :global(td:first-child em) {
     font-family: var(--brand-font-mono);
     font-style: normal;
@@ -275,10 +249,4 @@ const next = doc.pages[i + 1];
     color: var(--brand-primary--text);
   }
 
-  @media (max-width: 700px) {
-    .prose :global(table) {
-      display: block;
-      overflow-x: auto;
-    }
-  }
 </style>

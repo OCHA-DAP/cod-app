@@ -1,4 +1,4 @@
-"""Per-source metadata for each location (producer, publisher, licence and its terms, notice, URL, dates, pick).
+"""Per-source metadata per location (producer, publisher, licence, terms, notice, lineage condition, URL, dates, pick).
 Run after every source download; valid_from is the latest value of each source's date field."""
 
 from pathlib import Path
@@ -215,11 +215,22 @@ def main() -> None:
             LEFT JOIN read_parquet('{WB_DATES}') d USING (iso3)
             JOIN partners p ON p.source = 'wb';
 
+        CREATE TABLE conditions AS
+            SELECT m.source, m.iso3,
+                string_agg(r.condition, '; ' ORDER BY r.rank) AS licence_condition
+            FROM metadata m
+            JOIN (
+                SELECT row_number() OVER () AS rank, *
+                FROM read_csv('{RAW_DIR / "lineage.csv"}', header = true, all_varchar = true)
+            ) r ON regexp_matches(lower(m.producer), r.pattern)
+            GROUP BY m.source, m.iso3;
+
         -- UNHCR fills unknown dates with spreadsheet placeholders (1899-12-30, 1900-01-01).
         COPY (
             SELECT m.source, m.iso3, m.producer, m.publisher, m.licence,
                 coalesce(g.licence_url, t.licence_url) AS licence_url,
-                CASE WHEN g.agency THEN g.notice ELSE l.notice END AS notice, m.url,
+                CASE WHEN g.agency THEN g.notice ELSE l.notice END AS notice,
+                k.licence_condition, m.url,
                 CASE WHEN m.valid_from > DATE '1900-01-01' THEN m.valid_from END AS valid_from,
                 CASE WHEN m.updated > DATE '1900-01-01' THEN m.updated END AS updated,
                 coalesce(d.selected_source = m.source, false) AS picked,
@@ -229,6 +240,7 @@ def main() -> None:
             LEFT JOIN read_csv('{RAW_DIR / "licence_terms.csv"}', header = true, all_varchar = true) t
                 USING (licence)
             LEFT JOIN licences l ON l.source = m.source
+            LEFT JOIN conditions k ON k.source = m.source AND k.iso3 = m.iso3
             LEFT JOIN gov_sidecars g ON m.source = 'gov' AND g.iso3 = m.iso3
             LEFT JOIN {DECISIONS} d ON d.iso3 = m.iso3
             ORDER BY m.source, m.iso3
