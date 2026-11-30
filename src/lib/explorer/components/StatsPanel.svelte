@@ -81,7 +81,7 @@
     margin-bottom: 10px;
   }
 
-  /* Controls keep a fixed size; the title and note take the rest and wrap. */
+  /* Controls keep a fixed size; the title takes the rest. */
   .title-group {
     display: flex;
     flex: 1 1 16rem;
