@@ -42,7 +42,15 @@ from cod_data.catalog.common import (
 from cod_data.catalog.explorer import arcgis, boundaries, dissolve, files, unit_stats
 from cod_data.catalog.explorer.arcgis import fetch_layer
 from cod_data.catalog.explorer.boundaries import write_boundary
-from cod_data.catalog.explorer.dissolve import check, check_all, dissolved, quote, rows
+from cod_data.catalog.explorer.dissolve import (
+    NAMES,
+    TYPED,
+    check,
+    check_all,
+    dissolved,
+    quote,
+    rows,
+)
 from cod_data.catalog.explorer.eurogeographics import CACHE as EG_CACHE
 from cod_data.catalog.explorer.files import fetch_file
 from cod_data.catalog.global_build import extend
@@ -83,7 +91,7 @@ KEYS = {
 OPTIONAL_KEYS = {
     "where", "exclude", "endorsement", "notice", "overlaps", "unassigned", "append",
 }  # fmt: skip
-LEVEL_KEYS = {"code", "name", "name1", "names"}
+LEVEL_KEYS = {"code", "name", "name1", "names", "type"}
 NAMES_KEYS = {"layer", "where", "name"}
 APPEND_KEYS = {"layer", "where"}
 OVERLAPS_KEYS = {"layer", "where", "code"}
@@ -347,7 +355,7 @@ def build(cfg: Config) -> None:
     exprs = []
     for n, v in cfg.levels.items():
         exprs.append(f"nullif(trim(({v['code']})::VARCHAR), '') AS c{n}")
-        for col in ("name", "name1"):
+        for col in ("name", "name1", "type"):
             if col in v:
                 exprs.append(f"nullif(trim(({v[col]})::VARCHAR), '') AS {col}_{n}")
     con = connect()
@@ -374,11 +382,12 @@ def build(cfg: Config) -> None:
         else:
             name = f"leaf.name_{n}"
         name1 = f"leaf.name1_{n}" if "name1" in v else "NULL::VARCHAR"
-        keys += [name, name1, f"leaf.c{n}"]
+        kind = f"leaf.type_{n}" if "type" in v else "NULL::VARCHAR"
+        keys += [name, name1, kind, f"leaf.c{n}"]
         cols.append(
             f"{name} AS adm{n}_name, {name1} AS adm{n}_name1, "
             f"NULL::VARCHAR AS adm{n}_name2, NULL::VARCHAR AS adm{n}_name3, "
-            f"leaf.c{n} AS adm{n}_pcode"
+            f"leaf.c{n} AS adm{n}_pcode, {kind} AS adm{n}_type"
         )
     lang_cols = ", ".join(
         f"{quote(v)}::VARCHAR AS lang{s}"
@@ -516,15 +525,22 @@ def location_levels(
             continue
         fresh = False
         con = con or connect(threads=threads)
+        # EuroGeographics originals carry no type columns.
+        typed = con.execute(
+            f"SELECT count(*) FROM (DESCRIBE FROM '{original}') WHERE column_name = 'adm{lvl}_type'"
+        ).fetchall()[0][0]
+        fields = TYPED if typed else NAMES
         if level < lvl:
             below = (str(level_files(original, level + 1)[0]), level + 1, name, date)
-            units = dissolved([below], level, MERGE_COLUMNS, top=1)
+            units = dissolved([below], level, MERGE_COLUMNS, top=1, fields=fields)
         else:
             code = f"adm{lvl}_pcode"
             unique = con.execute(
                 f"SELECT count(*) = count(DISTINCT {code}) FROM '{original}'"
             ).fetchall()[0][0]
-            units = dissolved([source], level, MERGE_COLUMNS, top=1, union=not unique)
+            units = dissolved(
+                [source], level, MERGE_COLUMNS, top=1, union=not unique, fields=fields
+            )
         write_geoparquet(
             con,
             f"SELECT * REPLACE (ST_MakeValid(geometry) AS geometry) FROM ({units})",

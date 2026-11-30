@@ -6,6 +6,7 @@ from pathlib import Path
 from cod_data.catalog.common import connect
 
 NAMES = ("name", "name1", "name2", "name3", "pcode")
+TYPED = (*NAMES, "type")
 
 
 def rows(root: Path, srcs: list[str]) -> dict[str, tuple[str, int, str, str]]:
@@ -38,7 +39,7 @@ def check(con, path: str, lvl: int) -> None:
         sys.exit(f"{path}: {rows} rows, {units} distinct adm{lvl}_pcode")
     columns = {r[0] for r in con.execute(f"DESCRIBE FROM '{path}'").fetchall()}
     for k in range(1, lvl + 1):
-        keys = [f"adm{n}_{f}" for n in range(k, -1, -1) for f in NAMES]
+        keys = [f"adm{n}_{f}" for n in range(k, -1, -1) for f in TYPED]
         group = ", ".join(c for c in keys if c in columns)
         split = con.execute(f"""
             SELECT count(*) FROM (
@@ -69,6 +70,7 @@ def dissolved(
     columns: str,
     top: int = 0,
     union: bool = True,
+    fields: tuple[str, ...] = NAMES,
 ) -> str:
     """SQL dissolving the sources at or below level to its units with parents up to level top,
     keeping columns (which may read src_name and src_date). union=False keeps each row a unit."""
@@ -79,7 +81,7 @@ def dissolved(
         for path, lvl, name, date in sources
         if lvl >= level
     ]
-    keys = ", ".join(f"adm{n}_{f}" for n in range(level, top - 1, -1) for f in NAMES)
+    keys = ", ".join(f"adm{n}_{f}" for n in range(level, top - 1, -1) for f in fields)
     geometry, group = (
         ("ST_CoverageUnion_Agg(geometry)", "GROUP BY ALL")
         if union
