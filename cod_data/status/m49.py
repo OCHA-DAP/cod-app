@@ -1,9 +1,8 @@
-import csv
 import re
 import sys
 from pathlib import Path
 
-from cod_data.shared import http
+from cod_data.shared import csvfile, http
 
 OUTPUT_DIR = Path(__file__).parents[2] / "public" / "status" / "data"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -58,8 +57,7 @@ if len(rows) < 2:
 # Convert header row to snake_case
 rows[0] = [re.sub(r"^_|_$", "", re.sub(r"[^a-z0-9]+", "_", h.lower())) for h in rows[0]]
 
-with open(OUTPUT, "w", newline="", encoding="utf-8-sig") as f:
-    writer = csv.writer(f)
+with csvfile.writer(OUTPUT) as writer:
     writer.writerows(rows)
 
 print(f"Wrote {len(rows) - 1} rows → {OUTPUT}")

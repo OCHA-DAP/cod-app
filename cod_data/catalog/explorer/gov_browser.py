@@ -273,7 +273,7 @@ def check_rows_csv() -> list[dict]:
         for line in CHECKS.read_text().splitlines():
             row = json.loads(line)
             sent[row["iso3"]] = row
-    with CANDIDATES.open(newline="", encoding="utf-8") as f:
+    with CANDIDATES.open(newline="", encoding="utf-8-sig") as f:
         rows = [
             r
             for r in csv.DictReader(f)

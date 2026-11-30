@@ -10,6 +10,7 @@ from pathlib import Path
 import duckdb
 
 from cod_data.catalog.common import BOUNDARY_SOURCES, CATALOG, DECISIONS_CSV
+from cod_data.shared import csvfile
 from cod_data.shared.http import get
 
 COLUMNS = ["iso3", "selected_source", "accepted", "rationale"]
@@ -34,13 +35,12 @@ SHEET_CSV = DECISIONS_CSV.with_name("decisions.sheet.csv")
 def read_rows(path: Path) -> dict[str, list[str]]:
     if not path.exists():
         return {}
-    with path.open(newline="") as f:
+    with path.open(newline="", encoding="utf-8-sig") as f:
         return {r[0]: r for r in list(csv.reader(f))[1:] if r and r[0]}
 
 
 def write_rows(path: Path, rows: dict[str, list[str]]) -> None:
-    with path.open("w", newline="") as f:
-        writer = csv.writer(f, lineterminator="\n")
+    with csvfile.writer(path) as writer:
         writer.writerow(COLUMNS)
         writer.writerows(rows.values())
 

@@ -1,10 +1,9 @@
-import csv
 import os
 import re
 import sys
 from pathlib import Path
 
-from cod_data.shared import http
+from cod_data.shared import csvfile, http
 
 # Load .env if present (for local development)
 dotenv = Path(__file__).parents[2] / ".env"
@@ -87,8 +86,7 @@ print(f"{len(services)} services found in Hosted folder")
 countries = extract_countries(services)
 print(f"{len(countries)} COD-AB countries found")
 
-with open(OUTPUT, "w", newline="", encoding="utf-8-sig") as f:
-    writer = csv.writer(f)
+with csvfile.writer(OUTPUT) as writer:
     writer.writerow(["iso3"])
     writer.writerows([iso3] for iso3 in countries)
 

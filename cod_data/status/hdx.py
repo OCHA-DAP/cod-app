@@ -1,7 +1,6 @@
-import csv
 from pathlib import Path
 
-from cod_data.shared import http
+from cod_data.shared import csvfile, http
 
 OUTPUT_DIR = Path(__file__).parents[2] / "public" / "status" / "data"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -38,8 +37,7 @@ def fetch_hdx_iso3() -> list[str]:
 
 iso3_list = fetch_hdx_iso3()
 
-with open(OUTPUT, "w", newline="", encoding="utf-8-sig") as f:
-    writer = csv.DictWriter(f, fieldnames=["iso3"])
+with csvfile.writer(OUTPUT, ["iso3"]) as writer:
     writer.writeheader()
     for iso3 in iso3_list:
         writer.writerow({"iso3": iso3})

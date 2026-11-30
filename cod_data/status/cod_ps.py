@@ -5,7 +5,7 @@ from pathlib import Path
 
 import duckdb
 
-from cod_data.shared import http
+from cod_data.shared import csvfile, http
 
 OUTPUT_DIR = Path(__file__).parents[2] / "public" / "status" / "data"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -199,6 +199,7 @@ def run(tmp: Path) -> None:
             ORDER BY iso3
         ) TO '{OUTPUT}' (HEADER)
     """)
+    csvfile.prepend_bom(OUTPUT)
     print(f"COD-PS countries written to {OUTPUT}")
 
     # Per level: AB units and parent share, PS p-codes and parent share, and
@@ -221,6 +222,7 @@ def run(tmp: Path) -> None:
             ORDER BY iso3, level
         ) TO '{LEVELS}' (HEADER)
     """)
+    csvfile.prepend_bom(LEVELS)
     print(f"Per-level COD-AB and COD-PS stats written to {LEVELS}")
 
 

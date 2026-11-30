@@ -23,7 +23,7 @@ describe("decisions", () => {
 
   test("parses none, quoted rationale and accepted", () => {
     const parsed = parseDecisions(
-      'iso3,selected_source,accepted,rationale\nabc,none,false,"a, b"\nDEF,EuroGeographics,true,x\n',
+      '﻿iso3,selected_source,accepted,rationale\nabc,none,false,"a, b"\nDEF,EuroGeographics,true,x\n',
     );
     expect(parsed.get("ABC")).toEqual({
       iso3: "ABC",

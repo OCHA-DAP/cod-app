@@ -1,4 +1,4 @@
-iso3,name,region,status,agency,url,fetch,levels,licence,into_water,notes
+﻿iso3,name,region,status,agency,url,fetch,levels,licence,into_water,notes
 DZA,Algeria,Northern Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 EGY,Egypt,Northern Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
 ESH,Western Sahara,Northern Africa,not_found,,,,,,,"ArcGIS Online sweep (2026-11-28) found only personal, NGO, UN or Esri copies; no national agency layer. National portal not probed."
