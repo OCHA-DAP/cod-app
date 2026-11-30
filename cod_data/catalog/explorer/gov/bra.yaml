@@ -1,0 +1,13 @@
+authority: Instituto Brasileiro de Geografia e Estatística (IBGE)
+producer: Instituto Brasileiro de Geografia e Estatística (IBGE)
+host: government
+licence: null
+licence_url: null
+url: https://www.ibge.gov.br/geociencias/organizacao-do-territorio/malhas-territoriais/15774-malhas.html
+valid_from: 2025-01-01
+langs: [pt]
+fetch: file
+layer: https://geoftp.ibge.gov.br/organizacao_do_territorio/malhas_territoriais/malhas_municipais/municipio_2025/Brasil/BR_Municipios_2025.zip
+levels:
+  1: {code: CD_UF, name: NM_UF}
+  2: {code: CD_MUN, name: NM_MUN}

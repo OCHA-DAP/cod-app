@@ -1,0 +1,13 @@
+authority: Pacific Community (SPC) Statistics for Development Division
+producer: Pacific Community (SPC) Statistics for Development Division
+host: Pacific Data Hub
+licence: Creative Commons Attribution
+licence_url: http://www.opendefinition.org/licenses/cc-by
+url: https://pacificdata.org/data/dataset/2011_mhl_phc_admin_boundaries
+valid_from: 2011-01-01
+langs: [en]
+fetch: browser
+layer: https://pacificdata.org/data/dataset/b2ed115f-aa79-4998-b257-04e98d928926/resource/bc331807-7178-48af-96db-98cbda6ea8fd/download/2011_phc_mhl_aid_buff_4326.geojson
+# Atolls are buffered into the lagoon and sea.
+levels:
+  1: {code: aid, name: aname}

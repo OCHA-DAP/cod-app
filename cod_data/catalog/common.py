@@ -16,7 +16,19 @@ from cod_data.shared.geoparquet import TABLE_OPTIONS
 
 load_dotenv(".env")
 CATALOG = Path(os.environ.get("CATALOG", "catalog"))
-SOURCES = ("ocha", "wfp", "unicef", "unhcr", "fao", "wb", "erm", "basemap")
+SOURCES = (
+    "ocha",
+    "wfp",
+    "unicef",
+    "unhcr",
+    "fao",
+    "who",
+    "wb",
+    "gov",
+    "geoboundaries",
+    "overture",
+    "basemap",
+)
 DECISIONS_CSV = Path("src/lib/explorer/decisions.csv")
 # Normalized as in src/lib/explorer/decisions.ts.
 DECISIONS = f"""(
@@ -28,6 +40,9 @@ DECISIONS = f"""(
 )"""
 COD_AB_BASE = "https://data.source.coop/hdx/cod-ab"
 COD_AB_CACHE = Path("tmp/catalog/cache/cod-ab")
+# Licence, publisher and update date of each current COD-AB location, from its collection.json.
+COD_AB_COLLECTIONS = COD_AB_CACHE / "collections.parquet"
+COD_AB_LEGACY_DIR = Path(os.environ.get("COD_AB_LEGACY_DIR", "tmp/cod-ab-legacy"))
 # The date FAO accessed each location's source, from GAUL's metadata spreadsheets.
 FAO_ACCESSED = Path("tmp/catalog/cache/fao_accessed.parquet")
 # The latest P_DATE of each location's World Bank admin 2 units.
@@ -76,17 +91,36 @@ PARTNERS = {
         "url": "https://storage.googleapis.com/fao-maps-catalog-data/boundaries/",
         "source_url": "https://data.apps.fao.org/catalog/dataset/global-administrative-unit-layers-gaul-2025",
     },
+    "who": {
+        "label": "WHO",
+        "provider": "WHO GIS Centre for Health",
+        "url": None,
+        "source_url": "https://extranet.who.int/map/rest/services/GISC/WHO_ADMIN_BOUNDARIES/MapServer",
+    },
     "wb": {
         "label": "World Bank",
         "provider": "World Bank (Official Boundaries)",
         "url": "https://datacatalogfiles.worldbank.org/ddh-published/0038272/",
         "source_url": "https://datacatalog.worldbank.org/search/dataset/0038272",
     },
-    "erm": {
-        "label": "EuroGeographics",
-        "provider": "EuroGeographics (EuroRegionalMap)",
-        "url": "https://www.mapsforeurope.org/",
-        "source_url": "https://www.mapsforeurope.org/datasets/euro-regional-map",
+    "gov": {
+        "label": "Government",
+        "provider": "National government agencies",
+        "url": None,
+        # EuroGeographics locations; agency locations take their URL from their config.
+        "source_url": "https://www.mapsforeurope.org/datasets",
+    },
+    "geoboundaries": {
+        "label": "geoBoundaries",
+        "provider": "geoBoundaries (gbOpen)",
+        "url": "https://www.geoboundaries.org/",
+        "source_url": "https://www.geoboundaries.org/globalDownloads.html",
+    },
+    "overture": {
+        "label": "Overture Maps",
+        "provider": "Overture Maps (divisions)",
+        "url": "https://overturemaps.org/",
+        "source_url": "https://docs.overturemaps.org/guides/divisions/",
     },
 }
 
@@ -125,10 +159,13 @@ BOUNDARY_SOURCES = [
         "GAUL{level}_NAME",
         ["Waterbody", "Undefined", "Administrative Unit Not Available"],
     ),
+    BoundarySource("who", "ISO_3_CODE", [1, 2]),
     BoundarySource(
         "wb", "ISO_A3", [1, 2], "NAM_{level}", ["Administrative unit not available"]
     ),
-    BoundarySource("erm", "iso3", [1, 2, 3, 4]),
+    BoundarySource("gov", "iso3", [1, 2, 3, 4]),
+    BoundarySource("geoboundaries", "iso3", [1, 2, 3, 4]),
+    BoundarySource("overture", "iso3", [1, 2, 3]),
 ]
 
 
@@ -208,19 +245,29 @@ def tile_parquet(parquet: Path, pmtiles: Path, layer: str) -> None:
         )
 
 
-def tile_labels(parquet: Path, pmtiles: Path, layer: str) -> None:
-    """Tile one label point per unit, at its maximum inscribed circle center."""
+LABEL_POINT = "ST_MaximumInscribedCircle(geometry, 1e-6).center"
+
+
+def tile_points(select_sql: str, pmtiles: Path, layer: str) -> None:
+    """Tile the points select_sql returns (geometry column named geometry)."""
     with tempfile.TemporaryDirectory(dir=DUCKDB_TMP.parent) as tmp:
         points = Path(tmp) / "points.parquet"
         con = connect()
         con.execute(f"""
-            COPY (
-                SELECT * REPLACE (ST_MaximumInscribedCircle(geometry, 1e-6).center AS geometry)
-                FROM read_parquet('{parquet}')
-            ) TO '{points}' (FORMAT PARQUET, COMPRESSION ZSTD, GEOPARQUET_VERSION V2)
+            COPY ({select_sql}) TO '{points}'
+            (FORMAT PARQUET, COMPRESSION ZSTD, GEOPARQUET_VERSION V2)
         """)
         con.close()
         tile_parquet(points, pmtiles, layer)
+
+
+def tile_labels(parquet: Path, pmtiles: Path, layer: str) -> None:
+    """Tile one label point per unit, at its maximum inscribed circle center."""
+    tile_points(
+        f"SELECT * REPLACE ({LABEL_POINT} AS geometry) FROM read_parquet('{parquet}')",
+        pmtiles,
+        layer,
+    )
 
 
 def public_url(*parts: str) -> str:

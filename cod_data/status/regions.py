@@ -1,10 +1,9 @@
-import csv
 import sys
 from pathlib import Path
 
 from httpx2 import HTTPError
 
-from cod_data.shared import http
+from cod_data.shared import csvfile, http
 
 OUTPUT_DIR = Path(__file__).parents[2] / "public" / "status" / "data"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -123,8 +122,7 @@ hub_mapping, all_hubs, conflict_resolutions = fetch_hdx_hubs()
 print_analysis(all_hubs, conflict_resolutions)
 
 rows = sorted(hub_mapping.keys())
-with open(OUTPUT, "w", newline="", encoding="utf-8-sig") as f:
-    writer = csv.writer(f)
+with csvfile.writer(OUTPUT) as writer:
     writer.writerow(["iso3", "regional"])
     for iso3 in rows:
         writer.writerow([iso3, hub_mapping[iso3]])

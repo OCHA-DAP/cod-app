@@ -1,0 +1,14 @@
+authority: Subsecretaría de Desarrollo Regional y Administrativo
+producer: Subsecretaría de Desarrollo Regional y Administrativo
+host: government
+licence: null
+licence_url: null
+url: https://ide.subdere.gov.cl/descargas-con-filtros/
+valid_from: 2023-08-03
+langs: [es]
+fetch: file
+layer: https://ide.subdere.gov.cl/descargas/SHP/Limite_DPA_03082023.rar#COMUNAS_v1
+levels:
+  1: {code: CUT_REG, name: REGION}
+  2: {code: CUT_PROV, name: PROVINCIA}
+  3: {code: CUT_COM, name: COMUNA}

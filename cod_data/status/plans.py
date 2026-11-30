@@ -1,8 +1,7 @@
-import csv
 from datetime import datetime
 from pathlib import Path
 
-from cod_data.shared import http
+from cod_data.shared import csvfile, http
 
 OUTPUT_DIR = Path(__file__).parents[2] / "public" / "status" / "data"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -46,8 +45,7 @@ for year in years:
     print(f"{len(plans)} plans fetched for {year}")
     all_rows.extend(build_rows(plans, year))
 
-with open(OUTPUT, "w", newline="", encoding="utf-8-sig") as f:
-    writer = csv.DictWriter(f, fieldnames=["iso3", "year", "type", "id"])
+with csvfile.writer(OUTPUT, ["iso3", "year", "type", "id"]) as writer:
     writer.writeheader()
     writer.writerows(all_rows)
 

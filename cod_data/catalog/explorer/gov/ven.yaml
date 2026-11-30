@@ -1,0 +1,29 @@
+authority: Instituto Geográfico de Venezuela Simón Bolívar (IGVSB)
+producer: Instituto Geográfico de Venezuela Simón Bolívar (IGVSB)
+host: government
+licence: null
+licence_url: null
+url: https://igvsb.gob.ve/servicios_cartograficos
+valid_from: 2015-07-07
+langs: [es]
+fetch: file
+# División Político Territorial Municipios 1:250,000; text is double-encoded UTF-8, decoded below.
+layer: https://igvsb.gob.ve/adminigvsb/archivos/servicios/7/servicedoc_220630070224.zip
+# The municipal layer lacks the Dependencias Federales, taken from the states layer's unnamed cod_ent 1 islands.
+append:
+  - layer: https://igvsb.gob.ve/qgis2web_new/data/ba_4189_dpt_estadal_de_venezuela_250000_20150707_1.js
+    where: "coalesce(trim(nam), '') = '' AND cod_ent = '1'"
+# The 69 zones with municipio code 00 (overlaps and areas without jurisdiction) join their nearest municipio, as OCHA.
+unassigned: nearest
+levels:
+  # Esequibo is one uncoded row, kept as served under 26. Fernando de Peñalver and Urumaco recoded as OCHA.
+  1:
+    code: >-
+      CASE WHEN sag IS NOT NULL THEN '25' WHEN cod_ent IS NULL THEN '26' WHEN cod_mun = '00' THEN NULL WHEN municipio LIKE '%Fernando de Pe%alver' THEN '03' ELSE cod_ent END
+    name: >-
+      CASE WHEN sag IS NOT NULL THEN 'DEPENDENCIAS FEDERALES' WHEN cod_ent IS NULL THEN 'GUAYANA ESEQUIBA' WHEN municipio LIKE '%Fernando de Pe%alver' THEN 'ESTADO ANZOÁTEGUI' ELSE regexp_replace(trim(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(ent_fdral, 'Ã¡', 'á'), 'Ã©', 'é'), 'Ã' || chr(173), 'í'), 'Ã³', 'ó'), 'Ãº', 'ú'), 'Ã±', 'ñ'), 'Ã' || chr(129), 'Á'), 'Ã' || chr(137), 'É'), 'Ã' || chr(141), 'Í'), 'Ã' || chr(147), 'Ó'), 'Ã' || chr(154), 'Ú'), 'Ã' || chr(145), 'Ñ'), 'Ã¼', 'ü')), '\s+', ' ', 'g') END
+  2:
+    code: >-
+      CASE WHEN sag IS NOT NULL THEN '2501' WHEN cod_ent IS NULL THEN '2601' WHEN cod_mun = '00' THEN NULL WHEN municipio LIKE '%Fernando de Pe%alver' THEN '0303' WHEN municipio = 'Municipio Urumaco' THEN '1124' ELSE cod_ent || cod_mun END
+    name: >-
+      CASE WHEN sag IS NOT NULL THEN 'Dependencias Federales' WHEN cod_ent IS NULL THEN 'Guayana Esequiba' ELSE regexp_replace(trim(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(municipio, 'Ã¡', 'á'), 'Ã©', 'é'), 'Ã' || chr(173), 'í'), 'Ã³', 'ó'), 'Ãº', 'ú'), 'Ã±', 'ñ'), 'Ã' || chr(129), 'Á'), 'Ã' || chr(137), 'É'), 'Ã' || chr(141), 'Í'), 'Ã' || chr(147), 'Ó'), 'Ã' || chr(154), 'Ú'), 'Ã' || chr(145), 'Ñ'), 'Ã¼', 'ü')), '\s+', ' ', 'g') END

@@ -1,4 +1,5 @@
-"""Stage the global build: adm{n}-{geom} collections in catalog/global/ and one collection per location in catalog/iso3/<iso3>/."""
+"""Stage the global build: adm{n}-{geom} collections in catalog/global/, one collection per location in
+catalog/iso3/<iso3>/, and each picked location's source layers in catalog/source/<iso3>/."""
 
 import hashlib
 import json
@@ -43,6 +44,8 @@ from cod_data.shared.geoparquet import HILBERT, write_geoparquet
 
 GLOBAL = CATALOG / "global"
 ISO3 = CATALOG / "iso3"
+SOURCE = CATALOG / "source"
+TIERS = ("original", "extended")
 # The ADM0 layer the published build is edge-matched to.
 ADM0 = "improved"
 GEOMS = ("polygons", "points", "lines")
@@ -56,7 +59,7 @@ ORDER = {"polygons": "adm{n}_pcode", "points": "pcode", "lines": HILBERT}
 # Digest per location of what its iso3 layers were last staged from.
 STAGED = BUILD / ADM0 / "staged.json"
 PROVIDER = {**HOST, "roles": ["producer", "processor", "host"]}
-TERMS = "The OCHA Centre for Humanitarian Data releases its own work on these layers (combining, coding and edge-matching) under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Each location's source data keeps its producer's terms: see the license, license_url and license_condition columns of explorer/reference/source_provenance for the picked source. Every coastline comes from OpenStreetMap land polygons under the ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/), whose share-alike terms apply to it. Locations from EuroGeographics require its attribution statement, or the short form \"© EuroGeographics 2026\" (https://www.mapsforeurope.org/licence). Check them before reusing the data."
+TERMS = "Each producer's terms of use apply to its locations. Check them before reusing the data."
 DESCRIPTIONS = {
     "polygons": "Admin {n} units as GeoParquet, with polygon tiles. A location with fewer levels repeats its deepest units, and area no unit covers is its admin 0 unit.",
     "points": "One label point per admin {n} unit, at the center of the unit's maximum inscribed circle, as GeoParquet with point tiles.",
@@ -183,10 +186,11 @@ def column_description(col: str, level: bool) -> str | None:
 
 
 def describe_columns() -> None:
-    """Fill each global and iso3 collection's table:columns descriptions from the schema."""
+    """Fill each global, iso3 and source collection's table:columns descriptions from the schema."""
     for path in [
         *GLOBAL.glob("adm*-*/collection.json"),
         *ISO3.glob("*/collection.json"),
+        *SOURCE.glob("*/collection.json"),
     ]:
         stac = json.loads(path.read_text())
         # Lines' level is the boundary's, and iso3 collections mix lines with the rest.
@@ -226,6 +230,27 @@ def staged_digest(folder: Path) -> str:
     return h.hexdigest()
 
 
+def source_labels(
+    con: duckdb.DuckDBPyConnection, picks: dict[str, str]
+) -> dict[str, str]:
+    """iso3 -> its pick's attribution: the partner, or for gov the producer via its publisher."""
+    gov = {
+        iso3: producer
+        if not publisher or publisher == producer
+        else f"{producer}, via {publisher}"
+        for iso3, producer, publisher in con.execute(
+            f"SELECT iso3, producer, publisher FROM '{path_of('source_metadata')}' WHERE source = 'gov'"
+        ).fetchall()
+    }
+    return {
+        iso3: gov.get(iso3)
+        if pick == "gov"
+        else PARTNERS.get(pick, {}).get("provider", pick)
+        for iso3, pick in picks.items()
+        if pick
+    }
+
+
 def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
     src = BUILD / ADM0
     work = src / "iso3"
@@ -233,12 +258,7 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
     picks = dict(
         con.execute(f"SELECT iso3, selected_source FROM {DECISIONS}").fetchall()
     )
-    licenses = {
-        (r[0], r[1]): r[2:]
-        for r in con.execute(
-            f"SELECT source, iso3, license, license_condition FROM '{path_of('source_provenance')}'"
-        ).fetchall()
-    }
+    labels = source_labels(con, picks)
     names = dict(
         con.execute(
             f"SELECT adm0_pcode, any_value(adm0_name) FROM '{src}/adm1_polygons.parquet' GROUP BY 1"
@@ -275,11 +295,8 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
         for (n, geom), parquet in parquets.items():
             tile(con, parquet, name(n, geom))
         pick = picks.get(iso3)
-        label = PARTNERS.get(pick, {}).get("provider") if pick else None
+        label = labels.get(iso3)
         source = f" Source: {label}." if label else ""
-        lic, condition = licenses.get((pick, iso3), (None, None))
-        if lic:
-            source += f" Source license: {lic}{f' ({condition})' if condition else ''}."
         write_yaml(
             folder / ".portolan" / "metadata.yaml",
             {
@@ -293,6 +310,55 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
             },
         )
     print(f"iso3: restaged {restaged} of {len(names)} locations")
+
+
+def stage_source(con: duckdb.DuckDBPyConnection, notes: str) -> None:
+    """Copy each picked location's source layers into source/<iso3>/."""
+    work = BUILD / ADM0 / "iso3"
+    staged = json.loads(STAGED.read_text()) if STAGED.exists() else {}
+    picks = dict(
+        con.execute(f"SELECT iso3, selected_source FROM {DECISIONS}").fetchall()
+    )
+    labels = source_labels(con, picks)
+    built = {
+        p.name.upper()
+        for p in work.glob("*/")
+        if (p / "source_original.parquet").exists() and p.name.upper() in picks
+    }
+    for old in sorted(p for p in SOURCE.glob("*/") if not p.name.startswith(".")):
+        if old.name.upper() not in built:
+            print(f"source/{old.name}: no longer picked, removing")
+            shutil.rmtree(old)
+            staged.pop(f"source/{old.name.upper()}", None)
+    restaged = 0
+    for iso3 in sorted(built):
+        key, src = iso3.lower(), picks[iso3]
+        folder = SOURCE / key
+        folder.mkdir(parents=True, exist_ok=True)
+        digest = staged_digest(work / key)
+        layers = {t: folder / f"{key}_{t}.parquet" for t in TIERS}
+        if staged.get(f"source/{iso3}") != digest or not all(
+            p.exists() for p in layers.values()
+        ):
+            restaged += 1
+            for tier, out in layers.items():
+                shutil.copyfile(work / key / f"source_{tier}.parquet", out)
+            staged[f"source/{iso3}"] = digest
+            STAGED.write_text(json.dumps(staged, indent=1, sort_keys=True) + "\n")
+        label = labels.get(iso3, src)
+        write_yaml(
+            folder / ".portolan" / "metadata.yaml",
+            {
+                "title": f"{iso3} source layers",
+                "description": f"The picked source's admin boundaries for {iso3}, cleaned and coded to the COD-AB Specification ({key}_original), and the same units extended past the coastline and borders, not yet edge-matched ({key}_extended). Source: {label}.",
+                "providers": [PROVIDER],
+                "processing_notes": notes,
+                "keywords": [iso3, src],
+                "license": "other",
+                "license_url": "../TERMS.md",
+            },
+        )
+    print(f"source: restaged {restaged} of {len(built)} locations")
 
 
 def stale(adm0: str) -> list[str]:
@@ -350,7 +416,14 @@ def stage() -> None:
             "description": "The global layers cut by ISO3 code, one collection per location.",
         },
     )
-    for folder in (GLOBAL, ISO3):
+    write_yaml(
+        SOURCE / ".portolan" / "metadata.yaml",
+        {
+            "title": "Source layers by location",
+            "description": "Each location's picked source before edge-matching: cleaned and coded originals, and the same units extended. Locations with no pick have no folder.",
+        },
+    )
+    for folder in (GLOBAL, ISO3, SOURCE):
         (folder / "TERMS.md").write_text(
             f"# Terms\n\nThe layers in `{folder.name}/` combine admin boundaries published by several producers, one per location, as picked in the Boundaries Explorer. {TERMS}\n"
         )
@@ -359,5 +432,6 @@ def stage() -> None:
         stage_global(con, notes)
         write_stats(con)
         stage_iso3(con, notes)
+        stage_source(con, notes)
     finally:
         con.close()

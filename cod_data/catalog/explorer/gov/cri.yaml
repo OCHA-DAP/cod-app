@@ -1,0 +1,16 @@
+authority: Instituto Nacional de Estadística y Censos (INEC)
+producer: Instituto Nacional de Estadística y Censos (INEC)
+host: government
+licence: CC-BY-SA-4.0
+licence_url: http://creativecommons.org/licenses/by-sa/4.0/
+url: https://inec.cr/mapas-cartografia/unidad-geoestadistica-distrital-2024
+# Marco Geoestadístico 2024, files dated 2025-01-16. inec.cr refuses scripts; the file host does not.
+valid_from: 2025-01-16
+langs: [es]
+fetch: file
+layer: https://stinecdtiprod01.blob.core.windows.net/inec/admin.inec.cr/2025-01/Unidad%20Geoestad%C3%ADstica%20Distrital%202024.zip
+levels:
+  # INEC's cantonal layer puts 213 km² of Río Jiménez (70604) in Pococí; its distritos keep it in Guácimo.
+  1: {code: "left(COD_UGED, 1)", name: "trim(NOMB_UGEP)"}
+  2: {code: "left(COD_UGED, 3)", name: "trim(NOMB_UGEC)"}
+  3: {code: COD_UGED, name: "regexp_replace(trim(NOMB_UGED), '\\s+', ' ', 'g')"}

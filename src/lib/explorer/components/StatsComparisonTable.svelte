@@ -7,11 +7,12 @@
     type MapboxBoundaries,
   } from "$lib/explorer/parquet/mapboxBoundaries";
   import { getMatchForCountry, type SourceMatch } from "$lib/explorer/parquet/sourceMatch";
-  import { getProvenanceForCountry, type SourceProvenance } from "$lib/explorer/parquet/sourceProvenance";
+  import { getSourceMetadataForCountry, type SourceMetadata } from "$lib/explorer/parquet/sourceMetadata";
   import { getStatsForCountry, type SourceStat } from "$lib/explorer/parquet/sourceStats";
-  import { getDecision } from "$lib/explorer/decisions";
+  import { getDecision, pickSource } from "$lib/explorer/decisions";
   import { formatDate } from "$lib/utils/date";
-  import { ADMIN_SOURCES } from "$lib/explorer/sources";
+  import { shownSources } from "$lib/explorer/hiddenSources";
+  import { NOT_ENDORSED } from "$lib/explorer/endorsement";
   import { get } from "svelte/store";
 
   interface Props {
@@ -22,13 +23,19 @@
   let stats: SourceStat[] = $state([]);
   let loading = $state(true);
   const decision = $derived(getDecision(iso3));
-  let provenance: SourceProvenance[] = $state([]);
+  let metadata: SourceMetadata[] = $state([]);
   let iso3166: Iso3166 | null = $state(null);
   let mapboxBoundaries: MapboxBoundaries | null = $state(null);
   let matches: SourceMatch[] = $state([]);
 
+  // In dev, clicking a source header also makes it the pick.
+  function devPick(sourceId: string) {
+    if (import.meta.env.DEV) pickSource(iso3, sourceId);
+  }
+
   function onSourceClick(sourceId: string) {
     selectSource(get(mapStore), iso3, sourceId);
+    devPick(sourceId);
   }
 
   function onCellClick(sourceId: string, level: number) {
@@ -92,9 +99,9 @@
   $effect(() => {
     const current = iso3;
     let cancelled = false;
-    getProvenanceForCountry(current).then((p) => {
+    getSourceMetadataForCountry(current).then((m) => {
       if (cancelled) return;
-      provenance = p;
+      metadata = m;
     });
 
     return () => {
@@ -146,13 +153,13 @@
     label: string;
     levels: Record<number, SourceStat | undefined>;
     matches: Record<number, SourceMatch | undefined>;
-    provenance: SourceProvenance | undefined;
+    metadata: SourceMetadata | undefined;
   }
 
   // A stored match row is only trusted while its preferredSource still matches the
   // sheet's live pick, since the sheet may have changed since download:match last ran.
   let cols: SourceCol[] = $derived(
-    ADMIN_SOURCES.map((source) => ({
+    $shownSources.map((source) => ({
       id: source.id,
       label: source.label,
       levels: Object.fromEntries(
@@ -172,154 +179,175 @@
           ),
         ]),
       ),
-      provenance: provenance.find((p) => p.source === source.id),
+      metadata: metadata.find((m) => m.source === source.id),
     })),
   );
+
+  let scroller: HTMLDivElement | undefined = $state();
+
+  // Keep the active source column in view, clear of the pinned Level and Mapbox columns.
+  $effect(() => {
+    const th = $selectedSource && !loading && scroller?.querySelector<HTMLElement>("th.active-col");
+    if (!scroller || !th) return;
+    const pinned = 108;
+    const right = th.offsetLeft + th.offsetWidth - scroller.clientWidth;
+    if (th.offsetLeft - pinned < scroller.scrollLeft) scroller.scrollLeft = th.offsetLeft - pinned;
+    else if (right > scroller.scrollLeft) scroller.scrollLeft = right;
+  });
 </script>
 
 {#if loading}
   <p class="muted">Loading stats…</p>
 {:else}
-  <table>
-    <colgroup>
-      <col class="level-col" />
-      <col class="mapbox-col" />
-      {#each cols as col (col.id)}
-        <col />
-      {/each}
-    </colgroup>
-    <thead>
-      <tr>
-        <th class="plain-cell">Level</th>
-        <th class="mapbox-col"></th>
+  <div class="table-scroll" bind:this={scroller}>
+    <table style:--cols={cols.length}>
+      <colgroup>
+        <col class="level-col" />
+        <col class="mapbox-col" />
         {#each cols as col (col.id)}
-          <th
-            class:active-col={col.id === $selectedSource}
-            class:team-pick={col.id === decision?.selectedSource}
-            class:accepted={col.id === decision?.selectedSource && decision?.accepted}
-          >
-            <button class="source-btn" onclick={() => onSourceClick(col.id)}>
-              {col.label}
-              {#if col.id === decision?.selectedSource}
-                <span
-                  class="team-badge"
-                  class:accepted={decision?.accepted}
-                  title={decision?.accepted
-                    ? "Team's accepted source"
-                    : "Team's selected source (not yet accepted)"}>✓</span
-                >
-              {/if}
-              {#if col.provenance?.sourceUpdated}
-                <span class="source-updated">{formatDate(col.provenance.sourceUpdated)}</span>
-              {/if}
-            </button>
-          </th>
+          <col />
         {/each}
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td class="plain-cell">Source</td>
-        <td class="mapbox-col">
-          {#if mapboxBoundaries?.iso2}
-            <a
-              class="mapbox-link"
-              href="https://demos.mapbox.com/boundaries-explorer/?country={mapboxBoundaries.iso2}"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Mapbox
-              <span class="iso-ref-tip"
-                >Mapbox Boundaries admin unit counts — opens the Mapbox Boundaries Explorer for this
-                country</span
-              >
-            </a>
-          {:else}
-            <span class="muted">Mapbox</span>
-          {/if}
-        </td>
-        {#each cols as col (col.id)}
-          <td class="provider-cell" class:active-col={col.id === $selectedSource}>
-            {#if col.provenance?.provider}
-              {col.provenance.provider}
-            {:else}
-              <span class="muted">—</span>
-            {/if}
-          </td>
-        {/each}
-      </tr>
-      {#each LEVELS as level (level)}
+      </colgroup>
+      <thead>
         <tr>
-          <td class="plain-cell">
-            Adm {level}
-            {#if level === 1 && iso3166?.subdivisionCount != null}
+          <th class="plain-cell">Level</th>
+          <th class="mapbox-col"></th>
+          {#each cols as col (col.id)}
+            <th
+              class:active-col={col.id === $selectedSource}
+              class:team-pick={col.id === decision?.selectedSource}
+              class:accepted={import.meta.env.DEV &&
+                col.id === decision?.selectedSource &&
+                decision?.accepted}
+            >
+              <button class="source-btn" onclick={() => onSourceClick(col.id)}>
+                {col.label}
+                {#if col.id === decision?.selectedSource}
+                  <span
+                    class="team-badge"
+                    class:accepted={import.meta.env.DEV && decision?.accepted}
+                    title={!import.meta.env.DEV
+                      ? "Source the global layers use"
+                      : decision?.accepted
+                        ? "Team's accepted source"
+                        : "Team's selected source (not yet accepted)"}>✓</span
+                  >
+                {/if}
+                {#if col.metadata?.validFrom}
+                  <span class="source-updated">{formatDate(col.metadata.validFrom)}</span>
+                {/if}
+              </button>
+            </th>
+          {/each}
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="plain-cell">Source</td>
+          <td class="mapbox-col">
+            {#if mapboxBoundaries?.iso2}
               <a
-                class="iso-ref"
-                href="https://www.iso.org/obp/ui/#iso:code:3166:{iso3166.iso2}"
+                class="mapbox-link"
+                href="https://demos.mapbox.com/boundaries-explorer/?country={mapboxBoundaries.iso2}"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                ISO: {iso3166.subdivisionCount}
+                Mapbox
                 <span class="iso-ref-tip"
-                  >ISO 3166-2 subdivision count for this country — opens iso.org/obp</span
+                  >Mapbox Boundaries admin unit counts — opens the Mapbox Boundaries Explorer for this
+                  country</span
                 >
               </a>
-            {/if}
-          </td>
-          <td class="mapbox-col">
-            {#if mapboxBoundaries?.iso2 && mapboxBoundaries.counts[level] != null}
-              <a
-                class="mapbox-cell-link"
-                href="https://demos.mapbox.com/boundaries-explorer/?country={mapboxBoundaries.iso2}&layer=adm{level}"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {mapboxBoundaries.counts[level].toLocaleString()}
-              </a>
             {:else}
-              <span class="muted">—</span>
+              <span class="muted">Mapbox</span>
             {/if}
           </td>
           {#each cols as col (col.id)}
-            <td
-              class:active-col={col.id === $selectedSource}
-              class:active-cell={col.id === $selectedSource && level === $selectedAdmin}
-              class:team-pick={col.id === decision?.selectedSource}
-            >
-              {#if col.levels[level]}
-                <button
-                  class="cell-btn"
-                  aria-pressed={col.id === $selectedSource && level === $selectedAdmin}
-                  onclick={() => onCellClick(col.id, level)}
-                >
-                  <span class="unit-count"
-                    >{col.levels[level]?.featureCount.toLocaleString()} units</span
-                  >
-                  <span
-                    class="muted vertex-hint"
-                    role="note"
-                    onmouseenter={showTooltip}
-                    onmouseleave={hideTooltip}
-                    >{formatCount(col.levels[level]?.internalVertices ?? 0)} in / {formatCount(
-                      col.levels[level]?.edgeVertices ?? 0,
-                    )} out</span
-                  >
-                  <span class="match-rate"
-                    >{#if col.id !== decision?.selectedSource && col.matches[level] && col.levels[level]?.featureCount}{@const total =
-                        Number(col.levels[level]?.featureCount ?? 1)}{Math.round(
-                        (col.matches[level].matchedCount / total) * 100,
-                      )}% match ({col.matches[level].matchedCount}/{total}){/if}</span
-                  >
-                </button>
+            <td class="provider-cell" class:active-col={col.id === $selectedSource}>
+              {#if col.metadata?.producer}
+                {col.metadata.producer}
+                {#if col.metadata.endorsed === false}
+                  <span class="not-endorsed">{NOT_ENDORSED}</span>
+                {/if}
               {:else}
-                <span class="muted empty-cell">—</span>
+                <span class="muted">—</span>
               {/if}
             </td>
           {/each}
         </tr>
-      {/each}
-    </tbody>
-  </table>
+        {#each LEVELS as level (level)}
+          <tr>
+            <td class="plain-cell">
+              Adm {level}
+              {#if level === 1 && iso3166?.subdivisionCount != null}
+                <a
+                  class="iso-ref"
+                  href="https://www.iso.org/obp/ui/#iso:code:3166:{iso3166.iso2}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  ISO: {iso3166.subdivisionCount}
+                  <span class="iso-ref-tip"
+                    >ISO 3166-2 subdivision count for this country — opens iso.org/obp</span
+                  >
+                </a>
+              {/if}
+            </td>
+            <td class="mapbox-col">
+              {#if mapboxBoundaries?.iso2 && mapboxBoundaries.counts[level] != null}
+                <a
+                  class="mapbox-cell-link"
+                  href="https://demos.mapbox.com/boundaries-explorer/?country={mapboxBoundaries.iso2}&layer=adm{level}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {mapboxBoundaries.counts[level].toLocaleString()}
+                </a>
+              {:else}
+                <span class="muted">—</span>
+              {/if}
+            </td>
+            {#each cols as col (col.id)}
+              <td
+                class:active-col={col.id === $selectedSource}
+                class:active-cell={col.id === $selectedSource && level === $selectedAdmin}
+                class:team-pick={col.id === decision?.selectedSource}
+              >
+                {#if col.levels[level]}
+                  <button
+                    class="cell-btn"
+                    aria-pressed={col.id === $selectedSource && level === $selectedAdmin}
+                    onclick={() => onCellClick(col.id, level)}
+                  >
+                    <span class="unit-count"
+                      >{col.levels[level]?.featureCount.toLocaleString()} units</span
+                    >
+                    <span
+                      class="muted vertex-hint"
+                      role="note"
+                      onmouseenter={showTooltip}
+                      onmouseleave={hideTooltip}
+                      >{formatCount(col.levels[level]?.internalVertices ?? 0)} in / {formatCount(
+                        col.levels[level]?.edgeVertices ?? 0,
+                      )} out</span
+                    >
+                    <span class="match-rate"
+                      >{#if col.id !== decision?.selectedSource && col.matches[level] && col.levels[level]?.featureCount}{@const total =
+                          Number(col.levels[level]?.featureCount ?? 1)}{Math.round(
+                          (col.matches[level].matchedCount / total) * 100,
+                        )}% match ({col.matches[level].matchedCount}/{total}){/if}</span
+                    >
+                  </button>
+                {:else}
+                  <span class="muted empty-cell">—</span>
+                {/if}
+              </td>
+            {/each}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
 {/if}
 
 {#if tooltipPos}
@@ -336,10 +364,34 @@
 {/if}
 
 <style>
+  .table-scroll {
+    overflow-x: auto;
+  }
+
   table {
     width: 100%;
+    min-width: calc(108px + var(--cols) * 120px);
     table-layout: fixed;
     border-collapse: collapse;
+  }
+
+  /* Level and Mapbox stay in view while the source columns scroll. */
+  th:nth-child(-n + 2),
+  td:nth-child(-n + 2) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--cd-white);
+  }
+
+  th:nth-child(2),
+  td:nth-child(2) {
+    left: 56px;
+  }
+
+  th:nth-child(-n + 2):hover,
+  td:nth-child(-n + 2):hover {
+    z-index: 3;
   }
 
   .level-col {
@@ -448,10 +500,17 @@
     font-weight: 600;
   }
 
+
   .cell-btn {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 2px 6px;
+  }
+
+  .not-endorsed {
+    display: block;
+    color: var(--cd-grey--600);
+    font-style: italic;
   }
 
   .source-updated {

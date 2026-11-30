@@ -14,7 +14,7 @@ export const polygonsUrl = (iso3: string, n: number, ext = "parquet") =>
 async function statusCsv(file: string): Promise<Record<string, string>[]> {
   const res = await fetch(`${base}status/data/${file}`);
   if (!res.ok) return [];
-  const [header, ...rows] = parseCsv((await res.text()).replace(/^\uFEFF/, ""));
+  const [header, ...rows] = parseCsv(await res.text());
   return rows
     .filter((r) => r.length === header.length)
     .map((r) => Object.fromEntries(header.map((h, i) => [h, r[i]])));

@@ -24,7 +24,7 @@ from pathlib import Path
 
 from httpx2 import HTTPError
 
-from cod_data.shared import http
+from cod_data.shared import csvfile, http
 
 OUTPUT_DIR = Path(__file__).parents[2] / "public" / "status" / "data"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -357,8 +357,7 @@ for row in hat_rows:
 
 # ── 3. Write CSV ──────────────────────────────────────────────────────────
 sorted_entries = sorted(result_map.items())
-with open(OUTPUT_CSV, "w", newline="", encoding="utf-8-sig") as f:
-    writer = csv.writer(f)
+with csvfile.writer(OUTPUT_CSV) as writer:
     writer.writerow(["iso3", "type"])
     writer.writerows(sorted_entries)
 

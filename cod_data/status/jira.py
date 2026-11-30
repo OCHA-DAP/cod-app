@@ -1,11 +1,10 @@
 import base64
-import csv
 import os
 import re
 import sys
 from pathlib import Path
 
-from cod_data.shared import http
+from cod_data.shared import csvfile, http
 
 # Load .env if present (for local development)
 dotenv = Path(__file__).parents[2] / ".env"
@@ -198,8 +197,7 @@ columns = [
     "publication_date",
 ]
 
-with open(OUTPUT, "w", newline="", encoding="utf-8-sig") as f:
-    writer = csv.DictWriter(f, fieldnames=columns)
+with csvfile.writer(OUTPUT, columns) as writer:
     writer.writeheader()
     writer.writerows(rows)
 

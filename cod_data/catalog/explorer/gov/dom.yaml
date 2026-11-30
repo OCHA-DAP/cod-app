@@ -1,0 +1,34 @@
+authority: Instituto Geográfico Nacional José Joaquín Hungría Morell (IGN-JJHM)
+producer: Instituto Geográfico Nacional José Joaquín Hungría Morell (IGN-JJHM)
+host: ArcGIS Online
+licence: null
+licence_url: null
+url: https://atlascoe.maps.arcgis.com/home/item.html?id=8a1e44b9cf3243c2b96aef512b91e2e1
+# Hosted by the COE; ONE's 2010 census cartography as corrected by IGN, data last edited 2025-06-01.
+valid_from: 2025-06-01
+langs: [es]
+fetch: arcgis
+layer: "https://services3.arcgis.com/1WxBjaucfKL4MjiW/arcgis/rest/services/DPA_Distritos_Municipales_(vista)_/FeatureServer/29"
+# One Guayabal piece has no geometry.
+where: OBJECTID <> 381
+levels:
+  # REG follows the Decreto 710-04 regions; the layer has no region names.
+  1:
+    code: REG
+    name: "CASE REG WHEN '01' THEN 'Cibao Norte' WHEN '02' THEN 'Cibao Sur' WHEN '03' THEN 'Cibao Nordeste' WHEN '04' THEN 'Cibao Noroeste' WHEN '05' THEN 'Valdesia' WHEN '06' THEN 'El Valle' WHEN '07' THEN 'Enriquillo' WHEN '08' THEN 'Yuma' WHEN '09' THEN 'Higuamo' WHEN '10' THEN 'Ozama' END"
+  2:
+    code: PROV
+    names:
+      layer: "https://services3.arcgis.com/1WxBjaucfKL4MjiW/arcgis/rest/services/DPA_Provincias_(vista)_/FeatureServer/27"
+      name: TOPONIMIA
+  3:
+    code: PROV || MUN
+    names:
+      layer: "https://services3.arcgis.com/1WxBjaucfKL4MjiW/arcgis/rest/services/DPA_Municipios_(vista)_/FeatureServer/28"
+      # San Francisco de Macorís is served twice.
+      where: OBJECTID <> 153
+      name: TOPO2
+  # La Colonia lies in Mella (MUN 06) but carries Duvergé's code and name; OCHA codes it Mella DM 02.
+  4:
+    code: "CASE OBJECTID WHEN 394 THEN '100602' ELSE ENLACE END"
+    name: "CASE OBJECTID WHEN 394 THEN 'La Colonia' ELSE TOPO2 END"

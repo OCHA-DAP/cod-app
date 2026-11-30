@@ -22,11 +22,15 @@ EXPLORER_STEPS = [
     "unhcr",
     "basemap",
     "fao",
+    "who",
     "wb",
     "unicef",
-    "erm",
+    "eurogeographics",
+    "gov",
+    "geoboundaries",
+    "overture",
     "ocha",
-    "provenance",
+    "source_metadata",
     "stats",
     "match",
     "comparison",
@@ -95,6 +99,10 @@ def add_all() -> None:
     for collection in collections(CATALOG / "explorer"):
         if (collection / f"{collection.name}.parquet").exists():
             add(collection, download_date(collection))
+    from cod_data.catalog.explorer.gov import SOURCE as GOV_SOURCE
+
+    for collection in sorted(GOV_SOURCE.glob("[a-z]*/")):
+        add(collection, download_date(collection))
     from cod_data.catalog.tools.build_nld import YEARS
 
     for year in YEARS:
@@ -103,10 +111,16 @@ def add_all() -> None:
         if (demo / ".portolan").is_dir():
             add(demo, DEMO_DATETIME)
     add(TOOLS / "sources", SOURCES_DATETIME)
-    from cod_data.catalog.global_build.publish import GLOBAL, ISO3
+    from cod_data.catalog.global_build.publish import GLOBAL, ISO3, SOURCE
 
-    for collection in [*sorted(GLOBAL.glob("adm*-*/")), *sorted(ISO3.glob("[a-z]*/"))]:
-        parquet = next(collection.glob("adm[1-4]_*.parquet"), None)
+    for collection in [
+        *sorted(GLOBAL.glob("adm*-*/")),
+        *sorted(ISO3.glob("[a-z]*/")),
+        *sorted(SOURCE.glob("[a-z]*/")),
+    ]:
+        parquet = next(collection.glob("*_original.parquet"), None) or next(
+            collection.glob("adm[1-4]_*.parquet"), None
+        )
         if parquet:
             add(collection, file_date(parquet))
 

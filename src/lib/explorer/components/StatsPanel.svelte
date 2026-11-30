@@ -1,16 +1,20 @@
 <script lang="ts">
   import { downloadBlob } from "$lib/utils/download";
   import { sourceComparisonCsv } from "$lib/explorer/parquet/comparisonCsv";
-  import { getDecision } from "$lib/explorer/decisions";
+  import { allLocations } from "$lib/explorer/map/store";
   import LabelsToggle from "./LabelsToggle.svelte";
+  import BasemapToggle from "$lib/explorer/components/BasemapToggle.svelte";
   import StatsComparisonTable from "./StatsComparisonTable.svelte";
+  import GlobalStatsTable from "./GlobalStatsTable.svelte";
+  import SourceFilter from "./SourceFilter.svelte";
+
+  import PickEditor from "./PickEditor.svelte";
 
   interface Props {
     iso3: string;
   }
 
   let { iso3 }: Props = $props();
-  const decision = $derived(iso3 ? getDecision(iso3) : null);
   let downloading = $state(false);
 
   async function downloadComparison() {
@@ -28,27 +32,36 @@
   <div class="stats-header">
     <div class="title-group">
       <h2>Compare sources</h2>
-      {#if iso3 && decision?.rationale}
-        <span class="rationale">— {decision.rationale}</span>
+      {#if import.meta.env.DEV && iso3}
+        <PickEditor {iso3} />
       {/if}
     </div>
     <div class="header-controls">
-      <button class="download-link" onclick={downloadComparison} disabled={downloading}>
-        Download all countries comparison (CSV)
+      <button
+        class="download-link"
+        onclick={downloadComparison}
+        disabled={downloading}
+        title="Download all countries comparison (CSV)"
+      >
+        CSV
       </button>
-      {#if iso3}
+      {#if iso3 || $allLocations}
+        <SourceFilter />
         <p class="hint">
-          [ ] to cycle sources
+          <kbd>[</kbd> <kbd>]</kbd>
           <span class="tooltip">Use [ and ] to cycle through boundary sources</span>
         </p>
         <LabelsToggle />
+        <BasemapToggle />
       {/if}
     </div>
   </div>
   {#if iso3}
     <StatsComparisonTable {iso3} />
+  {:else if $allLocations}
+    <GlobalStatsTable />
   {:else}
-    <p class="muted">Select a country to compare sources.</p>
+    <p class="muted">Select a location to compare sources.</p>
   {/if}
 </div>
 
@@ -68,14 +81,18 @@
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 6px 16px;
     margin-bottom: 10px;
   }
 
+  /* Controls keep a fixed size; the title and note take the rest and wrap. */
   .title-group {
     display: flex;
+    flex: 1 1 16rem;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: 6px;
+    gap: 2px 6px;
     min-width: 0;
   }
 
@@ -89,6 +106,7 @@
 
   .header-controls {
     display: flex;
+    margin-left: auto;
     align-items: center;
     gap: 16px;
   }
@@ -111,7 +129,15 @@
     font-size: 10px;
     color: var(--cd-grey--600);
     font-family: var(--brand-font-mono);
+    white-space: nowrap;
     cursor: default;
+  }
+
+  kbd {
+    padding: 0 4px;
+    border: 1px solid var(--cd-grey--300);
+    border-radius: 3px;
+    font-family: inherit;
   }
 
   .tooltip {
@@ -136,11 +162,5 @@
   .muted {
     color: var(--cd-grey--600);
     font-size: 12px;
-  }
-
-  .rationale {
-    font-size: 12px;
-    color: var(--cd-grey--700);
-    min-width: 0;
   }
 </style>

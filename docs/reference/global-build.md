@@ -11,7 +11,6 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   polygon with the ADM0 name and code, written without schema-fill or
   package, with one point per level and no boundary lines.
 - The build MUST raise when a pick names a source it doesn't take.
-  World Bank layers are for comparison in the explorer only.
 - The build MUST read the ADM0 layer named by `--adm0` (`improved` by
   default, `gaul` or `fieldmaps`) from the adm0-app catalog
   (`ADM0_CATALOG`), and source layers from the explorer catalog.
@@ -28,13 +27,19 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
 - Units with no name MUST be kept, and counted in the run report.
 - A location's depth MUST be its deepest level with more units than the
   level above and at least 99% of level 1's area (`FULL_COVER`), unless
-  `DEPTH` sets it for that location and source. For an
-  OCHA pick it MUST NOT exceed the deepest level that has a cod-ab extended
+  `DEPTH` sets it for that location and source. For a
+  current COD-AB pick it MUST NOT exceed the deepest level that has a cod-ab extended
   layer, and only units in that layer MUST be kept.
-- `lang` MUST come from the source for OCHA, from the subnational layers
-  for ERM, and MUST be `en` for every other source and for fill rows.
+- `lang` MUST come from the source for OCHA and EuroGeographics, and MUST
+  be `en` for every other source and for fill rows. An Overture unit's
+  name MUST be its English name, else its primary name.
   Locations in `PRIMARY_NAME1` MUST swap `name` with `name1` and `lang`
   with `lang1`.
+- A WHO unit MUST be keyed by its `GUID`, with its `ADM1_GUID` as parent
+  and its `ADM{n}_CODE` as `srcid`.
+- A geoBoundaries unit's parent MUST be the unit one level up in the same
+  location that holds its maximum inscribed circle center, else the one
+  it overlaps most by area. A unit with neither MUST have no parent.
 - Each row MUST carry one `lang1`..`lang3`, the tag nearest the deepest
   level. A level's `name1`..`name3` MUST be kept only where its own tag
   equals the row's, and `lang{i}` MUST be null on a row with no
@@ -46,11 +51,12 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   (identical units excepted), and MUST be cleaned with `topo_clean` when
   `topo_detect` finds overlaps or gaps (with the `GAP_WIDTH` entry for the
   location, if any).
-- An OCHA pick MUST then take its geometry from the cod-ab catalog's
+- A current COD-AB pick (an OCHA pick whose `ocha_adm1` rows have a null
+  `src_name`) MUST then take its geometry from the cod-ab catalog's
   `extended/<iso3>/latest` layer, joined by P-code, MUST raise unless every
   unit matches exactly one extended unit with none left over, and MUST be
   cleaned with `topo_clean` when `topo_detect` finds any defect.
-- Any other pick MUST then be extended with `edge_extend` and cleaned with
+- Any other pick, legacy COD-AB included, MUST then be extended with `edge_extend` and cleaned with
   `topo_clean` when `topo_detect` finds any defect. Extensions MUST be
   cached by input content, the DuckDB, spatial extension and topo-tools
   versions, and the extend code.
@@ -79,11 +85,14 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   fields in the JSON Schema's order, before `version`.
 - `version` MUST be 1, and `updated` and `valid_to` MUST be null.
   `valid_from` MUST be recorded when the location is built, as its
-  `source_updated` in the explorer's `source_provenance`: the latest
-  `valid_on` for OCHA (provenance MUST raise when a location has more than
-  one), `src_date` for ERM, `update_date` for UNHCR, `source_date` for WFP,
-  `start_date` for UNICEF, and the "Accessed on" date of GAUL's metadata
-  spreadsheets for FAO. It MUST be null on or before 1900-01-01, when
+  `valid_from` in the explorer's `source_metadata`: the latest
+  `valid_on` for OCHA (`source_metadata` MUST raise when a location has more than
+  one), `src_date` for EuroGeographics, `update_date` for UNHCR, `source_date` for WFP,
+  `start_date` for UNICEF, the "Accessed on" date of GAUL's metadata
+  spreadsheets for FAO, the latest admin 2 `P_DATE` for World Bank,
+  1 January of the year represented by the deepest level geoBoundaries
+  serves for the location,
+  and null for Overture. It MUST be null on or before 1900-01-01, when
   there is no date, and when the location is ADM0 fill.
 - `lang1` to `lang3` MUST be constant within a location: the source's tag
   wherever any of its units has that `name{i}`, and null otherwise.
@@ -102,16 +111,14 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   successful build when that build has every output the merge needs and
   its ADM0 rows match the current ADM0 layer, and otherwise MUST fall back
   to ADM0 fill, built in the main
-  process after the pool. An error reading the ERM catalog MUST fail only
-  the ERM picks. A location whose fill also fails MUST count as
+  process after the pool. A location whose fill also fails MUST count as
   unbuilt. It MUST be listed before the merge,
   and MUST make the run exit non-zero.
 - Each location's build MUST record a fingerprint of its inputs: its
   pick, its rows in the ADM0 layer and in each of the pick's explorer
-  layers, the cod-ab extended layers (OCHA), the ERM original layers' size
-  and modification time (ERM), the pick's `BOUNDARY_SOURCES` entry, the
+  layers, the cod-ab extended layers (OCHA), the pick's `BOUNDARY_SOURCES` entry, the
   code its build runs (the global build modules except the merge and
-  staging, `common.py`, `erm.py` and `geoparquet.py`), and the DuckDB,
+  staging, `common.py`, `eurogeographics.py`, `gov.py` and `geoparquet.py`), and the DuckDB,
   spatial extension and topo-tools versions. A run MUST skip a
   built location whose fingerprint is unchanged, rewriting only its
   `valid_from`.
@@ -139,7 +146,7 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   inputs (so an ADM0 fill or kept build of a failed pick blocks it), or
   when the merged layers hold a location the ADM0 layer no longer has, or
   lack one it has.
-  It therefore needs every build input: the adm0-app, cod-ab and ERM
+  It therefore needs every build input: the adm0-app and cod-ab
   catalogs and the explorer layers. A missing or unreadable
   `parents.parquet` MUST count as not current. It MUST
   write `catalog/global/adm{n}-{geom}/adm{n}_{geom}.parquet` for levels 1
@@ -151,6 +158,33 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   `catalog/iso3/<iso3>/`, polygons cut from the merged layer by
   `adm0_pcode` and points and lines from the location's build, and MUST
   remove the folder of a location the merge no longer has.
+- Each location built from a source MUST write `source_original.parquet`
+  (the cleaned and coded parts) and `source_extended.parquet` (the same
+  units extended, before edge-matching) to its build folder, with the
+  level columns from `adm{n}` down to `adm0` and `lang` to `lang3`, ordered
+  by `adm{n}_pcode`. Staging MUST copy them to
+  `catalog/source/<iso3>/<iso3>_{original,extended}.parquet`, with no
+  other data file, and MUST remove the folder of a location with no
+  source layers. A `none` pick MUST have no folder.
+- The explorer's `source_metadata` MUST hold one row per `source` and
+  `iso3`, upper case for every location with a pick, with `producer`,
+  `publisher`, `licence`, `licence_url`, `notice`, `url`, `valid_from`,
+  `updated` and `picked`. `picked` MUST be true on exactly the row of each
+  location's `decisions.csv` pick. A partner's `publisher` and `licence`
+  MUST come from `data/provenance/licences.csv`, except geoBoundaries,
+  whose `producer`, `licence`, `url`, `valid_from` (1 January of the year
+  represented) and `updated` MUST come from its deepest level in the
+  current release, with `licence` mapped to its SPDX id by
+  `data/provenance/geoboundaries_licences.csv` where one exists.
+  WHO's `valid_from` MUST be the latest admin 1 `STARTDATE` after
+  2000-01-01, and its `updated` MUST be null.
+  Overture's `producer` MUST list the datasets its units cite, `url`
+  MUST be the release's divisions path, `valid_from` MUST be null and
+  `updated` MUST be the release date.
+  `licence_url` MUST come from `data/provenance/licence_terms.csv` for
+  every SPDX `licence` and for EuroGeographics.
+  `notice` MUST hold the attribution text the publisher gives in
+  `licences.csv`, null where the publisher gives none.
 - Published polygons MUST be ordered by `adm{n}_pcode` and points by
   `pcode`. Lines MUST be in Hilbert order, over the world box in the global
   layers and over the location's extent per location. Row groups MUST be
@@ -161,10 +195,10 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   polygons as a copy of the merged layer. A location's layers MUST be
   rewritten only when its build id, its `valid_from`, the merge code (with
   the build settings and `geoparquet.py`) or the staging code changed since they were last written, or a layer is
-  missing. A layer MUST be tiled only when its tiles are missing or older.
+  missing. The same rule MUST apply to a location's `source/` files. A layer MUST be tiled only when its tiles are missing or older.
 - Each level's points MUST pair 1:1 with its polygons by P-code, or the
   step MUST fail.
 - It MUST write the portolan `metadata.yaml` for `global/`,
-  `iso3/`, each collection and each location (titled with its
-  `adm0_name`, naming its picked source's provider), and
-  `global/TERMS.md` and `iso3/TERMS.md`.
+  `iso3/`, `source/`, each collection and each location (titled with its
+  `adm0_name`, naming its picked source's provider, or with its ISO3 code
+  in `source/`), and `TERMS.md` in `global/`, `iso3/` and `source/`.

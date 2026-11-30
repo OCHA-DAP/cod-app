@@ -1,0 +1,14 @@
+authority: Instituto Nacional de Estadística e Informática
+producer: Instituto Nacional de Estadística e Informática
+host: government
+licence: null
+licence_url: null
+url: https://ide.inei.gob.pe
+valid_from: 2026-03-06
+langs: [es]
+fetch: file
+layer: https://ide.inei.gob.pe/files/Distrito.rar
+levels:
+  1: {code: ccdd, name: nombdep}
+  2: {code: ccdd || ccpp, name: nombprov}
+  3: {code: ubigeo, name: nombdist}

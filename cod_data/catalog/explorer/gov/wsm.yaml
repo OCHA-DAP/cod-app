@@ -1,0 +1,13 @@
+authority: Pacific Community (SPC) Statistics for Development Division
+producer: Pacific Community (SPC) Statistics for Development Division
+host: Pacific Data Hub
+licence: Creative Commons Attribution
+licence_url: http://www.opendefinition.org/licenses/cc-by
+url: https://pacificdata.org/data/dataset/2011_wsm_phc_admin_boundaries
+valid_from: 2011-01-01
+langs: [en]
+fetch: browser
+layer: https://pacificdata.org/data/dataset/f65c2527-8223-42ac-aebf-7b773ddc412f/resource/d5aee425-5e46-41f1-929e-3b7413ff1d4a/download/2011_phc_wsm_did_4326.geojson
+# Districts lie within the 4 regions but carry no region code.
+levels:
+  1: {code: did, name: d_name}

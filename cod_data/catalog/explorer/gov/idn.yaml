@@ -1,0 +1,17 @@
+authority: Badan Informasi Geospasial
+producer: Badan Informasi Geospasial
+host: government
+licence: null
+licence_url: null
+url: https://geoservices.big.go.id/rbi/rest/services/BATASWILAYAH
+valid_from: 2026-06-12
+langs: [id]
+fetch: arcgis
+layer: https://geoservices.big.go.id/rbi/rest/services/BATASWILAYAH/BATAS_KECAMATAN_AR/MapServer/0
+# TIPADM 999 rows are areas the layer marks undefined (Area Tidak Terdefinisi), with no district.
+where: TIPADM = 3
+levels:
+  1: {code: KDPPUM, name: WADMPR}
+  2: {code: KDPKAB, name: WADMKK}
+  # Three districts carry a second spelling on a sliver; the largest piece names each.
+  3: {code: KDCPUM, name: "first_value(WADMKC) OVER (PARTITION BY KDCPUM ORDER BY ST_Area(geometry) DESC)"}

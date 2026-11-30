@@ -1,5 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { decisions, parseDecisions } from "$lib/explorer/decisions";
+import {
+  decisions,
+  differsFromSheet,
+  getDecision,
+  parseDecisions,
+  pickSource,
+  resetDecision,
+  sheetDecision,
+} from "$lib/explorer/decisions";
 import { ADMIN_SOURCES } from "$lib/explorer/sources";
 
 describe("decisions", () => {
@@ -15,7 +23,7 @@ describe("decisions", () => {
 
   test("parses none, quoted rationale and accepted", () => {
     const parsed = parseDecisions(
-      'iso3,selected_source,accepted,rationale\nabc,none,false,"a, b"\nDEF,ERM,true,x\n',
+      '﻿iso3,selected_source,accepted,rationale\nabc,none,false,"a, b"\nDEF,EuroGeographics,true,x\n',
     );
     expect(parsed.get("ABC")).toEqual({
       iso3: "ABC",
@@ -24,7 +32,21 @@ describe("decisions", () => {
       accepted: false,
       rationale: "a, b",
     });
-    expect(parsed.get("DEF")?.selectedSource).toBe("erm");
+    expect(parsed.get("DEF")?.selectedSource).toBe("eurogeographics");
     expect(parsed.get("DEF")?.accepted).toBe(true);
+  });
+
+  test("a dev pick of another source starts unaccepted and differs from the sheet until reset", () => {
+    const [iso3] = [...decisions].find(
+      ([code]) => sheetDecision(code)?.accepted && sheetDecision(code)?.selectedSource,
+    )!;
+    const original = sheetDecision(iso3)!;
+    const other = ADMIN_SOURCES.find((s) => s.id !== original.selectedSource)!.id;
+    pickSource(iso3, other);
+    expect(getDecision(iso3)).toMatchObject({ selectedSource: other, accepted: false });
+    expect(differsFromSheet()).toContain(iso3);
+    resetDecision(iso3);
+    expect(getDecision(iso3)).toEqual(original);
+    expect(differsFromSheet()).not.toContain(iso3);
   });
 });

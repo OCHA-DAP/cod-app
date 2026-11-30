@@ -1,0 +1,15 @@
+authority: Australian Bureau of Statistics
+producer: Australian Bureau of Statistics
+host: government
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+url: https://www.abs.gov.au/statistics/standards/australian-statistical-geography-standard-asgs/edition-4-july-2026-june-2031
+valid_from: 2026-07-01
+langs: [en]
+fetch: arcgis
+layer: https://geo.abs.gov.au/arcgis/rest/services/ASGS2026/LGA/FeatureServer/0
+# Jervis Bay shares its Other Territories LGA with Norfolk Island, so it is left out.
+where: STATE_CODE_2026 <> '9' AND AREA_ALBERS_SQKM IS NOT NULL
+levels:
+  1: {code: STATE_CODE_2026, name: STATE_NAME_2026}
+  2: {code: LGA_CODE_2026, name: LGA_NAME_2026}

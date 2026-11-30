@@ -1,0 +1,13 @@
+authority: Pacific Community (SPC) Statistics for Development Division
+producer: Pacific Community (SPC) Statistics for Development Division
+host: Pacific Data Hub
+licence: Creative Commons Attribution
+licence_url: http://www.opendefinition.org/licenses/cc-by
+url: https://pacificdata.org/data/dataset/2018_kir_hhl_admin_boundaries
+valid_from: 2018-01-01
+langs: [gil]
+fetch: browser
+layer: https://pacificdata.org/data/dataset/3d442365-5ee9-4dc2-bb50-a6780cc554cb/resource/9b8b6df7-3c89-41ae-84a9-bff823b125b4/download/2018_hhl_kir_vid_3832.geojson
+levels:
+  1: {code: "vid_2018::INT // 100", names: {layer: https://pacificdata.org/data/dataset/3d442365-5ee9-4dc2-bb50-a6780cc554cb/resource/baac4740-cc6a-4a62-a5d0-b498fe12935a/download/2018_hhl_kir_iid_3832.geojson, name: i_name}}
+  2: {code: vid_2018, name: libgeo}

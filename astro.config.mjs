@@ -3,7 +3,7 @@ import starlight from "@astrojs/starlight";
 import svelte from "@astrojs/svelte";
 import rehypeAstroRelativeMarkdownLinks from "astro-rehype-relative-markdown-links";
 import { defineConfig } from "astro/config";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import sirv from "sirv";
 
@@ -25,6 +25,77 @@ function localCatalog() {
         res.statusCode = 404;
         res.end();
       });
+      // Each location's gov tiles from its own build, which the explorer reads for one location.
+      const devTiles = sirv("tmp/catalog/cache/gov_tiles", { dev: true });
+      server.middlewares.use("/dev-tiles", (req, res, next) =>
+        devTiles(req, res, () => {
+          res.statusCode = 404;
+          res.end();
+        }),
+      );
+    },
+  };
+}
+
+const PICKS = fileURLToPath(new URL("./src/lib/explorer/decisions.csv", import.meta.url));
+
+// Quotes like Python's csv.writer, so the sheet pull and a dev save write the same bytes.
+/** @param {string} v */
+const csvCell = (v) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+
+// In dev, the explorer's pick editor saves rows to decisions.csv through POST /__picks.
+/** @returns {import("vite").Plugin} */
+function localPicks() {
+  let written = "";
+  return {
+    name: "local-picks",
+    apply: "serve",
+    config: () => ({ define: { "import.meta.env.PICKS_WRITABLE": "true" } }),
+    configureServer(server) {
+      server.middlewares.use("/__picks", async (req, res) => {
+        /** @param {number} code @param {string} msg */
+        const fail = (code, msg) => {
+          res.statusCode = code;
+          res.end(msg);
+        };
+        if (req.method !== "POST") return fail(405, "POST only");
+        // A JSON body needs a CORS preflight, so other sites can't post picks from the browser.
+        if (!req.headers["content-type"]?.startsWith("application/json") || (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`)) {
+          return fail(403, "Same-origin JSON only");
+        }
+        let body = "";
+        for await (const chunk of req) body += chunk;
+        let row;
+        try {
+          row = JSON.parse(body);
+        } catch {
+          return fail(400, "Bad JSON");
+        }
+        const { iso3, selected_source: source, accepted, rationale } = row ?? {};
+        const { ADMIN_SOURCES } = await server.ssrLoadModule("/src/lib/explorer/sources.ts");
+        const known = new Set(["none", ...ADMIN_SOURCES.map((/** @type {{ id: string }} */ s) => s.id)]);
+        if (!/^[A-Z]{3}$/.test(iso3 ?? "") || !known.has(source) || typeof accepted !== "boolean" || typeof rationale !== "string") {
+          return fail(400, "Bad row");
+        }
+        try {
+          const lines = readFileSync(PICKS, "utf8").split("\n");
+          const i = lines.findIndex((l) => l.startsWith(`${iso3},`));
+          if (i < 1) return fail(404, `${iso3} isn't in decisions.csv`);
+          const text = rationale.replace(/\s*[\r\n]+\s*/g, " ").trim();
+          lines[i] = [iso3, source, String(accepted), csvCell(text)].join(",");
+          written = lines.join("\n");
+          writeFileSync(PICKS, written);
+          res.end("ok");
+        } catch (e) {
+          fail(500, String(e));
+        }
+      });
+    },
+    // The page already shows a saved edit, so the file change only invalidates the module.
+    hotUpdate({ file, modules }) {
+      if (file !== PICKS || readFileSync(file, "utf8") !== written) return;
+      for (const m of modules) this.environment.moduleGraph.invalidateModule(m);
+      return [];
     },
   };
 }
@@ -69,7 +140,7 @@ export default defineConfig({
     }),
   },
   vite: {
-    plugins: [localCatalog()],
+    plugins: [localCatalog(), localPicks()],
     resolve: {
       // Resolve MDX imports in the symlinked py docs from this project's node_modules.
       preserveSymlinks: true,

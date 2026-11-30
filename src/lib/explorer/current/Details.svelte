@@ -1,22 +1,24 @@
 <script lang="ts">
   import { getDecision } from "$lib/explorer/decisions";
-  import { getProvenanceForCountry } from "$lib/explorer/parquet/sourceProvenance";
+  import { getSourceMetadataForCountry, type SourceMetadata } from "$lib/explorer/parquet/sourceMetadata";
   import { ADMIN_SOURCES } from "$lib/explorer/sources";
   import { formatDate } from "$lib/utils/date";
+  import { NOT_ENDORSED } from "$lib/explorer/endorsement";
   import type { CodMetadata } from "./metadata";
 
   let { iso3, meta }: { iso3: string; meta: CodMetadata | null } = $props();
 
-  let provider = $state<{ provider: string; sourceUpdated: string | null } | null>(null);
+  let provider = $state<SourceMetadata | null>(null);
 
   const decision = $derived(getDecision(iso3));
   const pick = $derived(decision?.selectedSource ?? null);
+  const partner = $derived(provider?.endorsed === false);
   const pickLabel = $derived(ADMIN_SOURCES.find((s) => s.id === pick)?.label ?? pick);
 
   $effect(() => {
     const i = iso3;
     provider = null;
-    getProvenanceForCountry(i)
+    getSourceMetadataForCountry(i)
       .then((rows) => {
         if (i !== iso3) return;
         provider = rows.find((r) => r.source === getDecision(i)?.selectedSource) ?? null;
@@ -61,8 +63,8 @@
               Admin 0 only (no suitable source)
             {:else}
               {pickLabel}{#if provider}<span class="muted"
-                  >, {provider.provider}{provider.sourceUpdated ? `, ${formatDate(provider.sourceUpdated)}` : ""}</span
-                >{/if}
+                  >, {provider.producer}{provider.validFrom ? `, ${formatDate(provider.validFrom)}` : ""}</span
+                >{#if partner}<span class="muted not-endorsed">{NOT_ENDORSED}</span>{/if}{/if}
             {/if}
           </dd>
         </div>
@@ -160,6 +162,10 @@
   dl,
   dd {
     margin: 0;
+  }
+  .not-endorsed {
+    display: block;
+    font-style: italic;
   }
   .pre {
     white-space: pre-line;

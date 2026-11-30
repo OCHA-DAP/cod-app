@@ -1,0 +1,15 @@
+authority: Instituto Geográfico Nacional (IGN)
+producer: Instituto Geográfico Nacional (IGN)
+host: government
+licence: null
+licence_url: null
+url: https://www.ign.gob.ar/NuestrasActividades/InformacionGeoespacial/CapasSIG
+valid_from: 2024-04-19
+langs: [es]
+fetch: file
+layer: https://dnsg.ign.gob.ar/apps/api/v1/capas-sig/Geodesia+y+demarcaci%C3%B3n/L%C3%ADmites/departamento/shp
+levels:
+  1:
+    code: "substr(in1, 1, 2)"
+    names: {layer: https://dnsg.ign.gob.ar/apps/api/v1/capas-sig/Geodesia+y+demarcaci%C3%B3n/L%C3%ADmites/provincia/shp, name: nam}
+  2: {code: in1, name: nam}

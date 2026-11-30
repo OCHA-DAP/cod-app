@@ -1,0 +1,16 @@
+authority: Centro Nacional de Registros (CNR)
+producer: Centro Nacional de Registros (CNR)
+host: ArcGIS Online
+licence: null
+licence_url: null
+url: https://services3.arcgis.com/bKEnJBoC9duIedgY/arcgis/rest/services/LIMITES_EL_SALVADOR_CON_DISTRITOS_v2/FeatureServer
+# Hosted by the Dirección General de Protección Civil. The 44 municipios and 262 distritos of the 2023 Ley Especial para la Reestructuración Municipal.
+valid_from: 2025-08-21
+langs: [es]
+fetch: arcgis
+layer: https://services3.arcgis.com/bKEnJBoC9duIedgY/arcgis/rest/services/LIMITES_EL_SALVADOR_CON_DISTRITOS_v2/FeatureServer/7
+levels:
+  1: {code: NA4, name: DEPARTAMEN}
+  # One San Pablo Tacachico row spells NORTE as NOTTE.
+  2: {code: NA5, name: "DEPARTAMEN || ' ' || CASE MUNICIPIO WHEN 'NOTTE' THEN 'NORTE' ELSE MUNICIPIO END"}
+  3: {code: NA3, name: NAM}

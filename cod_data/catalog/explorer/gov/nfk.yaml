@@ -1,0 +1,13 @@
+authority: Australian Bureau of Statistics
+producer: Australian Bureau of Statistics
+host: government
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+url: https://www.abs.gov.au/statistics/standards/australian-statistical-geography-standard-asgs/edition-4-july-2026-june-2031
+valid_from: 2026-07-01
+langs: [en]
+fetch: arcgis
+layer: https://geo.abs.gov.au/arcgis/rest/services/ASGS2026/SA2/FeatureServer/0
+where: SA2_CODE_2026 = '901041004'
+levels:
+  1: {code: SA2_CODE_2026, name: SA2_NAME_2026}

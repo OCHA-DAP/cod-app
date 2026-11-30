@@ -1,0 +1,19 @@
+authority: National Centre for Statistics and Information (NCSI)
+producer: National Centre for Statistics and Information (NCSI); Ministry of Interior
+host: government
+licence: Open Government Licence, Sultanate of Oman
+licence_url: null
+notice: National Centre for Statistics and Information (NCSI), Sultanate of Oman
+url: https://ncsigeostatportal.ncsi.gov.om/server/rest/services/NCSIData/WilayatB/MapServer
+valid_from: 2023-01-08
+langs: [en, ar]
+fetch: arcgis
+layer: https://ncsigeostatportal.ncsi.gov.om/server/rest/services/NCSIData/WilayatB/MapServer/3
+levels:
+  1:
+    code: GovernorateID
+    names:
+      layer: https://ncsigeostatportal.ncsi.gov.om/server/rest/services/NCSIData/AdminBoundEn/MapServer/1
+      where: regionLevel = '2'
+      name: regionName
+  2: {code: WilayaID, name: NAMEEN, name1: NAMEAR}

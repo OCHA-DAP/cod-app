@@ -1,0 +1,14 @@
+authority: Instituto Nicaragüense de Estudios Territoriales (INETER)
+producer: Instituto Nicaragüense de Estudios Territoriales (INETER)
+host: ArcGIS Online
+licence: null
+licence_url: null
+url: https://services3.arcgis.com/gcPaotyuZyboHMjH/arcgis/rest/services/L%C3%ADmites_Munic_2016/FeatureServer
+# Hosted by SINAPRED; item last modified 2023-03-14.
+valid_from: 2023-03-14
+langs: [es]
+fetch: arcgis
+layer: https://services3.arcgis.com/gcPaotyuZyboHMjH/arcgis/rest/services/L%C3%ADmites_Munic_2016/FeatureServer/0
+levels:
+  1: {code: code_dpto, name: dpto}
+  2: {code: code_muni, name: muni}
