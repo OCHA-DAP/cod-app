@@ -34,7 +34,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   be `en` for every other source and for fill rows. An Overture unit's
   name MUST be its English name, else its primary name.
   Locations in `PRIMARY_NAME1` MUST swap `name` with `name1` and `lang`
-  with `lang1`.
+  with `lang1`. A level listed in `TITLE_CASE` for its location and source
+  MUST have its names cased by topo-tools' `name_title` macro.
 - `adm{n}_type` MUST come from the source for UNICEF and government
   picks, and MUST be null for every other source.
 - A WHO unit MUST be keyed by its `GUID`, with its `ADM1_GUID` as parent

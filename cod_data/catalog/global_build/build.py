@@ -21,6 +21,9 @@ from topo_tools.api import (
     package,
 )
 
+# name_title for TITLE_CASE levels; topo-tools exports it only from this module.
+from topo_tools.core.name_detect._macros import create_macros
+
 from cod_data.catalog.common import (
     BOUNDARY_SOURCES,
     DECISIONS,
@@ -194,6 +197,7 @@ def _stage(
     con: duckdb.DuckDBPyConnection, iso3: str, source: str, parents: Path, work: Path
 ) -> list[Path]:
     """Write the pick's coded original per match key; return the originals."""
+    create_macros(con)
     lvl = depth(con, source, iso3)
     cod_ab = _cod_ab(con, source, iso3)
     if cod_ab:
