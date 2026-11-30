@@ -1,0 +1,19 @@
+authority: Instituto Nacional de Estadística (INE)
+producer: Instituto Nacional de Estadística (INE)
+host: ArcGIS Online
+licence: null
+licence_url: null
+url: https://sen-ine-hn.maps.arcgis.com
+valid_from: 2026-07-21
+langs: [es]
+fetch: arcgis
+layer: https://services8.arcgis.com/MyhZZ61lJSwYpPli/arcgis/rest/services/Municipios/FeatureServer/0
+# Single fields holding values past float32 range.
+exclude: [OBJECTID, Shape_Leng, Shape_Area, Km2]
+levels:
+  1:
+    code: lpad(DEP::VARCHAR, 2, '0')
+    names:
+      layer: https://services8.arcgis.com/MyhZZ61lJSwYpPli/arcgis/rest/services/Departamentos/FeatureServer/0
+      name: NOMBRE
+  2: {code: "lpad(COD::VARCHAR, 4, '0')", name: NOMBRE}

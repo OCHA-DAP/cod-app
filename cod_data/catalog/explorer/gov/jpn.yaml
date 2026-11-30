@@ -1,0 +1,14 @@
+authority: Ministry of Land, Infrastructure, Transport and Tourism (MLIT)
+producer: Ministry of Land, Infrastructure, Transport and Tourism (MLIT)
+host: government
+licence: National Land Numerical Information terms of use
+licence_url: https://nlftp.mlit.go.jp/ksj/other/agreement.html
+url: https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2025.html
+valid_from: 2025-01-01
+langs: [ja]
+fetch: file
+layer: https://nlftp.mlit.go.jp/ksj/gml/data/N03/N03-2025/N03-20250101_GML.zip#N03-20250101
+# Designated-city wards are their own units; unassigned land carries its prefecture's XX000 code.
+levels:
+  1: {code: "substr(N03_007, 1, 2)", name: N03_001}
+  2: {code: N03_007, name: "concat_ws(' ', N03_004, N03_005)"}

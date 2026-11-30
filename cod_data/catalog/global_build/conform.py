@@ -44,7 +44,7 @@ _ADM = Columns(
 _LANGS = ("lang", "lang1", "lang2", "lang3")
 COLUMNS = {
     "ocha": Columns(**{**_ADM.__dict__, "langs": _LANGS}),
-    "eurogeographics": Columns(**{**_ADM.__dict__, "langs": _LANGS}),
+    "gov": Columns(**{**_ADM.__dict__, "langs": _LANGS}),
     "wfp": Columns(
         "iso3",
         "adm{n}_id",
@@ -93,6 +93,10 @@ SOURCE_LEVELS = {s.name: s.levels for s in BOUNDARY_SOURCES}
 
 
 def layer(source: str, n: int) -> str:
+    if source == "gov":
+        from cod_data.catalog.explorer.gov import require_merged
+
+        require_merged(n)
     return f"read_parquet('{EXPLORER / source / f'{source}_adm{n}' / f'{source}_adm{n}.parquet'}')"
 
 

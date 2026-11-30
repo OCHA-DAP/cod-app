@@ -1,0 +1,13 @@
+authority: Pacific Community (SPC) Statistics for Development Division
+producer: Pacific Community (SPC) Statistics for Development Division
+host: Pacific Data Hub
+licence: Creative Commons Attribution
+licence_url: http://www.opendefinition.org/licenses/cc-by
+url: https://pacificdata.org/data/dataset/2017_fji_phc_admin_boundaries
+valid_from: 2017-01-01
+langs: [fj]
+fetch: browser
+layer: https://pacificdata.org/data/dataset/f45cd559-7350-4362-91ad-0c922853fb5c/resource/aaddfae8-7d6d-482c-9c9b-dc2daf3ad250/download/2017_phc_fji_tid_4326.geojson
+levels:
+  1: {code: pid, name: Province}
+  2: {code: tid17, name: Tikina}

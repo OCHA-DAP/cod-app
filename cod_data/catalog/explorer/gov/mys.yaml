@@ -1,0 +1,14 @@
+authority: Department of Statistics Malaysia (DOSM)
+producer: Department of Statistics Malaysia (DOSM)
+host: government
+licence: null
+licence_url: null
+url: https://dosmgeoportal.dosm.gov.my/geohub/
+# Atlas 166 districts, with JUPEM's codes beside DOSM's; item modified 2025-11-28.
+valid_from: 2025-11-28
+langs: [ms]
+fetch: arcgis
+layer: https://mapserver.dosm.gov.my/maps/rest/services/Atlas166/FeatureServer/0
+levels:
+  1: {code: KOD_NEGERI, name: NG}
+  2: {code: K_NGDP_DOS, name: DP_DOSM}

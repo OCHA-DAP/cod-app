@@ -1,0 +1,14 @@
+authority: Pacific Community (SPC) Statistics for Development Division
+producer: Pacific Community (SPC) Statistics for Development Division
+host: Pacific Data Hub
+licence: Creative Commons Attribution
+licence_url: http://www.opendefinition.org/licenses/cc-by
+url: https://pacificdata.org/data/dataset/2021_tonga_phc_admin_boundaries
+valid_from: 2021-01-01
+langs: [to]
+fetch: browser
+layer: https://pacificdata.org/data/dataset/9f308944-01c1-4b36-bd18-00b05966b03b/resource/2b872e2c-efd1-4c2c-903e-83ecda5b45a3/download/ton_phc_2021_4326.gpkg#TON_VID_PHC2021_4326
+levels:
+  1: {code: dvid, name: dv_name}
+  2: {code: dsid, name: ds_name}
+  3: {code: vid, name: v_name}

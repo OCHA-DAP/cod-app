@@ -1,0 +1,14 @@
+authority: Pacific Community (SPC) Statistics for Development Division
+producer: Pacific Community (SPC) Statistics for Development Division
+host: Pacific Data Hub
+licence: Creative Commons Attribution
+licence_url: http://www.opendefinition.org/licenses/cc-by
+url: https://pacificdata.org/data/dataset/2015_plw_phc_admin_boundaries
+valid_from: 2015-01-01
+langs: [pau]
+fetch: browser
+layer: https://pacificdata.org/data/dataset/720db74a-1add-45dd-a442-e852b2ca6f21/resource/fe6dd29b-6ec5-4a06-9aac-e8d84d895b21/download/2015_phc_plw_hid_4326.geojson
+# States lie within the 6 state groups but carry no group code.
+levels:
+  1: {code: "hid::INT // 100", names: {layer: https://pacificdata.org/data/dataset/720db74a-1add-45dd-a442-e852b2ca6f21/resource/de0f3f73-1170-4634-8d34-d4b107ff3a18/download/2015_phc_plw_sid_4326.geojson, name: sname}}
+  2: {code: hid, name: hname}

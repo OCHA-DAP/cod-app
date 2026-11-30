@@ -1,6 +1,9 @@
 """Write metadata.yaml, AGENTS.md and TERMS.md for the catalog root, explorer/ and tools/."""
 
+import json
 from pathlib import Path
+
+import yaml
 
 from cod_data.catalog.common import (
     CATALOG,
@@ -12,6 +15,7 @@ from cod_data.catalog.common import (
     public_url,
     write_yaml,
 )
+from cod_data.catalog.explorer.gov import CONFIGS, SOURCE
 
 TEMPLATES = Path(__file__).parent / "agents"
 CC_BY = {
@@ -85,6 +89,37 @@ def boundary(collection: Path) -> dict:
     }
 
 
+CLIPPED = "clipped to ±180° longitude and ±90° latitude"
+PROCESSING = {
+    "arcgis": "Fetched with every column and reprojected to OGC:CRS84 by the server. Nothing else changed.",
+    "browser": f"Saved from a browser with every column as served, reprojected to OGC:CRS84 and {CLIPPED}.",
+    "file": f"Downloaded and converted with every column, reprojected to OGC:CRS84 and {CLIPPED}. The geometry column is named `geometry`.",
+}
+
+
+def gov_source(collection: Path) -> dict:
+    name = collection.name
+    iso3 = name.upper()
+    cfg = yaml.safe_load((CONFIGS / f"{iso3.lower()}.yaml").read_text(encoding="utf-8"))
+    record = json.loads((collection / f"{name}_fetch.json").read_text())
+    title = f"Government admin boundaries for {iso3} as served"
+    return {
+        "title": title,
+        "description": f"{cfg['authority']}'s layer for {iso3} with every served column, fetched {record['fetched']} from {record['layer']}. The input of the Government admin layers. `{name}_fetch.json` records the layer, filter, row count and fetch date.",
+        "providers": [
+            {
+                "name": cfg["authority"],
+                "roles": ["producer", "licensor"],
+                "url": cfg["url"],
+            },
+            HOST,
+        ],
+        "source_url": cfg["url"],
+        "processing_notes": PROCESSING[cfg["fetch"]],
+        **PRODUCER_TERMS,
+    }
+
+
 def main() -> None:
     write_yaml(
         CATALOG / ".portolan" / "metadata.yaml",
@@ -125,9 +160,23 @@ def main() -> None:
             },
         )
         for collection in sorted(
-            p for p in source.iterdir() if p.is_dir() and p.name != ".portolan"
+            p
+            for p in source.iterdir()
+            if p.is_dir() and p.name != ".portolan" and p != SOURCE
         ):
             write_yaml(collection / ".portolan" / "metadata.yaml", boundary(collection))
+    if SOURCE.is_dir():
+        write_yaml(
+            SOURCE / ".portolan" / "metadata.yaml",
+            {
+                "title": "Government admin boundaries as served",
+                "description": "Each location's government layer with every served column, one collection per location. The input of the Government admin layers.",
+            },
+        )
+        for collection in sorted(SOURCE.glob("[a-z]*/")):
+            write_yaml(
+                collection / ".portolan" / "metadata.yaml", gov_source(collection)
+            )
 
     reference = explorer / "reference"
     write_yaml(

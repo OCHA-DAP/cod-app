@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Government portals to check</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 56rem; margin: 2rem auto; padding: 0 1rem; color: #1f1f1f; }
+  .card { margin: 1rem 0; padding: 1rem 1.2rem; border: 1px solid #c8c8c8; border-radius: 6px; }
+  .card.sent { border-color: #1f69b3; background: #f2f7fc; }
+  .card h2 { margin: 0 0 .2rem; font-size: 1.1rem; }
+  .notes { color: #4a4a4a; font-size: .9rem; margin: .3rem 0; }
+  .bar { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-top: .5rem; }
+  button { font: inherit; font-size: .92rem; padding: .35rem .9rem; background: #1f69b3; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
+  button.plain { background: #e8e8e8; color: #1f1f1f; }
+  button:disabled { background: #8a8a8a; cursor: default; }
+  .results { margin-top: .6rem; }
+  .result { padding: .5rem 0; border-top: 1px solid #e4e4e4; }
+  .result ul { margin: .2rem 0; padding-left: 1.2rem; font-size: .9rem; }
+  .result li { margin: .15rem 0; }
+  .result li button { margin-left: .4rem; padding: .1rem .6rem; }
+  .fmt { font-size: .75rem; padding: 0 .35rem; border-radius: 3px; background: #e4ecf5; margin-left: .3rem; }
+  details { margin-top: .6rem; font-size: .92rem; }
+  label { display: block; margin-top: .5rem; font-size: .9rem; }
+  input[type=text], textarea { width: 100%; box-sizing: border-box; font: inherit; padding: .4rem; }
+  .drop { margin-top: .5rem; padding: .5rem; border: 2px dashed #8a8a8a; border-radius: 4px; }
+  .drop.ready { border-style: solid; border-color: #1f69b3; }
+  .status { margin-top: .4rem; font-size: .9rem; }
+  .error { color: #b3261e; }
+  #mark { display: inline-block; padding: .3rem .8rem; background: #f3c34a; color: #1f1f1f; border-radius: 4px; text-decoration: none; font-weight: 600; }
+  #mark { font-size: 1.1rem; padding: .5rem 1rem; cursor: grab; }
+  ol.steps { padding: 0; list-style: none; counter-reset: s; }
+  ol.steps li { counter-increment: s; display: flex; gap: 1rem; align-items: flex-start; padding: 1rem; margin: .6rem 0; background: #f7f7f7; border-radius: 6px; }
+  ol.steps li::before { content: counter(s); flex: none; width: 2rem; height: 2rem; border-radius: 50%; background: #1f69b3; color: #fff; display: grid; place-items: center; font-weight: 700; }
+  ol.steps p { margin: 0 0 .4rem; }
+  .small { font-size: .88rem; color: #4a4a4a; }
+  #start { font-size: 1.1rem; padding: .5rem 1.4rem; }
+  #progress { font-size: 1.25rem; font-weight: 600; margin: 1.2rem 0; padding: .8rem 1rem; border-left: 4px solid #1f69b3; background: #f2f7fc; }
+  #progress:empty { display: none; }
+  #all > summary { font-size: 1rem; cursor: pointer; margin-top: 1.5rem; }
+</style>
+</head>
+<body>
+<h1>Government portals to check</h1>
+<ol class="steps">
+  <li><div>
+    <p>Drag this yellow button up onto the bookmarks toolbar. This is needed only once.</p>
+    <p><a id="mark">Send to check page</a></p>
+    <p class="small">No toolbar showing? Press Ctrl+Shift+B, or Cmd+Shift+B on a Mac.</p>
+  </div></li>
+  <li><div>
+    <p><button id="start">Start</button></p>
+    <p class="small">A portal opens in a new tab. If Firefox asks about pop-ups, allow them for this page.</p>
+  </div></li>
+  <li><div>
+    <p>On the portal tab, click <b>Send to check page</b> in the toolbar.</p>
+    <p class="small">The next portal then loads in the same tab. Keep clicking until this page says every portal is sent. If a portal needs a search or a login, do that first, then click.</p>
+  </div></li>
+</ol>
+<div id="progress"></div>
+<details id="all"><summary>All portals and what was found</summary><div id="cards"></div></details>
+<script>
+const CONFIG = __CONFIG_JSON__;
+const POST = `${location.origin}/${CONFIG.token}`;
+const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
+const FILE = /\.(zip|rar|7z|shp|gpkg|geojson|json|kml|kmz|gdb|gml)(\?|#|$)/i;
+
+// Runs on the portal's tab: the CKAN API when the site has one, else the page's file links.
+async function bookmarklet(post) {
+  if (!/^https?:$/.test(location.protocol) || post.startsWith(location.origin)) {
+    alert("Click this on the portal's tab once its page has loaded.");
+    return;
+  }
+  const q = new URLSearchParams(location.search).get("q") || "boundaries";
+  let results = [];
+  for (const base of ["/data/api/3/action", "/api/3/action"]) {
+    try {
+      const r = await fetch(`${location.origin}${base}/package_search?q=${encodeURIComponent(q)}&rows=25`);
+      const j = r.ok ? await r.json() : null;
+      if (!j?.success) continue;
+      const site = location.origin + base.replace("/api/3/action", "");
+      results = j.result.results.map((p) => ({
+        title: p.title, page: `${site}/dataset/${p.name}`, updated: p.metadata_modified,
+        files: (p.resources || []).map((x) => ({ name: x.name || x.url.split("/").pop(), url: x.url, format: x.format })),
+      }));
+      break;
+    } catch (e) {}
+  }
+  if (!results.length) {
+    const ext = /\.(zip|rar|7z|shp|gpkg|geojson|json|kml|kmz|gdb|gml)(\?|#|$)/i;
+    const word = /download|shapefile|boundar|geojson|kml|gpkg/i;
+    const files = new Map();
+    for (const a of document.links) {
+      const m = a.pathname.match(ext);
+      if (m || word.test(a.textContent)) files.set(a.href, { name: a.textContent.trim().slice(0, 120) || a.pathname.split("/").pop(), url: a.href, format: m ? m[1] : "" });
+    }
+    results = [{ title: document.title, page: location.href, files: [...files.values()] }];
+  }
+  // Carried gzipped in the address, since portals' security policies block requests and forms.
+  const json = JSON.stringify({
+    type: "found", from: location.href, title: document.title, results,
+    text: document.body.innerText.slice(0, 200000),
+    links: [...new Set([...document.links].map((a) => `${a.textContent.trim().slice(0, 120)} | ${a.href}`))].slice(0, 2000),
+  });
+  const gz = new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < gz.length; i += 0x8000) bin += String.fromCharCode(...gz.subarray(i, i + 0x8000));
+  location.href = `${post}/receive#${btoa(bin).replace(/\+/g, "-").replace(/\//g, "_")}`;
+}
+document.getElementById("mark").href = `javascript:${encodeURIComponent(`(${bookmarklet})(${JSON.stringify(POST)})`)}`;
+
+const post = (body) => fetch(POST, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+async function answer(row, view, link, notes, files = []) {
+  view.status.className = "status";
+  try {
+    for (const f of files) {
+      view.status.textContent = `Sending ${f.name}`;
+      const q = new URLSearchParams({ iso3: row.iso3, name: f.name });
+      const r = await fetch(`${POST}/upload?${q}`, { method: "POST", body: f });
+      if (!r.ok) throw new Error(`HTTP ${r.status} for ${f.name}`);
+    }
+    const r = await post({ type: "answer", iso3: row.iso3, link, notes, files: files.map((f) => f.name) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    view.box.className = "card sent";
+    view.status.textContent = `Sent: ${link || notes}`;
+  } catch (e) {
+    view.status.className = "status error";
+    view.status.textContent = `Not sent: ${e.message}. Check the command is still running.`;
+  }
+}
+
+function showResults(row, view, results) {
+  view.results.replaceChildren();
+  if (!results.length) {
+    view.results.textContent = "No results.";
+    return;
+  }
+  for (const res of results) {
+    const item = el("div", { className: "result" });
+    const title = el("a", { href: res.page, target: "_blank", rel: "noopener", textContent: res.title || res.page });
+    const use = el("button", { className: "plain", textContent: "Use dataset" });
+    use.addEventListener("click", () => answer(row, view, res.page, res.title));
+    const list = el("ul");
+    for (const f of res.files) {
+      const li = el("li");
+      li.append(el("a", { href: f.url, target: "_blank", rel: "noopener", textContent: f.name }));
+      if (f.format || FILE.test(f.url)) li.append(el("span", { className: "fmt", textContent: (f.format || f.url.match(FILE)[1]).toUpperCase() }));
+      const pick = el("button", { textContent: "Use" });
+      pick.addEventListener("click", () => answer(row, view, f.url, `${res.title}: ${f.name}`));
+      li.append(pick);
+      list.append(li);
+    }
+    item.append(title, el("span", { textContent: res.updated ? `  updated ${res.updated.slice(0, 10)}` : "" }), use, list);
+    view.results.append(item);
+  }
+}
+
+async function probe(row, view) {
+  if (!row.url) return;
+  const u = new URL(row.url);
+  const q = u.searchParams.get("q");
+  if (!q || !u.pathname.includes("/dataset")) return;
+  const base = u.pathname.replace(/\/dataset.*$/, "");
+  try {
+    const r = await fetch(`${u.origin}${base}/api/3/action/package_search?q=${encodeURIComponent(q)}&rows=25`);
+    const j = await r.json();
+    if (!j.success) throw new Error("no CKAN result");
+    const results = j.result.results.map((p) => ({
+      title: p.title, page: `${u.origin}${base}/dataset/${p.name}`, updated: p.metadata_modified,
+      files: (p.resources || []).map((x) => ({ name: x.name || x.url.split("/").pop(), url: x.url, format: x.format })),
+    }));
+    await post({ type: "found", iso3: row.iso3, from: "page", results });
+  } catch (e) {
+    view.hint.textContent = "The portal blocks this page. Open it and click the bookmark.";
+  }
+}
+
+const views = {};
+let queue = [];
+let current = null;
+const channel = new BroadcastChannel("gov-check");
+function visit(row) {
+  current = row.iso3;
+  post({ type: "active", iso3: row.iso3 });
+  views[row.iso3].hint.textContent = "On the portal tab, click the Send to check page bookmark.";
+  const portals = CONFIG.rows.filter((r) => r.url);
+  const sent = portals.filter((r) => views[r.iso3].shown).length;
+  const progress = document.getElementById("progress");
+  progress.textContent = `Now open: ${row.name}. ${sent} of ${portals.length} sent. Click Send to check page on its tab. `;
+  const again = el("a", { href: row.url, target: "gov-portal", textContent: "Tab blank? Open it again." });
+  const skip = el("button", { className: "plain", textContent: "Skip this portal" });
+  skip.addEventListener("click", () => {
+    post({ type: "answer", iso3: row.iso3, link: "", notes: "Skipped: portal did not load" });
+    const nextRow = queue.shift();
+    if (!nextRow) return done();
+    visit(nextRow);
+    window.open(nextRow.url, "gov-portal");
+  });
+  progress.append(again, " ", skip);
+}
+// The portal tab shows the server's Sent page, which asks here for the next portal.
+channel.onmessage = (e) => {
+  if (!e.data.sent) return;
+  const row = queue.shift();
+  if (row) {
+    visit(row);
+    channel.postMessage({ next: row.url });
+  } else done();
+};
+function done() {
+  current = null;
+  document.getElementById("progress").textContent = "Every portal is sent. This tab can be closed.";
+  channel.postMessage({ done: true });
+}
+document.getElementById("start").addEventListener("click", () => {
+  queue = CONFIG.rows.filter((r) => r.url && !views[r.iso3].shown);
+  const row = queue.shift();
+  if (!row) return;
+  visit(row);
+  window.open(row.url, "gov-portal");
+});
+function card(row) {
+  const files = [];
+  const box = el("div", { className: row.sent ? "card sent" : "card" });
+  const view = { box, results: el("div", { className: "results" }), status: el("div", { className: "status", textContent: row.sent ? `Sent ${row.sent.sent}: ${row.sent.link || row.sent.notes}` : "" }), hint: el("div", { className: "notes" }), shown: "" };
+  views[row.iso3] = view;
+  const open = el("button", { textContent: "Open portal", disabled: !row.url });
+  open.addEventListener("click", () => {
+    queue = queue.filter((r) => r.iso3 !== row.iso3);
+    visit(row);
+    window.open(row.url, "gov-portal");
+  });
+  const none = el("button", { className: "plain", textContent: "Nothing fits" });
+  none.addEventListener("click", () => answer(row, view, "", text.value || "Nothing fits"));
+  const bar = el("div", { className: "bar" });
+  bar.append(open, none);
+  const manual = el("details");
+  const link = el("input", { type: "text", placeholder: "Link to the layer or file found" });
+  const text = el("textarea", { placeholder: "Levels, year, format and licence, or why nothing fits" });
+  const drop = el("div", { className: "drop", textContent: "Drop a downloaded file here (optional)" });
+  const send = el("button", { textContent: "Send" });
+  drop.addEventListener("dragover", (e) => e.preventDefault());
+  drop.addEventListener("drop", (e) => {
+    e.preventDefault();
+    files.push(...e.dataTransfer.files);
+    drop.className = "drop ready";
+    drop.textContent = files.map((f) => `${f.name} (${(f.size / 1e6).toFixed(1)} MB)`).join(", ");
+  });
+  send.addEventListener("click", () => answer(row, view, link.value.trim(), text.value.trim(), files));
+  manual.append(el("summary", { textContent: "Enter by hand" }), el("label", { textContent: "Found link" }), link, el("label", { textContent: "Notes" }), text, drop, send);
+  box.append(
+    el("h2", { textContent: `${row.iso3} ${row.name}` }),
+    el("div", { className: "notes", textContent: [row.agency, row.url || "No page recorded yet. Search the agency's site."].filter(Boolean).join("  ·  ") }),
+    el("p", { className: "notes", textContent: row.notes }),
+    bar, view.hint, view.results, manual, view.status,
+  );
+  probe(row, view);
+  return box;
+}
+document.getElementById("cards").append(...CONFIG.rows.map(card));
+
+setInterval(async () => {
+  try {
+    const { found } = await (await fetch(`${POST}/state`)).json();
+    for (const [iso3, results] of Object.entries(found)) {
+      const view = views[iso3];
+      const key = JSON.stringify(results);
+      if (!view || view.shown === key) continue;
+      view.shown = key;
+      view.hint.textContent = "";
+      showResults(CONFIG.rows.find((r) => r.iso3 === iso3), view, results);
+    }
+  } catch (e) {}
+}, 2000);
+</script>
+</body>
+</html>

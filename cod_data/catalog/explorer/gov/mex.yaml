@@ -1,0 +1,15 @@
+authority: Instituto Nacional de Estadística y Geografía (INEGI)
+producer: Instituto Nacional de Estadística y Geografía (INEGI)
+host: government
+licence: Términos de libre uso de la información del INEGI
+licence_url: https://www.inegi.org.mx/inegi/terminos.html
+url: https://www.inegi.org.mx/temas/mg/
+valid_from: 2024-12-01
+langs: [es]
+fetch: file
+layer: https://www.inegi.org.mx/contenidos/productos/prod_serv/contenidos/espanol/bvinegi/productos/geografia/marcogeo/794551132173/mg_2024_integrado.zip#00mun
+levels:
+  1:
+    code: CVE_ENT
+    names: {layer: "https://www.inegi.org.mx/contenidos/productos/prod_serv/contenidos/espanol/bvinegi/productos/geografia/marcogeo/794551132173/mg_2024_integrado.zip#00ent", name: NOMGEO}
+  2: {code: CVEGEO, name: NOMGEO}

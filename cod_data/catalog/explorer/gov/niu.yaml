@@ -1,0 +1,12 @@
+authority: Pacific Community (SPC) Statistics for Development Division
+producer: Pacific Community (SPC) Statistics for Development Division
+host: Pacific Data Hub
+licence: Creative Commons Attribution
+licence_url: http://www.opendefinition.org/licenses/cc-by
+url: https://pacificdata.org/data/dataset/2011_niu_phc_admin_boundaries
+valid_from: 2011-01-01
+langs: [niu]
+fetch: browser
+layer: https://pacificdata.org/data/dataset/07ecef48-c768-4a43-8cd3-75876c2e0308/resource/fe2589c8-9d37-4319-b99c-4e6cab516bfc/download/2011_phc_niu_vid_4326.geojson
+levels:
+  1: {code: vid, name: vname}

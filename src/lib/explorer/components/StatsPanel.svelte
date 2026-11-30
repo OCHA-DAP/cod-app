@@ -1,9 +1,9 @@
 <script lang="ts">
   import { downloadBlob } from "$lib/utils/download";
   import { sourceComparisonCsv } from "$lib/explorer/parquet/comparisonCsv";
-  import { pickEdits, sheetBlock } from "$lib/explorer/decisions";
   import { allLocations } from "$lib/explorer/map/store";
   import LabelsToggle from "./LabelsToggle.svelte";
+  import BasemapToggle from "$lib/explorer/components/BasemapToggle.svelte";
   import StatsComparisonTable from "./StatsComparisonTable.svelte";
   import GlobalStatsTable from "./GlobalStatsTable.svelte";
   import SourceFilter from "./SourceFilter.svelte";
@@ -16,13 +16,6 @@
 
   let { iso3 }: Props = $props();
   let downloading = $state(false);
-  let copied = $state(false);
-
-  async function copyPicks() {
-    await navigator.clipboard.writeText(sheetBlock());
-    copied = true;
-    setTimeout(() => (copied = false), 1500);
-  }
 
   async function downloadComparison() {
     downloading = true;
@@ -52,15 +45,6 @@
       >
         CSV
       </button>
-      {#if import.meta.env.DEV && pickEdits.size}
-        <button
-          class="download-link"
-          onclick={copyPicks}
-          title="Copies selected_source, rationale and accepted for every sheet row. Pull the sheet first, then paste on the first selected_source cell."
-        >
-          {copied ? "Copied" : `Copy picks (${pickEdits.size} edited)`}
-        </button>
-      {/if}
       {#if iso3 || $allLocations}
         <SourceFilter />
         <p class="hint">
@@ -68,6 +52,7 @@
           <span class="tooltip">Use [ and ] to cycle through boundary sources</span>
         </p>
         <LabelsToggle />
+        <BasemapToggle />
       {/if}
     </div>
   </div>

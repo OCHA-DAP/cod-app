@@ -12,6 +12,7 @@
   import { getDecision, pickSource } from "$lib/explorer/decisions";
   import { formatDate } from "$lib/utils/date";
   import { shownSources } from "$lib/explorer/hiddenSources";
+  import { NOT_ENDORSED } from "$lib/explorer/endorsement";
   import { get } from "svelte/store";
 
   interface Props {
@@ -265,6 +266,9 @@
             <td class="provider-cell" class:active-col={col.id === $selectedSource}>
               {#if col.metadata?.producer}
                 {col.metadata.producer}
+                {#if col.metadata.endorsed === false}
+                  <span class="not-endorsed">{NOT_ENDORSED}</span>
+                {/if}
               {:else}
                 <span class="muted">—</span>
               {/if}
@@ -501,6 +505,12 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 2px 6px;
+  }
+
+  .not-endorsed {
+    display: block;
+    color: var(--cd-grey--600);
+    font-style: italic;
   }
 
   .source-updated {

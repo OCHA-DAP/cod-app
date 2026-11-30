@@ -1,0 +1,15 @@
+authority: National Statistical Office (NSO)
+producer: National Statistical Office (NSO)
+host: government
+licence: null
+licence_url: null
+url: https://esurvey.nso.go.th/arcgis/rest/services/Hosted/PM_TAM/FeatureServer
+valid_from: 2026-01-26
+langs: [th]
+fetch: arcgis
+# NSO's statistics maps share one tambon frame; PM_TAM is its newest edition with the fewest fields.
+layer: https://esurvey.nso.go.th/arcgis/rest/services/Hosted/PM_TAM/FeatureServer/0
+levels:
+  1: {code: cwt, name: cwt_name}
+  2: {code: amp_id, name: amp_name}
+  3: {code: tam_id, name: tam_name}

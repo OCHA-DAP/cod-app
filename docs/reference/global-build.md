@@ -118,7 +118,7 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   pick, its rows in the ADM0 layer and in each of the pick's explorer
   layers, the cod-ab extended layers (OCHA), the pick's `BOUNDARY_SOURCES` entry, the
   code its build runs (the global build modules except the merge and
-  staging, `common.py`, `eurogeographics.py` and `geoparquet.py`), and the DuckDB,
+  staging, `common.py`, `eurogeographics.py`, `gov.py` and `geoparquet.py`), and the DuckDB,
   spatial extension and topo-tools versions. A run MUST skip a
   built location whose fingerprint is unchanged, rewriting only its
   `valid_from`.

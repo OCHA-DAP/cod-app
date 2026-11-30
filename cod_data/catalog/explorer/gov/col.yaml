@@ -1,0 +1,30 @@
+authority: Departamento Administrativo Nacional de Estadística (DANE)
+producer: Departamento Administrativo Nacional de Estadística (DANE)
+host: government
+licence: null
+licence_url: null
+url: https://geoportal.dane.gov.co/servicios/descarga-y-metadatos/datos-geoestadisticos/
+# MGN 2025 and the 2025 veredas reference layer; the veredas file is dated 2026-10-01.
+valid_from: 2026-10-01
+langs: [es]
+fetch: file
+layer: https://geoportal.dane.gov.co/descargas/veredas/gpkg_NRVeredas_2025.zip
+# Veredas are rural; the MGN class layer adds each cabecera and its centros poblados.
+append:
+  - layer: https://geoportal.dane.gov.co/descargas/mgn_2025/MGN2025_TEM_CLASE_(Geopackage).zip
+    where: clas_ccdgo IN ('1', '2')
+levels:
+  1:
+    code: dpto_ccdgo
+    names:
+      layer: https://geoportal.dane.gov.co/descargas/mgn_2025/MGN2025_DPTO_POLITICO.zip
+      name: dpto_cnmbr
+  # The veredas layer names one Colón vereda's municipio Sibundoy.
+  2:
+    code: mpio_cdpmp
+    names:
+      layer: https://geoportal.dane.gov.co/descargas/mgn_2025/MGN2025_ADM_MPIO_GRAFICO_(Geopackage).zip
+      name: mpio_cnmbr
+  3:
+    code: coalesce(vrda_ccnct, clas_ccnct)
+    name: "coalesce(vrda_cnmbr, CASE clas_ccdgo WHEN '1' THEN 'CABECERA MUNICIPAL' ELSE 'CENTROS POBLADOS' END)"

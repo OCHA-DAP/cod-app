@@ -1,0 +1,13 @@
+authority: Environmental Protection Agency (EPA)
+producer: Environmental Protection Agency (EPA)
+host: ArcGIS Online
+licence: null
+licence_url: null
+url: https://epaguyana.maps.arcgis.com
+# Layer last edited 2024-11-04.
+valid_from: 2024-11-04
+langs: [en]
+fetch: arcgis
+layer: https://services5.arcgis.com/Zhyp002MmHr1lYMW/arcgis/rest/services/Guyana_Environmental_Assessment_Tool_Baselayers/FeatureServer/1
+levels:
+  1: {code: "CAST(REG__NO_ AS VARCHAR)", name: MIN_REG_NA}

@@ -1,0 +1,23 @@
+authority: National Planning Council (NPC)
+producer: National Planning Council (NPC)
+host: ArcGIS Online
+# NPC links its SDG hub sdg-en-psaqatar.opendata.arcgis.com, of the organization that owns the layer.
+endorsement: https://www.npc.qa/en/
+licence: null
+licence_url: null
+url: https://www.arcgis.com/home/item.html?id=bd7f9d93afa743f0ac87c7fe0f927082
+# Census 2020 blocks; the organisation's items credit NPC and the Planning and Statistics Authority.
+# Data last edited 2022-08-25.
+valid_from: 2022-08-25
+langs: [en, ar]
+fetch: arcgis
+layer: https://services7.arcgis.com/mffQJB8rpVa5We20/arcgis/rest/services/1__Administrative_Boundary_2020_2_WFL1/FeatureServer/3
+levels:
+  1: {code: "MUNCODE2020::VARCHAR", name: trim(MUNINAME2020_EN), name1: trim(MUNINAME2020_AR)}
+  # Zones are numbered only; zone 99, a 2.7 km² island, has no blocks.
+  2: {code: "MUNCODE2020 || '-' || lpad(ZONENO2020::VARCHAR, 2, '0')", name: "'Zone ' || ZONENO2020"}
+  # Three district numbers span two zones. Five Afjat Muaither blocks carry 650 or 816; OCHA has 644.
+  3:
+    code: "MUNCODE2020 || '-' || lpad(ZONENO2020::VARCHAR, 2, '0') || '-' || CASE trim(DISTRICTNAME2020_EN) WHEN 'Afjat Muaither' THEN '644' ELSE lpad(DISTRICTNO2020::VARCHAR, 3, '0') END"
+    name: trim(DISTRICTNAME2020_EN)
+    name1: trim(DISTRICTNAME2020_AR)

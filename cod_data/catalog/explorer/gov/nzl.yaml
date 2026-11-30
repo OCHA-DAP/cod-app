@@ -1,0 +1,18 @@
+authority: Stats NZ
+producer: Stats NZ
+host: ArcGIS Online
+# Stats NZ Datafinder links its ArcGIS Online organization statsnz.maps.arcgis.com, which owns the layer.
+endorsement: https://datafinder.stats.govt.nz/
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+url: https://services2.arcgis.com/vKb0s8tBIA3bdocZ/ArcGIS/rest/services/Meshblock_Higher_Geographies_2026/FeatureServer
+valid_from: 2026-01-01
+langs: [en]
+fetch: arcgis
+layer: https://services2.arcgis.com/vKb0s8tBIA3bdocZ/ArcGIS/rest/services/Meshblock_Higher_Geographies_2026/FeatureServer/0
+# Territorial authorities straddle regions, so each is split by region. TA 999 is sea outside any TA.
+where: TA2026_V1_00 <> '999'
+levels:
+  1: {code: REGC2025_V1_00, name: REGC2025_V1_00_NAME}
+  2: {code: "REGC2025_V1_00 || TA2026_V1_00", name: TA2026_V1_00_NAME}
+  3: {code: "REGC2025_V1_00 || WARD2026_V1_00", name: WARD2026_V1_00_NAME}

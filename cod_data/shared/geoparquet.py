@@ -9,6 +9,14 @@ TABLE_OPTIONS = "(FORMAT PARQUET, COMPRESSION ZSTD, COMPRESSION_LEVEL 15)"
 GEO_OPTIONS = (
     "(FORMAT PARQUET, COMPRESSION ZSTD, COMPRESSION_LEVEL 15, GEOPARQUET_VERSION V2)"
 )
+# geoparquet-io writes as served: no Hilbert sort, no geometry repair.
+GPIO_OPTIONS = {
+    "compression": "ZSTD",
+    "compression_level": 15,
+    "geoparquet_version": "2.0",
+    "skip_hilbert": True,
+    "repair_geometry": False,
+}
 WORLD = "ST_MakeEnvelope(-180, -90, 180, 90)"
 # Spatial order lets a reader skip row groups outside its area.
 HILBERT = f"ST_Hilbert(geometry, ST_Extent({WORLD}))"

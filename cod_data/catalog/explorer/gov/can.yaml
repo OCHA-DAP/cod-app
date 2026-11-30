@@ -1,0 +1,19 @@
+authority: Statistics Canada
+producer: Statistics Canada
+host: government
+licence: Open Government Licence - Canada
+licence_url: https://open.canada.ca/en/open-government-licence-canada
+url: https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Digital_boundary_files/MapServer
+valid_from: 2021-01-01
+langs: [en, fr]
+fetch: arcgis
+layer: https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Digital_boundary_files/MapServer/9
+# Subdivision codes start with the province (2) and division (4) codes.
+levels:
+  1:
+    code: PRUID
+    names: {layer: https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Digital_boundary_files/MapServer/0, name: PRENAME}
+  2:
+    code: substr(CSDUID, 1, 4)
+    names: {layer: https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Digital_boundary_files/MapServer/4, name: CDNAME}
+  3: {code: CSDUID, name: CSDNAME}

@@ -1,10 +1,9 @@
-import csv
 import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from cod_data.shared import http
+from cod_data.shared import csvfile, http
 
 # Load .env if present (for local development)
 dotenv = Path(__file__).parents[2] / ".env"
@@ -114,8 +113,7 @@ if not records:
 all_cols = sorted({k for r in records for k in r} - {"country_iso3"})
 fieldnames = ["country_iso3"] + all_cols
 
-with open(OUTPUT, "w", newline="", encoding="utf-8-sig") as f:
-    writer = csv.DictWriter(f, fieldnames=fieldnames)
+with csvfile.writer(OUTPUT, fieldnames) as writer:
     writer.writeheader()
     writer.writerows(records)
 

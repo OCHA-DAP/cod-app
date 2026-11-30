@@ -1,0 +1,17 @@
+authority: GRID3 (CIESIN, Columbia University)
+producer: GRID3 (CIESIN, Columbia University)
+host: GRID3
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+url: https://data.grid3.org/datasets/34f7364d425e43308f1d0b81a4c00694
+valid_from: 2026-09-29
+langs: [fr]
+fetch: arcgis
+layer: https://services3.arcgis.com/BU6Aadhn6tbBEdyk/arcgis/rest/services/GRID3_COD_health_areas_v9_0/FeatureServer/0
+# Health antennes group a province's health zones and carry no code of their own.
+# 12 health areas have no DHIS2 uid and take their GRID3 id.
+levels:
+  1: {code: prov_uid, name: province}
+  2: {code: "prov_uid || '-' || antenne", name: antenne}
+  3: {code: zs_uid, name: zonesante}
+  4: {code: "coalesce(nullif(as_uid, ''), grid3id)", name: airesante}

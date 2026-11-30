@@ -1,0 +1,17 @@
+authority: Government of Jamaica
+# Named by the layer title; no SDC page linking to the layer has been found.
+producer: Social Development Commission (SDC)
+host: ArcGIS Online
+licence: null
+licence_url: null
+url: https://www.arcgis.com/home/item.html?id=f39e3fca6cdf479f992be4ce4fbfea7c
+# Item in the "Government of Jamaica" ArcGIS Online organization, saved 2024-11-17.
+valid_from: 2024-11-17
+langs: [en]
+fetch: arcgis
+layer: https://services6.arcgis.com/3R3y1KXaPJ9BFnsU/arcgis/rest/services/Jamaica_Parishes_SDC_Communities/FeatureServer/1
+levels:
+  # The layer serves no codes, so each level's code is its names joined.
+  1: {code: trim(Parish), name: trim(Parish)}
+  2: {code: trim(Parish) || '|' || trim(Dev_Area), name: trim(Dev_Area)}
+  3: {code: trim(Parish) || '|' || trim(Dev_Area) || '|' || trim(Community), name: trim(Community)}

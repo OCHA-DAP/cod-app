@@ -1,0 +1,13 @@
+authority: Gouvernement de la Nouvelle-Calédonie
+producer: Direction des Infrastructures, de la Topographie et des Transports Terrestres
+host: government
+licence: Licence Ouverte v2.0
+licence_url: https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf
+url: https://sig-public.gouv.nc/plateforme_telechargement/BDADMINNC.zip
+valid_from: 2017-08-01
+langs: [fr]
+fetch: file
+layer: https://sig-public.gouv.nc/plateforme_telechargement/BDADMINNC.zip#CLIP_PROVINCE_MARITIME
+# Provinces only: Poya's commune lies in two provinces, and the maritime communes carry no code.
+levels:
+  1: {code: nom_fichier, name: nom}

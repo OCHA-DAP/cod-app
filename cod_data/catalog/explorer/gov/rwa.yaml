@@ -1,0 +1,15 @@
+authority: National Institute of Statistics of Rwanda
+producer: National Institute of Statistics of Rwanda
+host: ArcGIS Online
+licence: null
+licence_url: null
+url: https://services5.arcgis.com/deNm5epdmeZgcm16/arcgis/rest/services
+valid_from: 2022-01-01
+langs: [rw]
+fetch: arcgis
+layer: https://services5.arcgis.com/deNm5epdmeZgcm16/arcgis/rest/services/Cell_Boundary_2022_/FeatureServer/2
+levels:
+  1: {code: province_id, name: province}
+  2: {code: district_id, name: district}
+  3: {code: sector_id, name: sector}
+  4: {code: cell_id, name: cell}

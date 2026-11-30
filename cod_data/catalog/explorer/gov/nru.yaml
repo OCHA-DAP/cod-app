@@ -1,0 +1,12 @@
+authority: Pacific Community (SPC) Statistics for Development Division
+producer: Pacific Community (SPC) Statistics for Development Division
+host: Pacific Data Hub
+licence: Creative Commons Attribution
+licence_url: http://www.opendefinition.org/licenses/cc-by
+url: https://pacificdata.org/data/dataset/2011_nru_phc_admin_boundaries
+valid_from: 2011-01-01
+langs: [na]
+fetch: browser
+layer: https://pacificdata.org/data/dataset/cbdfa893-5c44-440e-a4bb-415ba7781732/resource/4b86c617-cbdc-4b34-a47b-ad80ef3b8a52/download/2011_phc_nru_did_4326.geojson
+levels:
+  1: {code: did, name: d_name}

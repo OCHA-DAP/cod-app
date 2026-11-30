@@ -17,6 +17,7 @@ from cod_data.catalog.common import (
     PARTNERS,
     TILE_MAX_ZOOM,
     connect,
+    path_of,
     tile_parquet,
     write_yaml,
 )
@@ -229,6 +230,27 @@ def staged_digest(folder: Path) -> str:
     return h.hexdigest()
 
 
+def source_labels(
+    con: duckdb.DuckDBPyConnection, picks: dict[str, str]
+) -> dict[str, str]:
+    """iso3 -> its pick's attribution: the partner, or for gov the producer via its publisher."""
+    gov = {
+        iso3: producer
+        if not publisher or publisher == producer
+        else f"{producer}, via {publisher}"
+        for iso3, producer, publisher in con.execute(
+            f"SELECT iso3, producer, publisher FROM '{path_of('source_metadata')}' WHERE source = 'gov'"
+        ).fetchall()
+    }
+    return {
+        iso3: gov.get(iso3)
+        if pick == "gov"
+        else PARTNERS.get(pick, {}).get("provider", pick)
+        for iso3, pick in picks.items()
+        if pick
+    }
+
+
 def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
     src = BUILD / ADM0
     work = src / "iso3"
@@ -236,6 +258,7 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
     picks = dict(
         con.execute(f"SELECT iso3, selected_source FROM {DECISIONS}").fetchall()
     )
+    labels = source_labels(con, picks)
     names = dict(
         con.execute(
             f"SELECT adm0_pcode, any_value(adm0_name) FROM '{src}/adm1_polygons.parquet' GROUP BY 1"
@@ -272,7 +295,7 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
         for (n, geom), parquet in parquets.items():
             tile(con, parquet, name(n, geom))
         pick = picks.get(iso3)
-        label = PARTNERS.get(pick, {}).get("provider") if pick else None
+        label = labels.get(iso3)
         source = f" Source: {label}." if label else ""
         write_yaml(
             folder / ".portolan" / "metadata.yaml",
@@ -296,6 +319,7 @@ def stage_source(con: duckdb.DuckDBPyConnection, notes: str) -> None:
     picks = dict(
         con.execute(f"SELECT iso3, selected_source FROM {DECISIONS}").fetchall()
     )
+    labels = source_labels(con, picks)
     built = {
         p.name.upper()
         for p in work.glob("*/")
@@ -321,7 +345,7 @@ def stage_source(con: duckdb.DuckDBPyConnection, notes: str) -> None:
                 shutil.copyfile(work / key / f"source_{tier}.parquet", out)
             staged[f"source/{iso3}"] = digest
             STAGED.write_text(json.dumps(staged, indent=1, sort_keys=True) + "\n")
-        label = PARTNERS.get(src, {}).get("provider", src)
+        label = labels.get(iso3, src)
         write_yaml(
             folder / ".portolan" / "metadata.yaml",
             {

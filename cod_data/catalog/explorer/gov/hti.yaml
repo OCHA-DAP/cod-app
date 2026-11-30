@@ -1,0 +1,22 @@
+authority: Centre National de l'Information Géo-Spatiale (CNIGS)
+producer: Centre National de l'Information Géo-Spatiale (CNIGS)
+host: HaitiData (haitidata.org)
+# CNIGS links haitidata.org, which serves the layer, from its HaitiData page.
+endorsement: https://cnigs.ht/site/haitidata
+licence: null
+licence_url: null
+url: https://haitidata.org/
+# The layer is undated; this is the date it was fetched.
+valid_from: 2026-11-29
+langs: [fr]
+fetch: file
+layer: "https://haitidata.org/geoserver/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=donnees_administratives:limite_sect_communale&outputFormat=application/json&srsName=EPSG:4326"
+levels:
+  1: {code: id_depart, name: nom_depart}
+  # One Bainet piece carries Jacmel's arrondissement; the commune code prefix holds the right one.
+  2: {code: "left(id_comm, 3)", name: "CASE id_comm WHEN '0221' THEN 'Bainet' ELSE nom_arrond END"}
+  3: {code: id_comm, name: nom_comm}
+  # The layer codes 9ème des Crochus as 0131-02; OCHA's CNIGS edition has 0131-09.
+  4:
+    code: "CASE nom_seccom WHEN '9ème des Crochus' THEN '0131-09' ELSE id_seccomm END"
+    name: "CASE id_seccomm WHEN '0821-04' THEN '4e Mandou' ELSE nom_seccom END"

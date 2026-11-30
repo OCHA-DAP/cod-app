@@ -61,7 +61,6 @@ CODE = [
         for f in ("build.py", "conform.py", "config.py", "adm0.py", "extend.py")
     ),
     Path(__file__).parents[1] / "common.py",
-    Path(__file__).parents[1] / "explorer" / "eurogeographics.py",
     Path(__file__).parents[2] / "shared" / "geoparquet.py",
 ]
 
@@ -419,11 +418,14 @@ def valid_from(source: str | None, iso3: str) -> str:
 
 
 def row_digests(con: duckdb.DuckDBPyConnection, rel: str, key: str) -> dict[str, str]:
-    """md5 per key value over its rows' md5s, geometry as WKB, in one pass."""
+    """md5 per key value over its rows' md5s, geometry as WKB, in one pass. hover_id is
+    left out since it renumbers every location after one that is added or removed."""
     rows = con.execute(f"""
         SELECT k, md5(string_agg(h, '' ORDER BY h)) FROM (
-            SELECT {key} AS k, md5(t::VARCHAR) AS h
-            FROM (SELECT * REPLACE (hex(ST_AsWKB(geometry)) AS geometry) FROM {rel}) t
+            SELECT {key} AS k, md5(t::VARCHAR) AS h FROM (
+                SELECT COLUMNS(lambda c: c <> 'hover_id')
+                FROM (SELECT * REPLACE (hex(ST_AsWKB(geometry)) AS geometry) FROM {rel})
+            ) t
         ) GROUP BY k
     """).fetchall()
     return dict(rows)

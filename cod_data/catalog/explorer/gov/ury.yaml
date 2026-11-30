@@ -1,0 +1,15 @@
+authority: Instituto Nacional de Estadística (INE)
+producer: Instituto Nacional de Estadística (INE)
+host: government
+licence: Uso libre citando como fuente al INE
+licence_url: null
+url: https://www.gub.uy/instituto-nacional-estadistica/politicas-y-gestion/unidades-geostadisticas
+# Census 2023 sections; the archive's files are dated 2025-02-28.
+valid_from: 2025-02-28
+langs: [es]
+fetch: file
+layer: "https://www5.ine.gub.uy/documents/CENSO%202023/Cartografia/Vectoriales/Unidades%20Geoestadisticas%20Censo%202023.zip#sc_23_pg"
+levels:
+  1: {code: DEPTO, name: NOMDEPTO}
+  # Census sections are numbered within each department and carry no names.
+  2: {code: CODSECC, name: SECC}

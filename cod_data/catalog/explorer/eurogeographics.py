@@ -1,5 +1,5 @@
-"""EuroGeographics admin 1-4 boundaries: EuroRegionalMap (ERM_DIR) per country, EuroGlobalMap
-(EGM_DIR) for BIH, GRL and SRB, each ingested from its GeoPackage and dissolved per level."""
+"""EuroGeographics admin 1-4 boundaries for the gov source: EuroRegionalMap (ERM_DIR) per country,
+EuroGlobalMap (EGM_DIR) for BGR, BIH, GRL, HUN, ROU and SRB, each ingested from its GeoPackage into CACHE."""
 
 import json
 import os
@@ -14,8 +14,7 @@ from typing import NamedTuple
 import duckdb
 
 from cod_data.catalog.common import connect, path_of
-from cod_data.catalog.explorer.boundaries import write_boundary
-from cod_data.catalog.explorer.dissolve import check_all, dissolved, quote, rows
+from cod_data.catalog.explorer.dissolve import quote, rows
 from cod_data.catalog.global_build import extend
 from cod_data.catalog.global_build.extend import clean_layer
 from cod_data.shared.geoparquet import write_geoparquet
@@ -52,7 +51,7 @@ class Product(NamedTuple):
     skip: dict[str, set[int]]
     merge: dict[str, str]
     split: dict[str, dict[str, tuple[str, str]]]
-    extra: dict[str, tuple[str, str]]
+    extra: dict[str, tuple[str, ...]]
     agencies: Callable[[Path, list[str]], list[str]]
     only: set[str] | None
 
@@ -73,8 +72,12 @@ def _erm_agencies(root: Path, iccs: list[str]) -> list[str]:
 # Copyright holder per ICC, from the EGM User Guide.
 _EGM_AGENCIES = {
     "BA": "Federal Administration for Geodetic and Real Property Affairs",
+    "BG": "Cadastre Agency, MRDPW",
     "GL": "Kort og Matrikelstyrelsen",
+    "HU": "Földmérési és Távérzékelési Intézet",
+    "RO": "CNGCFT (National Center of Geodesie, Cartography, Fotogrametry and Remote Sensing)",
     "RS": "Republički geodetski zavod",
+    "KS": "Kosovo Cadastral Agency",
 }
 
 ERM = Product(
@@ -120,12 +123,13 @@ EGM = Product(
     taa_coastal=5,
     # RS: USE 2 codes only Vojvodina and Kosovo, USE 4 only a few cities.
     skip={"RS": {2, 4}},
-    merge={"ND": "GB"},
+    # Kosovo's municipalities, as administered, sit in the SRB location.
+    merge={"ND": "GB", "KS": "RS"},
     split={},
-    # Serbia is only in the option layers; optionRS keeps Kosovo within Serbia.
-    extra={"RS": ("PolbndA_optionRS", "EBM_NAM_optionRS")},
+    # Serbia is only in the option layers (polygons, then names); optionKS draws Kosovo apart.
+    extra={"RS": ("PolbndA_optionKS", "EBM_NAM_optionRS", "EBM_NAM_optionKS")},
     agencies=lambda _root, iccs: [_EGM_AGENCIES[i] for i in iccs if i in _EGM_AGENCIES],
-    only={"BA", "GL", "RS"},
+    only={"BA", "BG", "GL", "HU", "RO", "RS"},
 )
 
 
@@ -140,8 +144,8 @@ def _load(con: duckdb.DuckDBPyConnection, product: Product, gpkg: Path) -> None:
     """Load the kept PolbndA pieces as `k` and split EBM_NAM names as `nam`."""
     merge = " ".join(f"WHEN '{a}' THEN '{b}'" for a, b in product.merge.items())
     langs = " ".join(f"WHEN '{a}' THEN '{b}'" for a, b in LANGS.items())
-    polys = ["PolbndA", *(p for p, _ in product.extra.values())]
-    names = ["EBM_NAM", *(n for _, n in product.extra.values())]
+    polys = ["PolbndA", *(p for p, *_ in product.extra.values())]
+    names = ["EBM_NAM", *(n for _, *ns in product.extra.values() for n in ns)]
 
     def read(layers: list[str]) -> str:
         return " UNION ALL BY NAME ".join(
@@ -461,14 +465,6 @@ def main() -> None:
         ingest(product, iso3)
     if both := rows(CACHE, [ERM.src]).keys() & rows(CACHE, [EGM.src]).keys():
         sys.exit(f"EGM locations also in ERM: {sorted(both)}")
-    found = rows(CACHE, [ERM.src, EGM.src])
-    sources = [found[k] for k in sorted(found)]
-    check_all(sources)
-    for level in LEVELS:
-        write_boundary(
-            dissolved(sources, level, "lang, lang1, lang2, lang3, src_name, src_date"),
-            f"eurogeographics_adm{level}",
-        )
 
 
 if __name__ == "__main__":

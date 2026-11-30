@@ -1,0 +1,14 @@
+authority: Pacific Community (SPC) Statistics for Development Division
+producer: Pacific Community (SPC) Statistics for Development Division
+host: Pacific Data Hub
+licence: Creative Commons Attribution
+licence_url: http://www.opendefinition.org/licenses/cc-by
+url: https://pacificdata.org/data/dataset/2009_slb_phc_admin_boundaries
+valid_from: 2009-01-01
+langs: [en]
+fetch: browser
+layer: https://pacificdata.org/data/dataset/e8be9308-8edc-4bfb-b6a9-0dd5588efc98/resource/5af441a0-aafa-4876-93d3-4fb397542249/download/2009_phc_slb_wid_4326.geojson
+levels:
+  1: {code: "pid", names: {layer: https://pacificdata.org/data/dataset/e8be9308-8edc-4bfb-b6a9-0dd5588efc98/resource/8b6bc4e2-17da-4ace-9a6c-7ea186e1dd42/download/2009_phc_slb_pid_4326.geojson, name: PName}}
+  2: {code: "coid", names: {layer: https://pacificdata.org/data/dataset/e8be9308-8edc-4bfb-b6a9-0dd5588efc98/resource/00bdccf0-7384-42b1-b9b2-a3f77eff2d20/download/2009_phc_slb_coid2_4326.geojson, name: coname}}
+  3: {code: WID, name: WName}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import SegmentedControl from "$lib/components/SegmentedControl.svelte";
   import LabelsToggle from "$lib/explorer/components/LabelsToggle.svelte";
+  import BasemapToggle from "$lib/explorer/components/BasemapToggle.svelte";
   import { dismiss } from "$lib/utils/dismiss";
   import { hdxDatasetUrl, hdxDownloads, type HdxDownload } from "$lib/utils/hdx";
   import { LEVELS, type CodMetadata, type Level } from "./metadata";
@@ -76,6 +77,7 @@
       {/if}
     </div>
     <LabelsToggle />
+    <BasemapToggle />
   </div>
 </header>
 

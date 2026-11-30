@@ -1,0 +1,17 @@
+authority: Public Authority for Civil Information (PACI)
+producer: Public Authority for Civil Information (PACI)
+host: Kuwait Geographic Platform (kuwait-geohub.org)
+licence: null
+licence_url: null
+url: https://kuwait-geohub.org/
+valid_from: 2023-12-12
+langs: [en, ar]
+fetch: file
+# PACI Statistics Services System areas, captured 2023-12-12. PACI's catalogue does not answer.
+layer: https://kuwait-geohub.org/shapefiles/basemap/nbhoods_paci.zip
+levels:
+  # Governorates carry only a number, named after the seat area each holds.
+  1:
+    code: GOV_NO
+    name: "CASE GOV_NO WHEN '1' THEN 'Capital' WHEN '2' THEN 'Hawalli' WHEN '3' THEN 'Ahmadi' WHEN '4' THEN 'Jahra' WHEN '5' THEN 'Farwaniya' WHEN '6' THEN 'Mubarak Al-Kabeer' END"
+  2: {code: "GOV_NO || lpad(id::VARCHAR, 3, '0')", name: NB_NAME_E, name1: NB_NAME_A}

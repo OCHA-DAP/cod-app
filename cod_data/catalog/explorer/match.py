@@ -15,6 +15,7 @@ from cod_data.catalog.common import (
     junk_filter,
     path_of,
 )
+from cod_data.catalog.explorer.gov import require_merged
 from cod_data.shared.geoparquet import TABLE_OPTIONS
 
 MATCH_DB = Path("tmp/catalog/match.duckdb")
@@ -76,6 +77,8 @@ def build_units_sql(level: int) -> list[str]:
         file = path_of(f"{src.name}_adm{level}")
         if not file.exists():
             continue
+        if src.name == "gov":
+            require_merged(level)
         where_clause = junk_filter(src, level)
         # hover_id is the map's promoteId field (adminTiles in src/lib/explorer/sources.ts).
         parts.append(

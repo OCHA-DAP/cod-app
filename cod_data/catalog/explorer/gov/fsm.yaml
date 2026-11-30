@@ -1,0 +1,13 @@
+authority: Pacific Community (SPC) Statistics for Development Division
+producer: Pacific Community (SPC) Statistics for Development Division
+host: Pacific Data Hub
+licence: Creative Commons Attribution
+licence_url: http://www.opendefinition.org/licenses/cc-by
+url: https://pacificdata.org/data/dataset/2010_fsm_phc_admin_boundaries
+valid_from: 2010-01-01
+langs: [en]
+fetch: browser
+layer: https://pacificdata.org/data/dataset/13a38fd1-79d6-442e-86a9-838f31e8b8de/resource/f5af4ad3-990d-497f-9230-b5821cd9647b/download/2010_phc_fsm_mid_4326.geojson
+levels:
+  1: {code: "mid::INT // 100", names: {layer: https://pacificdata.org/data/dataset/13a38fd1-79d6-442e-86a9-838f31e8b8de/resource/b61f4952-ec9a-446f-88d8-b30669c515b5/download/2010_phc_fsm_sid_4326.geojson, name: s_name}}
+  2: {code: mid, name: m_name}
