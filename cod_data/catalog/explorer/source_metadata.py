@@ -1,4 +1,4 @@
-"""Per-source metadata for each location (producer, publisher, licence and its terms, notice, URL, dates, pick).
+"""Per-source metadata per location (producer, publisher, licence, terms, notice, lineage condition, URL, dates, pick).
 Run after every source download; valid_from is the latest value of each source's date field."""
 
 from pathlib import Path
@@ -34,6 +34,15 @@ PARTNER_SOURCES = (
     "geoboundaries",
     "overture",
 )
+# How producer text names another partner, to follow lineage one hop through it.
+PARTNER_CITES = {
+    "ocha": r"hdx cod-ab|\bocha\b",
+    "fao": r"\bgaul\b|\bfao\b",
+    "unhcr": r"\bunhcr\b",
+    "wfp": r"\bwfp\b",
+    "unicef": r"\bunicef\b",
+    "wb": r"world bank",
+}
 
 
 # Sidecar columns the queries read, so a source with no sidecars still binds.
@@ -86,6 +95,7 @@ def main() -> None:
             raise FileNotFoundError(f"{path} missing: run the {step} step first")
     # Each location's level 1 file, current after a single-location gov build.
     gov_level1 = ", ".join(f"'{p}'" for p in level_paths(set(located()), 1))
+    cites = ", ".join(f"('{k}', '{v}')" for k, v in PARTNER_CITES.items())
     con = connect()
     multi = con.execute(f"""
         SELECT iso3 FROM read_parquet('{path_of("ocha_adm1")}')
@@ -215,11 +225,31 @@ def main() -> None:
             LEFT JOIN read_parquet('{WB_DATES}') d USING (iso3)
             JOIN partners p ON p.source = 'wb';
 
+        CREATE TABLE cites AS SELECT * FROM (VALUES {cites}) t(partner, pattern);
+        CREATE TABLE lineage AS
+            SELECT m.source, m.iso3,
+                lower(concat_ws(' ', any_value(m.producer), string_agg(q.producer, ' '))) AS text
+            FROM metadata m
+            LEFT JOIN cites c ON c.partner <> m.source
+                AND regexp_matches(lower(coalesce(m.producer, '')), c.pattern)
+            LEFT JOIN metadata q ON q.source = c.partner AND q.iso3 = m.iso3
+            GROUP BY m.source, m.iso3;
+        CREATE TABLE conditions AS
+            SELECT l.source, l.iso3,
+                string_agg(r.condition, '; ' ORDER BY r.rank) AS licence_condition
+            FROM lineage l
+            JOIN (
+                SELECT row_number() OVER () AS rank, *
+                FROM read_csv('{RAW_DIR / "lineage.csv"}', header = true, all_varchar = true)
+            ) r ON regexp_matches(l.text, r.pattern)
+            GROUP BY l.source, l.iso3;
+
         -- UNHCR fills unknown dates with spreadsheet placeholders (1899-12-30, 1900-01-01).
         COPY (
             SELECT m.source, m.iso3, m.producer, m.publisher, m.licence,
                 coalesce(g.licence_url, t.licence_url) AS licence_url,
-                CASE WHEN g.agency THEN g.notice ELSE l.notice END AS notice, m.url,
+                CASE WHEN g.agency THEN g.notice ELSE l.notice END AS notice,
+                k.licence_condition, m.url,
                 CASE WHEN m.valid_from > DATE '1900-01-01' THEN m.valid_from END AS valid_from,
                 CASE WHEN m.updated > DATE '1900-01-01' THEN m.updated END AS updated,
                 coalesce(d.selected_source = m.source, false) AS picked,
@@ -229,6 +259,7 @@ def main() -> None:
             LEFT JOIN read_csv('{RAW_DIR / "licence_terms.csv"}', header = true, all_varchar = true) t
                 USING (licence)
             LEFT JOIN licences l ON l.source = m.source
+            LEFT JOIN conditions k ON k.source = m.source AND k.iso3 = m.iso3
             LEFT JOIN gov_sidecars g ON m.source = 'gov' AND g.iso3 = m.iso3
             LEFT JOIN {DECISIONS} d ON d.iso3 = m.iso3
             ORDER BY m.source, m.iso3
