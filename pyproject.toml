@@ -11,7 +11,7 @@ dependencies = [
     "python-dotenv>=1.2.4",
     "pyyaml>=6.0.4",
     "tenacity>=9.2.1",
-    "topo-tools>=0.26.3",
+    "topo-tools>=0.26.4",
     "truststore>=0.10.5",
     "tylertoo>=0.8.0",
 ]

@@ -10,6 +10,7 @@ from cod_data.catalog.global_build.config import (
     EXPLORER,
     FULL_COVER,
     PRIMARY_NAME1,
+    TITLE_CASE,
 )
 
 
@@ -121,6 +122,9 @@ def units(source: str, n: int, iso3: str) -> str:
     if iso3 in PRIMARY_NAME1:
         name, alt_cols[0] = alt_cols[0], name
         langs[0], langs[1] = langs[1], langs[0]
+    name = f"nullif(trim({_sql(name, n)}::VARCHAR), '')"
+    if n in TITLE_CASE.get((iso3, source), ()):
+        name = f"name_title({name})"
     alts = [f"{_sql(a, n)}::VARCHAR AS name{i}" for i, a in enumerate(alt_cols, 1)]
     alts += [f"NULL::VARCHAR AS name{i}" for i in range(len(alt_cols) + 1, 4)]
     lang = ", ".join(
@@ -135,7 +139,7 @@ def units(source: str, n: int, iso3: str) -> str:
         parent = f"concat_ws('/', {', '.join(path[:-1])})" if n > 1 else parent
     return f"""
         SELECT {uid} AS id, {parent} AS parent,
-            nullif(trim({_sql(name, n)}::VARCHAR), '') AS name, {", ".join(alts)},
+            {name} AS name, {", ".join(alts)},
             {f"NOT ({junk})" if junk else "false"} AS filler, {c.part}::VARCHAR AS part,
             nullif(trim({_sql(c.srcid, n)}::VARCHAR), '') AS srcid,
             nullif(trim({_sql(c.type, n)}::VARCHAR), '') AS type, {lang}, geometry
