@@ -34,15 +34,6 @@ PARTNER_SOURCES = (
     "geoboundaries",
     "overture",
 )
-# How producer text names another partner, to follow lineage one hop through it.
-PARTNER_CITES = {
-    "ocha": r"hdx cod-ab|\bocha\b",
-    "fao": r"\bgaul\b|\bfao\b",
-    "unhcr": r"\bunhcr\b",
-    "wfp": r"\bwfp\b",
-    "unicef": r"\bunicef\b",
-    "wb": r"world bank",
-}
 
 
 # Sidecar columns the queries read, so a source with no sidecars still binds.
@@ -95,7 +86,6 @@ def main() -> None:
             raise FileNotFoundError(f"{path} missing: run the {step} step first")
     # Each location's level 1 file, current after a single-location gov build.
     gov_level1 = ", ".join(f"'{p}'" for p in level_paths(set(located()), 1))
-    cites = ", ".join(f"('{k}', '{v}')" for k, v in PARTNER_CITES.items())
     con = connect()
     multi = con.execute(f"""
         SELECT iso3 FROM read_parquet('{path_of("ocha_adm1")}')
@@ -225,24 +215,15 @@ def main() -> None:
             LEFT JOIN read_parquet('{WB_DATES}') d USING (iso3)
             JOIN partners p ON p.source = 'wb';
 
-        CREATE TABLE cites AS SELECT * FROM (VALUES {cites}) t(partner, pattern);
-        CREATE TABLE lineage AS
-            SELECT m.source, m.iso3,
-                lower(concat_ws(' ', any_value(m.producer), string_agg(q.producer, ' '))) AS text
-            FROM metadata m
-            LEFT JOIN cites c ON c.partner <> m.source
-                AND regexp_matches(lower(coalesce(m.producer, '')), c.pattern)
-            LEFT JOIN metadata q ON q.source = c.partner AND q.iso3 = m.iso3
-            GROUP BY m.source, m.iso3;
         CREATE TABLE conditions AS
-            SELECT l.source, l.iso3,
+            SELECT m.source, m.iso3,
                 string_agg(r.condition, '; ' ORDER BY r.rank) AS licence_condition
-            FROM lineage l
+            FROM metadata m
             JOIN (
                 SELECT row_number() OVER () AS rank, *
                 FROM read_csv('{RAW_DIR / "lineage.csv"}', header = true, all_varchar = true)
-            ) r ON regexp_matches(l.text, r.pattern)
-            GROUP BY l.source, l.iso3;
+            ) r ON regexp_matches(lower(m.producer), r.pattern)
+            GROUP BY m.source, m.iso3;
 
         -- UNHCR fills unknown dates with spreadsheet placeholders (1899-12-30, 1900-01-01).
         COPY (
