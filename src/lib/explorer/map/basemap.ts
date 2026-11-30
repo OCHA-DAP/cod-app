@@ -50,10 +50,12 @@ function apply(map: maplibregl.Map, b: Basemap): void {
 // Paint each overlay layer had on the map basemap, restored when imagery is turned off.
 const mapPaint = new WeakMap<maplibregl.Map, Map<string, Record<string, unknown>>>();
 
+type PaintKey = Parameters<maplibregl.Map["getPaintProperty"]>[1];
+
 // Sets a value only when it differs, so the styledata event this fires settles.
-function setPaint(map: maplibregl.Map, id: string, key: string, value: unknown): void {
+function setPaint(map: maplibregl.Map, id: string, key: PaintKey, value: unknown): void {
   if (JSON.stringify(map.getPaintProperty(id, key)) !== JSON.stringify(value))
-    map.setPaintProperty(id, key, value);
+    map.setPaintProperty(id, key, value as Parameters<maplibregl.Map["setPaintProperty"]>[2]);
 }
 
 function applyOverlay(map: maplibregl.Map, satellite: boolean): void {
@@ -68,10 +70,12 @@ function applyOverlay(map: maplibregl.Map, satellite: boolean): void {
     if (!saved.has(id))
       saved.set(
         id,
-        Object.fromEntries(Object.keys(paint).map((k) => [k, map.getPaintProperty(id, k)])),
+        Object.fromEntries(
+          (Object.keys(paint) as PaintKey[]).map((k) => [k, map.getPaintProperty(id, k)]),
+        ),
       );
     for (const [k, v] of Object.entries(satellite ? paint : saved.get(id)!))
-      setPaint(map, id, k, v);
+      setPaint(map, id, k as PaintKey, v);
   }
 }
 
