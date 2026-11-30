@@ -2,6 +2,7 @@
   import { downloadBlob } from "$lib/utils/download";
   import { sourceComparisonCsv } from "$lib/explorer/parquet/comparisonCsv";
   import { allLocations } from "$lib/explorer/map/store";
+  import { getDecision } from "$lib/explorer/decisions";
   import LabelsToggle from "./LabelsToggle.svelte";
   import BasemapToggle from "$lib/explorer/components/BasemapToggle.svelte";
   import StatsComparisonTable from "./StatsComparisonTable.svelte";
@@ -13,6 +14,7 @@
   }
 
   let { iso3 }: Props = $props();
+  const rationale = $derived(iso3 ? (getDecision(iso3)?.rationale ?? "") : "");
   let downloading = $state(false);
 
   async function downloadComparison() {
@@ -51,6 +53,9 @@
       {/if}
     </div>
   </div>
+  {#if rationale}
+    <p class="rationale">{rationale}</p>
+  {/if}
   {#if iso3}
     <StatsComparisonTable {iso3} />
   {:else if $allLocations}
@@ -97,6 +102,13 @@
     font-weight: 600;
     color: var(--cd-grey--900);
     flex-shrink: 0;
+  }
+
+  .rationale {
+    margin: -4px 0 10px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--cd-grey--700);
   }
 
   .header-controls {
