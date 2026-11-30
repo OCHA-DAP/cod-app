@@ -23,7 +23,7 @@ ETH,ocha,true,OCHA updated in 2026
 PSE,ocha,true,WFP has more detailed data than others
 PAK,wfp,false,OCHA is known to be needing an update
 LBN,ocha,true,"Mostly same sources, defaulting to OCHA"
-TUR,overture,true,"Mostly same sources, defaulting to OCHA"
+TUR,ocha,true,"Mostly same sources, defaulting to OCHA"
 ERI,ocha,true,"Mostly same sources, defaulting to OCHA"
 SEN,ocha,false,OCHA has ADM3
 KEN,ocha,false,"Mostly same sources, defaulting to OCHA"
@@ -39,9 +39,9 @@ MDG,ocha,false,OCHA will be updating in 2026
 PER,ocha,false,"All similar sources, defaulting to OCHA"
 PHL,ocha,false,"Mostly same sources, defaulting to OCHA"
 KGZ,ocha,false,OCHA needs data cleaning on ADM2-3 to fill in city gaps
-GEO,overture,false,"OCHA best for areas it covers, but ADM2 has gaps"
+GEO,ocha,false,"OCHA best for areas it covers, but ADM2 has gaps"
 TJK,wfp,false,"WFP, but ADM1 seems to have 5, not 4 units"
-IRN,overture,false,"Mostly same sources (OSM), defaulting to OCHA"
+IRN,ocha,false,"Mostly same sources (OSM), defaulting to OCHA"
 MEX,ocha,false,OCHA has govt source matching Mapbox
 BRB,overture,false,"UNHCR uses GADM, find a better source"
 KAZ,fao,false,FAO closly matches Mapbox

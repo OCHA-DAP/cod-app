@@ -5,14 +5,14 @@ CMR,ocha,true,"sources all similar, defaulting to OCHA"
 CAF,ocha,true,OCHA updated in 2026
 TCD,ocha,true,"OCHA updated in 2025, but names need cleaning"
 COL,ocha,true,OCHA will be updating in 2026
-COD,ocha,true,OCHA updated in 2026
+COD,ocha,false,OCHA updated in 2026
 HTI,ocha,true,"Mostly same sources, defaulting to OCHA"
 MLI,ocha,true,OCHA updated in 2026
-MOZ,gov,false,OCHA updated in 2026
+MOZ,ocha,true,OCHA updated in 2026
 MMR,ocha,true,"Mostly same sources, defaulting to OCHA"
 NER,ocha,true,"Mostly same sources, defaulting to OCHA"
 NGA,ocha,true,"Mostly same sources, defaulting to OCHA"
-SOM,ocha,true,"OCHA selected based on CO presence, but verify data differences"
+SOM,ocha,false,"OCHA selected based on CO presence, but verify data differences"
 SSD,ocha,true,OCHA will be updating in 2026
 SDN,ocha,true,"Mostly same sources, defaulting to OCHA"
 SYR,ocha,true,OCHA will be updating in 2026
@@ -21,14 +21,14 @@ VEN,ocha,true,OCHA updated in 2026
 YEM,ocha,true,"OCHA will be updating in 2026, current ADM3 not recognized by govt"
 ETH,ocha,true,OCHA updated in 2026
 PSE,ocha,true,WFP has more detailed data than others
-PAK,wfp,true,OCHA is known to be needing an update
+PAK,wfp,false,OCHA is known to be needing an update
 LBN,ocha,true,"Mostly same sources, defaulting to OCHA"
-TUR,overture,true,Overture provides the most detailed admin boundaries
+TUR,ocha,true,"Mostly same sources, defaulting to OCHA"
 ERI,ocha,true,"Mostly same sources, defaulting to OCHA"
-SEN,ocha,true,OCHA has ADM3
-KEN,ocha,true,"Mostly same sources, defaulting to OCHA"
-EGY,wfp,true,WFP identified as best positioned to provide data
-JOR,wfp,true,WFP has the most detailed source
+SEN,ocha,false,OCHA has ADM3
+KEN,ocha,false,"Mostly same sources, defaulting to OCHA"
+EGY,wfp,false,WFP identified as best positioned to provide data
+JOR,wfp,false,"WFP sources SALB, but has ADM3"
 PAN,ocha,false,"OCHA for levels, UNHCR for precision"
 THA,ocha,false,OCHA has most admin levels
 SLV,ocha,false,"OCHA for admin levels, UNHCR for precision"
@@ -39,9 +39,9 @@ MDG,ocha,false,OCHA will be updating in 2026
 PER,ocha,false,"All similar sources, defaulting to OCHA"
 PHL,ocha,false,"Mostly same sources, defaulting to OCHA"
 KGZ,ocha,false,OCHA needs data cleaning on ADM2-3 to fill in city gaps
-GEO,overture,false,"OCHA best for areas it covers, but ADM2 has gaps"
+GEO,ocha,false,"OCHA best for areas it covers, but ADM2 has gaps"
 TJK,wfp,false,"WFP, but ADM1 seems to have 5, not 4 units"
-IRN,overture,false,"Mostly same sources (OSM), defaulting to OCHA"
+IRN,ocha,false,"Mostly same sources (OSM), defaulting to OCHA"
 MEX,ocha,false,OCHA has govt source matching Mapbox
 BRB,overture,false,"UNHCR uses GADM, find a better source"
 KAZ,fao,false,FAO closly matches Mapbox
@@ -88,7 +88,7 @@ CRI,ocha,false,OCHA has govt source at ADM3 matching Mapbox
 CUW,none,false,No subnational units available
 PRY,ocha,false,OCHA has admin 3 and 4
 TTO,ocha,false,"No source of good, but UNHCR matches Mapbox, drop ADM2"
-TZA,wfp,false,"WFP uses govt source, but remove lakes"
+TZA,ocha,false,"WFP uses govt source, but remove lakes"
 URY,unhcr,false,"UNHCR has a detailed govt source to ADM2, but doesn't match Mapbox"
 BGR,ocha,false,"OCHA and UNHCR has same source, default to OCHA"
 CZE,gov,true,"EuroRegionalMap, from the national mapping agency"
@@ -98,7 +98,7 @@ LVA,gov,true,"EuroRegionalMap, from the national mapping agency"
 LTU,gov,true,"EuroRegionalMap, from the national mapping agency"
 POL,gov,true,"EuroRegionalMap, from the national mapping agency"
 MDA,gov,true,"EuroRegionalMap, from the national mapping agency"
-ROU,overture,false,"OCHA and UNHCR have good sources, but ADM1 should have 42 units"
+ROU,ocha,false,"OCHA and UNHCR have good sources, but ADM1 should have 42 units"
 RWA,wfp,false,WFP matches Mapbox
 SVK,gov,true,"EuroRegionalMap, from the national mapping agency"
 TKM,wfp,false,"WFP, but it doesn't match Mapbox representation"
@@ -136,10 +136,10 @@ ASM,wfp,false,WFP only source
 AND,unhcr,false,UNHCR most detailed
 ATA,none,false,No subnational units available
 ARM,ocha,false,"Mostly same sources, defaulting to OCHA"
-AUS,gov,false,FAO closly matches ISO and Mapbox
+AUS,fao,false,FAO closly matches ISO and Mapbox
 AUT,gov,true,"EuroRegionalMap, from the national mapping agency"
 AZE,wb,false,2021 decree forms 14 economic zones
-BHR,ocha,true,"UNHCR matches ISO and Mapbox, only ADM1"
+BHR,unhcr,false,"UNHCR matches ISO and Mapbox, only ADM1"
 BLR,ocha,false,"Mostly same sources, defaulting to OCHA"
 BEL,gov,true,"EuroRegionalMap, from the national mapping agency"
 BLZ,wfp,false,WFP has highest quality source
@@ -152,7 +152,7 @@ BVT,none,false,No subnational units available
 IOT,none,false,No subnational units available
 BRN,wfp,false,WFP only source
 KHM,ocha,false,OCHA most closest follows Mapbox
-CAN,gov,false,WFP captures water correctly
+CAN,wfp,false,WFP captures water correctly
 CYM,unhcr,false,"UMHCR, but no source matches Mapbox"
 CHN,unhcr,false,UNHCR appears closely aligned to Mapbox
 HKG,none,false,No subnational units available
@@ -176,12 +176,12 @@ DEU,gov,true,"EuroRegionalMap, from the national mapping agency"
 GIB,none,false,No subnational units available
 GRL,gov,true,"EuroGlobalMap, from the national mapping agency"
 GLP,gov,true,"EuroRegionalMap, from the national mapping agency"
-GUM,gov,true,No subnational units available
+GUM,none,false,No subnational units available
 GGY,wfp,false,"WFP has most detailed source, but none match Mapbox"
 HMD,none,false,No subnational units available
 VAT,none,false,No subnational units available
 ISL,gov,true,"EuroRegionalMap, from the national mapping agency"
-IND,gov,true,FAO closly matches Mapbox
+IND,fao,false,FAO closly matches Mapbox
 IRL,gov,true,"EuroRegionalMap, from the national mapping agency"
 IMN,wfp,false,"All sources same, defaulting to WFP"
 ISR,wfp,false,"All sources same, defaulting to WFP"
@@ -198,7 +198,7 @@ MDV,ocha,false,"OCHA uses govt source, but each island is it's own ADM2"
 MLT,gov,true,"EuroRegionalMap, from the national mapping agency"
 MHL,unicef,false,"UNICEF has most units, matches ISO"
 MTQ,gov,true,"EuroRegionalMap, from the national mapping agency"
-MUS,ocha,true,"Multiple use OCHA source, default to FAO"
+MUS,fao,false,"Multiple use OCHA source, default to FAO"
 MYT,gov,true,"EuroRegionalMap, from the national mapping agency"
 FSM,unicef,false,UNICEF includes most islands
 MCO,unhcr,false,UNHCR matches Mapbox most closely
@@ -207,18 +207,18 @@ MSR,fao,false,"Mostly same source, default to FAO"
 MAR,fao,false,FAO has most detailed source
 NRU,unhcr,false,UNHCR matches Mapbox most closely
 NLD,gov,true,"EuroRegionalMap, from the national mapping agency"
-NCL,overture,false,No subnational units available
+NCL,none,false,No subnational units available
 NZL,fao,false,FAO uses govt data
 NIU,unicef,false,UNICEF only source
 NFK,none,false,No subnational units available
 MNP,wfp,false,WFP only source
 NOR,gov,true,"EuroRegionalMap, from the national mapping agency"
-OMN,ocha,true,UNHCR matches Mapbox most closely
+OMN,unhcr,false,UNHCR matches Mapbox most closely
 PLW,unicef,false,UNICEF matches Mapbox most closely
 PNG,ocha,false,OCHA has most detailed source
 PCN,none,false,No subnational units available
 PRT,gov,true,"EuroRegionalMap, from the national mapping agency"
-PRI,gov,true,WFP is main source
+PRI,wfp,false,WFP is main source
 QAT,ocha,false,"OCHA most detailed, ADM2/3 fixed file on HDX"
 KOR,wfp,false,WFP looks closest to Mapbox
 REU,gov,true,"EuroRegionalMap, from the national mapping agency"
@@ -243,8 +243,8 @@ TUV,unicef,false,UNICEF has most island detail
 ARE,ocha,false,"Mostly same source, default to OCHA"
 GBR,gov,true,"EuroRegionalMap, from the national mapping agency"
 UMI,wfp,false,"WFP has all islands including Navassa, but FAO has names"
-USA,gov,false,FAO has most detailed govt data
-VIR,gov,true,"FAO and UNICEF same, defaulting to FAO"
+USA,fao,false,FAO has most detailed govt data
+VIR,fao,false,"FAO and UNICEF same, defaulting to FAO"
 WLF,none,false,No subnational units available
 ESH,ocha,false,"OCHA, but uses GADM"
 TWN,none,false,No subnational units available
