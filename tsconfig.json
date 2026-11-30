@@ -1,6 +1,6 @@
 {
   "extends": "astro/tsconfigs/strict",
-  "exclude": ["dist"],
+  "exclude": ["dist", "tmp"],
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,
