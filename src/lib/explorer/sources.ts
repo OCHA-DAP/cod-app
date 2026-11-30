@@ -115,6 +115,7 @@ export const ADMIN_SOURCES = [
   },
   {
     id: "gov",
+    hiddenByDefault: true,
     label: "Government",
     shortLabel: "Gov",
     levels: [1, 2, 3, 4] as AdminLevel[],

@@ -6,6 +6,7 @@ export interface SourceMetadata {
   source: string;
   iso3: string;
   producer: string | null;
+  publisher: string | null;
   validFrom: string | null;
   // False for a Government layer not verified as government data.
   endorsed: boolean | null;
@@ -27,6 +28,7 @@ function loadMetadata(): Promise<SourceMetadata[]> {
                 source: string;
                 iso3: string;
                 producer: string | null;
+                publisher: string | null;
                 valid_from: Date | null;
                 endorsed?: boolean | null;
               }>
@@ -34,6 +36,7 @@ function loadMetadata(): Promise<SourceMetadata[]> {
               source: r.source,
               iso3: r.iso3,
               producer: r.producer,
+              publisher: r.publisher,
               validFrom: r.valid_from ? r.valid_from.toISOString().slice(0, 10) : null,
               endorsed: r.endorsed ?? null,
             }));
@@ -53,3 +56,7 @@ export async function getSourceMetadataForCountry(iso3: string): Promise<SourceM
   const metadata = await getAllSourceMetadata();
   return metadata.filter((m) => m.iso3 === iso3);
 }
+
+// OCHA layers on source.coop are published by ISS; the legacy layers from HDX name other OCHA offices.
+export const fromHdx = (m: SourceMetadata | undefined): boolean =>
+  m?.source === "ocha" && !!m.publisher && !m.publisher.includes("(ISS)");

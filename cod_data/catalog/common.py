@@ -29,15 +29,13 @@ SOURCES = (
     "overture",
     "basemap",
 )
-# The dev pick editor's picks, and the Google Sheet's picks that prod shows and the builds use.
 DECISIONS_CSV = Path("src/lib/explorer/decisions.csv")
-SHEET_CSV = DECISIONS_CSV.with_name("decisions.sheet.csv")
 # Normalized as in src/lib/explorer/decisions.ts.
 DECISIONS = f"""(
     SELECT upper(trim(iso3)) AS iso3,
         nullif(lower(trim(selected_source)), '') AS selected_source,
         coalesce(lower(trim(accepted)) = 'true', false) AS accepted, trim(rationale) AS rationale
-    FROM read_csv('{SHEET_CSV}', header=true, all_varchar=true)
+    FROM read_csv('{DECISIONS_CSV}', header=true, all_varchar=true)
     WHERE nullif(trim(iso3), '') IS NOT NULL
 )"""
 COD_AB_BASE = "https://data.source.coop/hdx/cod-ab"

@@ -7,9 +7,13 @@
     type MapboxBoundaries,
   } from "$lib/explorer/parquet/mapboxBoundaries";
   import { getMatchForCountry, type SourceMatch } from "$lib/explorer/parquet/sourceMatch";
-  import { getSourceMetadataForCountry, type SourceMetadata } from "$lib/explorer/parquet/sourceMetadata";
+  import {
+    fromHdx,
+    getSourceMetadataForCountry,
+    type SourceMetadata,
+  } from "$lib/explorer/parquet/sourceMetadata";
   import { getStatsForCountry, type SourceStat } from "$lib/explorer/parquet/sourceStats";
-  import { getDecision, pickSource } from "$lib/explorer/decisions";
+  import { getDecision } from "$lib/explorer/decisions";
   import { formatDate } from "$lib/utils/date";
   import { shownSources } from "$lib/explorer/hiddenSources";
   import { NOT_ENDORSED } from "$lib/explorer/endorsement";
@@ -28,14 +32,8 @@
   let mapboxBoundaries: MapboxBoundaries | null = $state(null);
   let matches: SourceMatch[] = $state([]);
 
-  // In dev, clicking a source header also makes it the pick.
-  function devPick(sourceId: string) {
-    if (import.meta.env.DEV) pickSource(iso3, sourceId);
-  }
-
   function onSourceClick(sourceId: string) {
     selectSource(get(mapStore), iso3, sourceId);
-    devPick(sourceId);
   }
 
   function onCellClick(sourceId: string, level: number) {
@@ -216,18 +214,14 @@
             <th
               class:active-col={col.id === $selectedSource}
               class:team-pick={col.id === decision?.selectedSource}
-              class:accepted={col.id === decision?.selectedSource && decision?.accepted}
             >
               <button class="source-btn" onclick={() => onSourceClick(col.id)}>
                 {col.label}
                 {#if col.id === decision?.selectedSource}
-                  <span
-                    class="team-badge"
-                    class:accepted={decision?.accepted}
-                    title={decision?.accepted
-                      ? "Team's accepted source"
-                      : "Team's selected source (not yet accepted)"}>✓</span
-                  >
+                  <span class="team-badge" title="Source the global layers use">✓</span>
+                {/if}
+                {#if fromHdx(col.metadata)}
+                  <span class="hdx-hint" title="From HDX">HDX</span>
                 {/if}
                 {#if col.metadata?.validFrom}
                   <span class="source-updated">{formatDate(col.metadata.validFrom)}</span>
@@ -509,6 +503,17 @@
     font-style: italic;
   }
 
+  .hdx-hint {
+    margin-left: 4px;
+    font-size: 10px;
+    letter-spacing: normal;
+    padding: 0 4px;
+    border: 1px solid var(--brand-primary--text);
+    border-radius: 3px;
+    color: var(--brand-primary--text);
+    font-weight: 600;
+  }
+
   .source-updated {
     margin-left: 4px;
     font-weight: 400;
@@ -564,10 +569,6 @@
     box-shadow: inset 0 3px 0 var(--cd-grey--500);
   }
 
-  th.team-pick.accepted {
-    box-shadow: inset 0 3px 0 var(--brand-success);
-  }
-
   td.team-pick {
     box-shadow: inset 3px 0 0 var(--cd-grey--400);
   }
@@ -575,10 +576,6 @@
   .team-badge {
     margin-left: 3px;
     color: var(--cd-grey--600);
-  }
-
-  .team-badge.accepted {
-    color: var(--brand-success);
   }
 
   /* The chip is drawn on the cell, which always spans its row, so every chip in a row matches. */

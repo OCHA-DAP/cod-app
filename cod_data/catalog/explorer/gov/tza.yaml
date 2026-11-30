@@ -1,0 +1,43 @@
+authority: National Bureau of Statistics (NBS)
+producer: National Bureau of Statistics (NBS)
+host: government
+licence: null
+licence_url: null
+url: https://www.nbs.go.tz/statistics/topic/gis
+valid_from: 2022-08-23
+langs: [sw]
+fetch: file
+layer: https://www.nbs.go.tz/uploads/statistics/documents/en-1714652282-TANZANIA_2022PHC_WARD_SHAPEFILES.zip
+levels:
+  1: {code: reg_code, name: reg_name}
+  # counc_code is the council type (district, town, municipal, city), unique only within its district.
+  2:
+    code: reg_code || dist_code || counc_code
+    # Urban councils share their name with a district council, so they carry a suffix.
+    name: >-
+      regexp_replace(counc_name, '^(Halmashauri|Halmashuari|Baraza) (ya|la) (Wilaya|Mji|Manispaa|Jiji)( (ya|wa|la))? ', '') ||
+      CASE regexp_extract(counc_name, '^(Halmashauri|Halmashuari|Baraza) (ya|la) (Wilaya|Mji|Manispaa|Jiji)', 3)
+        WHEN 'Mji' THEN ' Town'
+        WHEN 'Manispaa' THEN ' Municipal'
+        WHEN 'Jiji' THEN ' City'
+        ELSE ''
+      END
+    type: replace(regexp_extract(counc_name, '^(Halmashauri|Halmashuari|Baraza) (ya|la) (Wilaya|Mji|Manispaa|Jiji)', 0), 'Halmashuari', 'Halmashauri')
+  # NBS serves five ward codes twice in one council, each for two wards.
+  3:
+    code: >-
+      reg_code || dist_code || counc_code || ward_code ||
+      CASE reg_code || dist_code || counc_code || ward_code || ' ' || ward_name
+        WHEN '090222071 Mnekachi' THEN 'a'
+        WHEN '090222071 Mcholi II' THEN 'b'
+        WHEN '170311031 Pandagichiza' THEN 'a'
+        WHEN '170311031 Ilola' THEN 'b'
+        WHEN '170311211 Mwenge' THEN 'a'
+        WHEN '170311211 Masengwa' THEN 'b'
+        WHEN '520211201 Muungoni' THEN 'a'
+        WHEN '520211201 Tasani' THEN 'b'
+        WHEN '530213233 Muwembemchomeke' THEN 'a'
+        WHEN '530213233 Masingini' THEN 'b'
+        ELSE ''
+      END
+    name: ward_name

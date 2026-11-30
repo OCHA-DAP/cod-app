@@ -44,9 +44,10 @@ levels:
   3: {code: ID_PostoAdmin, name: PostoAdministrativo}
 ```
 
-`code`, `name` and `name1` are DuckDB SQL over the layer's columns. Build a
-code from several columns when the served one is only unique within its
-parent.
+`code`, `name`, `name1` and `type` are DuckDB SQL over the layer's columns.
+Build a code from several columns when the served one is only unique within
+its parent. `type` fills `adm<n>_type` with the unit type as the agency names
+it. Take it out of `name` when the agency writes it into each name.
 
 When the deepest layer has a parent's code but not its name, take the names
 from another layer's polygons:

@@ -8,8 +8,6 @@
   import GlobalStatsTable from "./GlobalStatsTable.svelte";
   import SourceFilter from "./SourceFilter.svelte";
 
-  import PickEditor from "./PickEditor.svelte";
-
   interface Props {
     iso3: string;
   }
@@ -32,9 +30,6 @@
   <div class="stats-header">
     <div class="title-group">
       <h2>Compare sources</h2>
-      {#if import.meta.env.DEV && iso3}
-        <PickEditor {iso3} />
-      {/if}
     </div>
     <div class="header-controls">
       <button
@@ -86,7 +81,7 @@
     margin-bottom: 10px;
   }
 
-  /* Controls keep a fixed size; the title and note take the rest and wrap. */
+  /* Controls keep a fixed size; the title takes the rest. */
   .title-group {
     display: flex;
     flex: 1 1 16rem;
