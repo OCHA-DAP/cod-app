@@ -229,12 +229,7 @@
             {#if row.decision?.noSourceSuitable}
               <span class="decision-source none" title="None suitable">None</span>
             {:else if row.decision?.selectedSource}
-              {@const accepted = import.meta.env.DEV && row.decision.accepted}
-              <span
-                class="decision-source"
-                class:accepted
-                title={accepted ? "Accepted" : undefined}>{sourceLabel(row.decision.selectedSource)}</span
-              >
+              <span class="decision-source">{sourceLabel(row.decision.selectedSource)}</span>
             {:else}
               <span class="decision-source" aria-hidden="true"></span>
             {/if}
@@ -396,12 +391,6 @@
     white-space: nowrap;
     color: var(--cd-grey--800);
     font-weight: 600;
-  }
-
-  .decision-source.accepted::after {
-    content: "✓";
-    margin-left: 2px;
-    color: var(--brand-success);
   }
 
   .decision-source.none {
