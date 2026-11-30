@@ -6,7 +6,7 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
 ## Inputs
 
 - The build MUST take each location's source from
-  `src/lib/explorer/decisions.sheet.csv`. A location picked `none`, or with no
+  `src/lib/explorer/decisions.csv`. A location picked `none`, or with no
   pick, MUST be ADM0 fill only: each level's polygon MUST be the ADM0
   polygon with the ADM0 name and code, written without schema-fill or
   package, with one point per level and no boundary lines.
@@ -170,7 +170,7 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   `iso3`, upper case for every location with a pick, with `producer`,
   `publisher`, `licence`, `licence_url`, `notice`, `url`, `valid_from`,
   `updated` and `picked`. `picked` MUST be true on exactly the row of each
-  location's `decisions.sheet.csv` pick. A partner's `publisher` and `licence`
+  location's `decisions.csv` pick. A partner's `publisher` and `licence`
   MUST come from `data/provenance/licences.csv`, except geoBoundaries,
   whose `producer`, `licence`, `url`, `valid_from` (1 January of the year
   represented) and `updated` MUST come from its deepest level in the

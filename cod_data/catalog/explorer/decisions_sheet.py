@@ -9,7 +9,7 @@ from pathlib import Path
 
 import duckdb
 
-from cod_data.catalog.common import BOUNDARY_SOURCES, CATALOG, DECISIONS_CSV, SHEET_CSV
+from cod_data.catalog.common import BOUNDARY_SOURCES, CATALOG, DECISIONS_CSV
 from cod_data.shared import csvfile
 from cod_data.shared.http import get
 
@@ -27,6 +27,9 @@ def known_iso3() -> set[str]:
         f"""SELECT "ISO-alpha3 Code" FROM read_parquet('{M49}')"""
     ).fetchall()
     return {r[0] for r in rows} | EXTRA_ISO3
+
+
+SHEET_CSV = DECISIONS_CSV.with_name("decisions.sheet.csv")
 
 
 def read_rows(path: Path) -> dict[str, list[str]]:

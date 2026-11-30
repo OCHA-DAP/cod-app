@@ -216,17 +216,21 @@
             <th
               class:active-col={col.id === $selectedSource}
               class:team-pick={col.id === decision?.selectedSource}
-              class:accepted={col.id === decision?.selectedSource && decision?.accepted}
+              class:accepted={import.meta.env.DEV &&
+                col.id === decision?.selectedSource &&
+                decision?.accepted}
             >
               <button class="source-btn" onclick={() => onSourceClick(col.id)}>
                 {col.label}
                 {#if col.id === decision?.selectedSource}
                   <span
                     class="team-badge"
-                    class:accepted={decision?.accepted}
-                    title={decision?.accepted
-                      ? "Team's accepted source"
-                      : "Team's selected source (not yet accepted)"}>✓</span
+                    class:accepted={import.meta.env.DEV && decision?.accepted}
+                    title={!import.meta.env.DEV
+                      ? "Source the global layers use"
+                      : decision?.accepted
+                        ? "Team's accepted source"
+                        : "Team's selected source (not yet accepted)"}>✓</span
                   >
                 {/if}
                 {#if col.metadata?.validFrom}
