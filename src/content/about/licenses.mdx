@@ -9,23 +9,18 @@ import MapDisclaimer from "$lib/components/MapDisclaimer.svelte";
 
 ## License
 
-The OCHA Centre for Humanitarian Data releases the global COD-AB layers under
-[Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/)
-(CC BY 4.0). This license covers the work done to build them. The boundaries in each
-location also keep the terms set by their contributor and source, and every coastline
-keeps the terms of OpenStreetMap. Those terms are listed below. Check them before reusing the
-data.
-
-To credit the layers, cite "OCHA Centre for Humanitarian Data, global COD-AB layers, CC BY
-4.0" and name the contributor and source of each location used, as given in the table. Where a
-location's row shows an attribution notice, include it too.
+The global COD-AB layers are released under
+[Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) (CC BY 4.0).
+This license covers the work of building them. The boundaries in each location keep the terms set by their contributor and
+source. Those terms are listed below.
+Check them before reusing the data.
 
 ## How the layers are made
 
-Each location uses the layer of one contributor, chosen in the Boundaries Explorer. Its fields are renamed to
+Each location uses the layer of one contributor. Its fields are renamed to
 match the COD-AB Specification, and its units get P-codes under the Specification's rules.
 Gaps and overlaps between units are removed. The units are fitted to a world layer of
-locations so that neighbours share their borders, and coastlines follow OpenStreetMap.
+locations so that neighbours share their borders and coastlines.
 Each unit also gets a label point, and the layers include the boundary lines between
 units.
 
@@ -34,15 +29,16 @@ terms apply to them.
 
 ## Contributors and their terms
 
-These are the contributors the build picks from:
+These are the contributors the build can pick from:
 
 | Contributor | Where the data comes from | License |
 | --- | --- | --- |
 | OCHA | [COD-AB on HDX](https://data.humdata.org/dataset/cod-ab-global) | [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/) |
-| WFP | WFP's public boundary layers | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| UNICEF | UNICEF's boundary layers, not published for download | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| UNHCR | [Admin 1](https://data.humdata.org/dataset/first-level-administrative-divisions-admin1) and [admin 2](https://data.humdata.org/dataset/second-level-administrative-divisions-admin2) layers on HDX | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| WFP | WFP's public boundary layers | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (unconfirmed) |
+| UNICEF | UNICEF's boundary layers, not published for download | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (unconfirmed) |
+| UNHCR | [Admin 1](https://data.humdata.org/dataset/first-level-administrative-divisions-admin1) and [admin 2](https://data.humdata.org/dataset/second-level-administrative-divisions-admin2) layers on HDX | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (unconfirmed) |
 | FAO | [GAUL 2025](https://data.apps.fao.org/catalog/dataset/global-administrative-unit-layers-gaul-2025) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| WHO | [WHO's admin 1 and admin 2 map service](https://extranet.who.int/map/rest/services/GISC/WHO_ADMIN_BOUNDARIES/MapServer) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (unconfirmed) |
 | World Bank | [World Bank Official Boundaries](https://datacatalog.worldbank.org/search/dataset/0038272) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Overture Maps | [Overture Maps divisions](https://docs.overturemaps.org/guides/divisions/) | [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | geoBoundaries | [geoBoundaries gbOpen](https://www.geoboundaries.org/globalDownloads.html) | Set per location by geoBoundaries |
@@ -54,17 +50,15 @@ table of locations flags those terms under each license.
 
 | Source | Terms | Effect on reuse |
 | --- | --- | --- |
-| GADM | [GADM license](https://gadm.org/license.html) | GADM allows academic and other non-commercial use. Redistribution and commercial use need GADM's prior permission. These locations are under review. |
 | OpenStreetMap | [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | Share-alike: adapted databases must be shared under the same license. |
-| SALB | Copyright of SALB data is held by the United Nations. Its terms of use are not published online. | Unknown until the terms are published. These locations are under review. |
 | geoBoundaries | [Set per location by geoBoundaries](https://www.geoboundaries.org/) | Depends on the location. Check geoBoundaries' metadata for it. |
 
 The world layer used to match outer edges takes its land boundaries from UN Geodata 2025,
 under the [United Nations terms of use](https://www.un.org/en/about-us/terms-of-use), and
 FAO GAUL 2025, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its
-coastline comes from OpenStreetMap land polygons, under the
-[Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The ODbL's
-share-alike terms apply to the coastline in every location.
+coastline currently comes from OpenStreetMap land polygons, under the
+[Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/), whose
+share-alike terms apply to it. The coastline source may change.
 
 ## Source and license by location
 

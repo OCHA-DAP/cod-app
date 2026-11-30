@@ -60,7 +60,7 @@ ORDER = {"polygons": "adm{n}_pcode", "points": "pcode", "lines": HILBERT}
 STAGED = BUILD / ADM0 / "staged.json"
 PROVIDER = {**HOST, "roles": ["producer", "processor", "host"]}
 SOURCE_TERMS = "Each location's source data keeps its producer's terms: see the licence, licence_url, notice and licence_condition columns of explorer/reference/source_metadata for the picked source, and include the notice where one is given. Check these terms before reusing the data."
-TERMS = f"The OCHA Centre for Humanitarian Data releases its own work on these layers (combining, coding and edge-matching) under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Every coastline comes from OpenStreetMap land polygons under the ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/), whose share-alike terms apply to it. {SOURCE_TERMS}"
+TERMS = f"The work of building these layers (combining, coding and edge-matching) is released under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Every coastline comes from OpenStreetMap land polygons under the ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/), whose share-alike terms apply to it. {SOURCE_TERMS}"
 DESCRIPTIONS = {
     "polygons": "Admin {n} units as GeoParquet, with polygon tiles. A location with fewer levels repeats its deepest units, and area no unit covers is its admin 0 unit.",
     "points": "One label point per admin {n} unit, at the center of the unit's maximum inscribed circle, as GeoParquet with point tiles.",

@@ -22,4 +22,4 @@ SELECT * FROM read_parquet('{data}/explorer/wfp/wfp_adm1/wfp_adm1.parquet') LIMI
 
 ## License
 
-Catalog metadata and `tools/` are CC-BY-4.0. Layers in `explorer/` follow their producers' terms. Layers in `global/` and `iso3/` are CC-BY-4.0 for the build's own work, and each location keeps its source's terms (`explorer/reference/source_metadata`) and the ODbL terms of its OpenStreetMap coastline. See [explorer/TERMS.md](explorer/TERMS.md), [global/TERMS.md](global/TERMS.md) and [iso3/TERMS.md](iso3/TERMS.md).
+Catalog metadata and `tools/` are CC-BY-4.0. Layers in `explorer/` follow their producers' terms. Layers in `global/` and `iso3/` are CC-BY-4.0 for the work of building them, and each location keeps its source's terms (`explorer/reference/source_metadata`) and the ODbL terms of its OpenStreetMap coastline. See [explorer/TERMS.md](explorer/TERMS.md), [global/TERMS.md](global/TERMS.md) and [iso3/TERMS.md](iso3/TERMS.md).
