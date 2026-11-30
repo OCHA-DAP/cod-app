@@ -23,14 +23,17 @@
   const changed = $derived(differsFromSheet());
   const go = (code: string) => selectCountry(get(mapStore), code);
 
-  function setRationale(value: string) {
+  function update(change: Partial<PickEdit>) {
     editDecision(iso3, {
       selectedSource: current?.selectedSource ?? null,
       noSourceSuitable: current?.noSourceSuitable ?? false,
       accepted: current?.accepted ?? false,
-      rationale: value.replace(/\s+/g, " ").trim(),
+      rationale: current?.rationale ?? "",
+      ...change,
     });
   }
+
+  const setRationale = (value: string) => update({ rationale: value.replace(/\s+/g, " ").trim() });
 
   // What a location's pick changed from the sheet: "wfp → ocha", "rationale", or both.
   function change(code: string): string {
@@ -56,6 +59,14 @@
       value={current?.rationale ?? ""}
       onchange={(e) => setRationale(e.currentTarget.value)}
     />
+    <label class="accept">
+      <input
+        type="checkbox"
+        checked={current?.accepted ?? false}
+        onchange={(e) => update({ accepted: e.currentTarget.checked })}
+      />
+      Accepted
+    </label>
   {:else}
     <span class="sheet">Not in the sheet</span>
   {/if}
@@ -118,6 +129,14 @@
     border: 0;
     background: none;
     text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .accept {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    white-space: nowrap;
     cursor: pointer;
   }
 

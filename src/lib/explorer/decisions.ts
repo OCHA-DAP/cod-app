@@ -120,10 +120,11 @@ export function sheetDecision(iso3: string): Decision | null {
   return sheet.get(iso3) ?? null;
 }
 
-// Locations whose pick differs from the last sheet pull, sorted.
+// Locations whose source or rationale differs from the last sheet pull, sorted; accepted alone doesn't count.
 export function differsFromSheet(): string[] {
+  const id = (d: Decision | undefined) => d && key({ ...d, accepted: false });
   return [...decisions.keys()]
-    .filter((iso3) => key(decisions.get(iso3)) !== key(sheet.get(iso3)))
+    .filter((iso3) => id(decisions.get(iso3)) !== id(sheet.get(iso3)))
     .sort();
 }
 
