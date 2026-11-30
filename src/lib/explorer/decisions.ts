@@ -1,6 +1,6 @@
 import { SvelteMap } from "svelte/reactivity";
 import { parseCsv } from "./csv";
-import csv from "./decisions.csv?raw";
+import sheetCsv from "./decisions.sheet.csv?raw";
 
 export interface Decision {
   iso3: string;
@@ -36,16 +36,14 @@ export function parseDecisions(text: string): Map<string, Decision> {
   return map;
 }
 
-export const decisions = new SvelteMap(parseDecisions(csv));
-// Dev only: the last Google Sheet pull, which prod neither bundles nor needs.
-const sheetCsv = import.meta.env.DEV
-  ? import.meta.glob<string>("./decisions.sheet.csv", {
-      query: "?raw",
-      import: "default",
-      eager: true,
-    })["./decisions.sheet.csv"]
+// Prod shows the Google Sheet's picks. Dev shows the pick editor's own picks, which prod doesn't bundle.
+const devCsv = import.meta.env.DEV
+  ? import.meta.glob<string>("./decisions.csv", { query: "?raw", import: "default", eager: true })[
+      "./decisions.csv"
+    ]
   : undefined;
-const sheet = sheetCsv ? parseDecisions(sheetCsv) : new Map<string, Decision>();
+const sheet = parseDecisions(sheetCsv);
+export const decisions = new SvelteMap(devCsv ? parseDecisions(devCsv) : sheet);
 
 export function getDecision(iso3: string): Decision | null {
   return decisions.get(iso3) ?? null;
