@@ -231,7 +231,7 @@
             {#if row.decision?.noSourceSuitable}
               <span class="decision-source none" title="None suitable">None</span>
             {:else if row.decision?.selectedSource}
-              {@const accepted = import.meta.env.DEV && row.decision.accepted}
+              {@const accepted = row.decision.accepted}
               <span
                 class="decision-source"
                 class:accepted
