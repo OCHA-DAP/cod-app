@@ -1,5 +1,5 @@
 ﻿pattern,condition,terms_url,checked_on
 gadm,no redistribution without permission,https://gadm.org/license.html,2026-11-24
 openstreetmap|open street map|\bosm\b,share-alike,https://opendatacommons.org/licenses/odbl/1-0/,2026-11-24
-salb,terms not published,https://salb.un.org/,2026-11-24
+salb|second administrative level boundar,terms not published,https://salb.un.org/,2026-11-24
 geoboundaries,terms set per location,https://www.geoboundaries.org/,2026-11-24
