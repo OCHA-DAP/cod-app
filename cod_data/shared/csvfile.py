@@ -2,6 +2,7 @@
 
 import csv
 import io
+import re
 import sys
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -32,23 +33,30 @@ def problems(path: Path) -> list[str]:
     found = []
     if not data.startswith(BOM):
         found.append("no UTF-8 BOM")
-    if b"\r" in data:
-        line = data.count(b"\n", 0, data.index(b"\r")) + 1
-        found.append(f"line {line}: CR byte, use LF line endings")
     try:
-        text = data.decode("utf-8-sig")
+        text = data.decode("utf-8").removeprefix("\ufeff")
     except UnicodeDecodeError as e:
         return [*found, f"byte {e.start}: not UTF-8"]
+    # Blank out quoted fields, keeping offsets, so a CR inside a value passes.
+    bare = re.sub(r'"(?:[^"]|"")*"', lambda m: re.sub(r"[^\n]", " ", m[0]), text)
+    if "\r" in bare:
+        line = bare.count("\n", 0, bare.index("\r")) + 1
+        found.append(f"line {line}: CR line ending, use LF")
     if text.startswith('"'):
         # DuckDB misreads a BOM followed by a quote (duckdb/duckdb#29246).
         found.append("line 1: quoted first header field")
     reader = csv.reader(io.StringIO(text, newline=""))
-    header = next(reader, [])
-    for row in reader:
-        if len(row) != len(header):
-            found.append(
-                f"line {reader.line_num}: {len(row)} fields, header has {len(header)}"
-            )
+    try:
+        header = next(reader, [])
+        start = reader.line_num + 1
+        for row in reader:
+            if len(row) != len(header):
+                found.append(
+                    f"line {start}: {len(row)} fields, header has {len(header)}"
+                )
+            start = reader.line_num + 1
+    except csv.Error as e:
+        found.append(f"line {reader.line_num}: {e}")
     return found
 
 
