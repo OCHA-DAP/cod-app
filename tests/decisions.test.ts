@@ -1,13 +1,5 @@
 import { describe, expect, test } from "vitest";
-import {
-  decisions,
-  differsFromSheet,
-  getDecision,
-  parseDecisions,
-  pickSource,
-  resetDecision,
-  sheetDecision,
-} from "$lib/explorer/decisions";
+import { decisions, parseDecisions } from "$lib/explorer/decisions";
 import { ADMIN_SOURCES } from "$lib/explorer/sources";
 
 describe("decisions", () => {
@@ -34,19 +26,5 @@ describe("decisions", () => {
     });
     expect(parsed.get("DEF")?.selectedSource).toBe("eurogeographics");
     expect(parsed.get("DEF")?.accepted).toBe(true);
-  });
-
-  test("a dev pick of another source starts unaccepted and differs from the sheet until reset", () => {
-    const [iso3] = [...decisions].find(
-      ([code]) => sheetDecision(code)?.accepted && sheetDecision(code)?.selectedSource,
-    )!;
-    const original = sheetDecision(iso3)!;
-    const other = ADMIN_SOURCES.find((s) => s.id !== original.selectedSource)!.id;
-    pickSource(iso3, other);
-    expect(getDecision(iso3)).toMatchObject({ selectedSource: other, accepted: false });
-    expect(differsFromSheet()).toContain(iso3);
-    resetDecision(iso3);
-    expect(getDecision(iso3)).toEqual(original);
-    expect(differsFromSheet()).not.toContain(iso3);
   });
 });

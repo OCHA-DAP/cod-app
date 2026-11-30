@@ -60,9 +60,9 @@ VCT,ocha,false,"OCHA by default, but try to find a better source than GADM"
 LSO,ocha,false,"WFP uses OCHA, but OCHA no longer has original"
 DMA,unicef,false,"UNICEF highest resolution, but drop ADM2"
 ECU,ocha,false,"All similar sources, defaulting to OCHA. Note HDX has ADM4"
-FJI,ocha,false,"OCHA source has ADM3, geoboundaries misprojected"
+FJI,ocha,false,OCHA source has ADM3
 NPL,ocha,false,"All similar sources, defaulting to OCHA. Note WFP has ADM4 but source is offset"
-VUT,geoboundaries,false,"Mostly same sources, defaulting to OCHA"
+VUT,ocha,false,"Mostly same sources, defaulting to OCHA"
 NAM,wfp,false,"WFP seems to have best source, but verify"
 NIC,ocha,false,"OCHA source is not GADM, appears to be govt"
 LKA,ocha,false,"All similar sources, defaulting to OCHA. Note WFP has ADM4 but source is offset"
@@ -74,7 +74,7 @@ DOM,wfp,false,"WFP sources OCHA, but ADM1 apears to have 32 units"
 SWZ,ocha,false,WFP matches Mapbox
 GHA,fao,false,FAO is more detailed than OCHA
 UGA,ocha,false,"Mostly same sources, defaulting to OCHA"
-GNB,geoboundaries,false,OCHA matches mapbox
+GNB,ocha,false,OCHA matches mapbox
 TLS,ocha,false,OCHA matches Mapbox
 AGO,unicef,false,OCHA will be updating in 2026
 BEN,fao,false,FAO has best source
@@ -124,7 +124,7 @@ CIV,ocha,false,"OCHA, but ADM1 -> ADM2 etc, using other source for 14 unit ADM1"
 TUN,ocha,false,"OCHA, but ADM2 -> ADM1 etc"
 TGO,ocha,false,OCHA is only one with ADM3
 CPV,ocha,false,"Mostly same sources, defaulting to OCHA"
-CUB,overture,false,"FAO is actually different from WFP, most closely matches Mapbox"
+CUB,fao,false,"FAO is actually different from WFP, most closely matches Mapbox"
 VNM,fao,false,FAO is same source as OCHA but with ADM2
 MNG,ocha,false,"OCHA has govt source, matches Mapbox"
 RUS,unhcr,false,"UNHCR, but ADM2 -> ADM1"
