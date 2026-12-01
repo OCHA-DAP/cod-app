@@ -10,6 +10,9 @@ export interface SourceMetadata {
   validFrom: string | null;
   // False for a Government layer not verified as government data.
   endorsed: boolean | null;
+  // EuroGeographics product and map scale denominator, Government rows only.
+  product: string | null;
+  scale: number | null;
 }
 
 let metadataPromise: Promise<SourceMetadata[]> | null = null;
@@ -31,6 +34,8 @@ function loadMetadata(): Promise<SourceMetadata[]> {
                 publisher: string | null;
                 valid_from: Date | null;
                 endorsed?: boolean | null;
+                product?: string | null;
+                scale?: number | bigint | null;
               }>
             ).map((r) => ({
               source: r.source,
@@ -39,6 +44,8 @@ function loadMetadata(): Promise<SourceMetadata[]> {
               publisher: r.publisher,
               validFrom: r.valid_from ? r.valid_from.toISOString().slice(0, 10) : null,
               endorsed: r.endorsed ?? null,
+              product: r.product ?? null,
+              scale: r.scale == null ? null : Number(r.scale),
             }));
             resolve(metadata);
           },

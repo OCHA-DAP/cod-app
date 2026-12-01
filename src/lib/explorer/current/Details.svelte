@@ -3,7 +3,7 @@
   import { getSourceMetadataForCountry, type SourceMetadata } from "$lib/explorer/parquet/sourceMetadata";
   import { ADMIN_SOURCES } from "$lib/explorer/sources";
   import { formatDate } from "$lib/utils/date";
-  import { NOT_ENDORSED } from "$lib/explorer/endorsement";
+  import { NOT_ENDORSED, scaleNote } from "$lib/explorer/endorsement";
   import type { CodMetadata } from "./metadata";
 
   let { iso3, meta }: { iso3: string; meta: CodMetadata | null } = $props();
@@ -13,6 +13,7 @@
   const decision = $derived(getDecision(iso3));
   const pick = $derived(decision?.selectedSource ?? null);
   const partner = $derived(provider?.endorsed === false);
+  const scale = $derived(scaleNote(provider));
   const pickLabel = $derived(ADMIN_SOURCES.find((s) => s.id === pick)?.label ?? pick);
 
   $effect(() => {
@@ -64,7 +65,9 @@
             {:else}
               {pickLabel}{#if provider}<span class="muted"
                   >, {provider.producer}{provider.validFrom ? `, ${formatDate(provider.validFrom)}` : ""}</span
-                >{#if partner}<span class="muted not-endorsed">{NOT_ENDORSED}</span>{/if}{/if}
+                >{#if partner}<span class="muted not-endorsed">{NOT_ENDORSED}</span>{/if}{#if scale}<span
+                    class="muted not-endorsed">{scale}</span
+                  >{/if}{/if}
             {/if}
           </dd>
         </div>
