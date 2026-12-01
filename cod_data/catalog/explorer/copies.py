@@ -1,6 +1,7 @@
 """Levels that only repeat the level above, which stats and match leave out."""
 
 from functools import cache
+from pathlib import Path
 
 import duckdb
 
@@ -13,10 +14,26 @@ from cod_data.catalog.common import (
 )
 
 
+def _files(src: BoundarySource, level: int) -> list[Path]:
+    """The files stats reads for a level: gov's per-location builds, else the merged layer."""
+    if src.name == "gov":
+        from cod_data.catalog.explorer import gov
+
+        if found := gov.located():
+            return [
+                gov.level_files(Path(s[0]), level)[0]
+                for s in found.values()
+                if s[1] >= level
+            ]
+    merged = path_of(f"{src.name}_adm{level}")
+    return [merged] if merged.exists() else []
+
+
 def _units(src: BoundarySource, level: int) -> str:
+    paths = ", ".join(f"'{f}'" for f in _files(src, level))
     return (
         f"SELECT substr({src.iso3_field}, 1, 3) AS iso3, geometry "
-        f"FROM read_parquet('{path_of(f'{src.name}_adm{level}')}') {junk_filter(src, level)}"
+        f"FROM read_parquet([{paths}], union_by_name = true) {junk_filter(src, level)}"
     )
 
 
@@ -24,7 +41,7 @@ def copied_levels(
     con: duckdb.DuckDBPyConnection, src: BoundarySource
 ) -> dict[int, set[str]]:
     """level -> iso3s whose units there each equal a unit one level up, with nothing kept below."""
-    levels = [n for n in src.levels if path_of(f"{src.name}_adm{n}").exists()]
+    levels = [n for n in src.levels if _files(src, n)]
     # Unit count and vertex sum per location pick the candidates; geometry confirms them,
     # allowing the sub-millimetre coordinate noise some sources add between levels.
     sig = {
@@ -46,11 +63,16 @@ def copied_levels(
         copies: set[str] = set()
         if candidates:
             listed = ", ".join(f"'{i}'" for i in candidates)
+            # Temp tables keep the iso3 filter ahead of the join, which otherwise reads whole layers.
+            for t, lvl in (("copies_c", n), ("copies_p", n - 1)):
+                con.execute(
+                    f"CREATE OR REPLACE TEMP TABLE {t} AS "
+                    f"SELECT * FROM ({_units(src, lvl)}) WHERE iso3 IN ({listed})"
+                )
             copies = {
                 r[0]
-                for r in con.execute(f"""
-                    WITH c AS (SELECT * FROM ({_units(src, n)}) WHERE iso3 IN ({listed})),
-                    p AS (SELECT * FROM ({_units(src, n - 1)}) WHERE iso3 IN ({listed}))
+                for r in con.execute("""
+                    WITH c AS (FROM copies_c), p AS (FROM copies_p)
                     SELECT iso3 FROM c GROUP BY iso3
                     HAVING bool_and(EXISTS (
                         SELECT 1 FROM p WHERE p.iso3 = c.iso3
@@ -60,6 +82,7 @@ def copied_levels(
                     ))
                 """).fetchall()
             }
+            con.execute("DROP TABLE copies_c; DROP TABLE copies_p")
         dropped[n] = copies
         below = set(sig[n]) - copies
     return {n: s for n, s in dropped.items() if s}
