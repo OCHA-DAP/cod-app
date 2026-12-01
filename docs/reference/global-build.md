@@ -188,6 +188,9 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   every SPDX `licence` and for EuroGeographics.
   `notice` MUST hold the attribution text the publisher gives in
   `licences.csv`, null where the publisher gives none.
+  A `gov` row built from EuroGeographics MUST carry `product`
+  (`EuroRegionalMap` or `EuroGlobalMap`) and `scale` (250000 or 1000000).
+  Every other row MUST leave both null.
 - Published polygons MUST be ordered by `adm{n}_pcode` and points by
   `pcode`. Lines MUST be in Hilbert order, over the world box in the global
   layers and over the location's extent per location. Row groups MUST be

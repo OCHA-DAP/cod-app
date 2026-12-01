@@ -36,6 +36,9 @@ PARTNER_SOURCES = (
 )
 
 
+# EuroGeographics sidecar src: product name and map scale denominator.
+EG_PRODUCTS = {"erm": ("EuroRegionalMap", 250000), "egm": ("EuroGlobalMap", 1000000)}
+
 # Sidecar columns the queries read, so a source with no sidecars still binds.
 SIDECAR_COLUMNS = (
     "iso3",
@@ -109,6 +112,7 @@ def main() -> None:
             for s in PARTNER_SOURCES
         ],
     )
+    eg_products = ", ".join(f"('{k}', '{n}', {d})" for k, (n, d) in EG_PRODUCTS.items())
     con.execute(f"""
         CREATE TABLE licences AS
             SELECT * FROM read_csv('{RAW_DIR / "licences.csv"}', header = true, all_varchar = true);
@@ -224,12 +228,14 @@ def main() -> None:
                 CASE WHEN m.updated > DATE '1900-01-01' THEN m.updated END AS updated,
                 coalesce(d.selected_source = m.source, false) AS picked,
                 -- EuroGeographics layers come from national mapping agencies.
-                CASE WHEN m.source = 'gov' THEN coalesce(g.endorsed, true) END AS endorsed
+                CASE WHEN m.source = 'gov' THEN coalesce(g.endorsed, true) END AS endorsed,
+                e.product, e.scale
             FROM metadata m
             LEFT JOIN read_csv('{RAW_DIR / "licence_terms.csv"}', header = true, all_varchar = true) t
                 USING (licence)
             LEFT JOIN licences l ON l.source = m.source
             LEFT JOIN gov_sidecars g ON m.source = 'gov' AND g.iso3 = m.iso3
+            LEFT JOIN (VALUES {eg_products}) e(src, product, scale) ON e.src = g.src
             LEFT JOIN {DECISIONS} d ON d.iso3 = m.iso3
             ORDER BY m.source, m.iso3
         ) TO '{OUT}' {TABLE_OPTIONS};

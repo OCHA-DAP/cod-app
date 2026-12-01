@@ -16,7 +16,7 @@
   import { getDecision } from "$lib/explorer/decisions";
   import { formatDate } from "$lib/utils/date";
   import { shownSources } from "$lib/explorer/hiddenSources";
-  import { NOT_ENDORSED } from "$lib/explorer/endorsement";
+  import { NOT_ENDORSED, scaleNote } from "$lib/explorer/endorsement";
   import { get } from "svelte/store";
 
   interface Props {
@@ -258,6 +258,9 @@
                 {col.metadata.producer}
                 {#if col.metadata.endorsed === false}
                   <span class="not-endorsed">{NOT_ENDORSED}</span>
+                {/if}
+                {#if scaleNote(col.metadata)}
+                  <span class="not-endorsed">{scaleNote(col.metadata)}</span>
                 {/if}
               {:else}
                 <span class="muted">—</span>
