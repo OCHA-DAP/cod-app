@@ -11,6 +11,7 @@ from cod_data.catalog.common import (
     junk_filter,
     path_of,
 )
+from cod_data.catalog.explorer.copies import copied_levels
 from cod_data.catalog.explorer.gov import check_tables, stats_files
 from cod_data.catalog.explorer.unit_stats import COLUMNS, insert_level_stats
 from cod_data.catalog.lock import explorer_lock
@@ -60,6 +61,13 @@ def main() -> None:
                 f"FROM read_parquet('{file}') {junk_filter(src, level)}"
             )
             insert_level_stats(con, "stats", src.name, level, units)
+
+    for src in sources:
+        for level, iso3s in copied_levels(con, src).items():
+            listed = ", ".join(f"'{i}'" for i in sorted(iso3s))
+            con.execute(
+                f"DELETE FROM stats WHERE source = '{src.name}' AND level = {level} AND iso3 IN ({listed})"
+            )
 
     if not con.execute("SELECT count(*) FROM stats").fetchall()[0][0]:
         sys.exit(

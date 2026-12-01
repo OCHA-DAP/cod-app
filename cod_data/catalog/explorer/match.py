@@ -15,6 +15,7 @@ from cod_data.catalog.common import (
     junk_filter,
     path_of,
 )
+from cod_data.catalog.explorer.copies import copied
 from cod_data.catalog.explorer.gov import require_merged
 from cod_data.shared.geoparquet import TABLE_OPTIONS
 
@@ -80,6 +81,10 @@ def build_units_sql(level: int) -> list[str]:
         if src.name == "gov":
             require_merged(level)
         where_clause = junk_filter(src, level)
+        if dropped := copied(src.name).get(level):
+            listed = ", ".join(f"'{i}'" for i in sorted(dropped))
+            iso3 = f"substr({src.iso3_field}, 1, 3)"
+            where_clause = f"WHERE ({where_clause.removeprefix('WHERE ') or 'true'}) AND {iso3} NOT IN ({listed})"
         # hover_id is the map's promoteId field (adminTiles in src/lib/explorer/sources.ts).
         parts.append(
             f"SELECT '{src.name}' AS source, {level} AS level, "
