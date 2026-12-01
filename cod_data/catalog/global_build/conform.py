@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import duckdb
 
-from cod_data.catalog.common import BOUNDARY_SOURCES, junk_filter
+from cod_data.catalog.common import BOUNDARY_SOURCES, real_unit
 from cod_data.catalog.global_build.config import (
     DEPTH,
     EXPLORER,
@@ -110,7 +110,7 @@ def units(source: str, n: int, iso3: str) -> str:
     c = COLUMNS[source]
     src = next(s for s in BOUNDARY_SOURCES if s.name == source)
     rows = f"{layer(source, n)} WHERE {c.iso3} = '{iso3}'"
-    junk = junk_filter(src, n).removeprefix("WHERE ")
+    junk = real_unit(src, n)
     # Filler that is a level's only unit is the territory itself (WFP PRI's adm1), named as adm0.
     where = (
         f"WHERE {c.iso3} = '{iso3}' AND ({junk} OR NOT EXISTS (SELECT 1 FROM {rows} AND {junk}))"

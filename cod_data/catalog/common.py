@@ -132,7 +132,12 @@ class BoundarySource:
     levels: list[int]
     junk_field: str | None = None  # may contain "{level}"
     junk_values: list[str] = field(default_factory=list)
+    # Locations whose filler is a level's only unit, the territory itself (adm1).
+    filler_territories: list[str] = field(default_factory=list)
 
+
+# Malawi's adm3 lake polygons in WFP and UNICEF, which OCHA's units leave as water.
+MALAWI_LAKES = ["Lake Malawi", "Lake Chilwa", "Lake Chiuta", "Lake Malombe"]
 
 # Filler units (lakes, "Under National Administration") left out of stats and matching; mirrors src/lib/explorer/sources.ts.
 BOUNDARY_SOURCES = [
@@ -142,14 +147,26 @@ BOUNDARY_SOURCES = [
         "iso3",
         [1, 2, 3, 4],
         "adm{level}_name",
-        ["Under National Administration", "N/A", "Undefined"],
+        [
+            "Under National Administration",
+            "N/A",
+            "Undefined",
+            *MALAWI_LAKES,
+        ],
+        ["PRI", "VIR"],
     ),
     BoundarySource(
         "unicef",
         "adm0_ucode",
         [1, 2, 3, 4],
         "name",
-        ["Under National Administration", "Lake Tanganyika", "N/A", "Undefined"],
+        [
+            "Under National Administration",
+            "Lake Tanganyika",
+            "N/A",
+            "Undefined",
+            *MALAWI_LAKES,
+        ],
     ),
     BoundarySource("unhcr", "iso3", [1, 2]),
     BoundarySource(
@@ -169,13 +186,24 @@ BOUNDARY_SOURCES = [
 ]
 
 
-def junk_filter(src: BoundarySource, level: int) -> str:
-    """SQL WHERE clause dropping src's filler units at level, or ''."""
+def real_unit(src: BoundarySource, level: int) -> str:
+    """SQL expression true for src's non-filler units at level, or ''."""
     if not src.junk_field:
         return ""
     quoted = ", ".join("'" + v.replace("'", "''") + "'" for v in src.junk_values)
     field = src.junk_field.replace("{level}", str(level))
-    return f"WHERE coalesce({field} NOT IN ({quoted}), true)"
+    return f"coalesce({field} NOT IN ({quoted}), true)"
+
+
+def junk_filter(src: BoundarySource, level: int) -> str:
+    """SQL WHERE clause dropping src's filler units at level, or ''."""
+    real = real_unit(src, level)
+    if not real:
+        return ""
+    if src.filler_territories:
+        kept = ", ".join(f"'{i}'" for i in src.filler_territories)
+        real += f" OR substr({src.iso3_field}, 1, 3) IN ({kept})"
+    return f"WHERE {real}"
 
 
 def item_dir(name: str) -> Path:
