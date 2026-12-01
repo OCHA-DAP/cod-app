@@ -48,12 +48,12 @@ COG,wfp,false,"WFP's data, revised by its country office, has more detailed line
 DJI,wfp,false,"WFP's data from DISED, the national statistics office, has the most detailed lines and divides Djibouti city into its arrondissements. UNICEF shares the same data, OCHA and FAO have a different set of districts with the city as one unit, and UNHCR has fewer districts."
 MRT,wfp,false,"WFP's data, based on OCHA's 2024 update from ANSADE, has the 15 wilayas and 63 moughataas down to the current 238 communes. UNHCR shares OCHA's data, FAO has less detailed lines, and UNICEF has 231 communes on the earlier 13 wilayas."
 GMB,ocha,false,"OCHA's data from the National Disaster Management Agency is the only source with a third level and splits Banjul and Kanifing into smaller units. FAO shares OCHA's districts, and UNHCR, UNICEF and WFP have fewer districts with each city as one unit."
-NPL,ocha,false,"All similar sources, defaulting to OCHA. Note WFP has ADM4 but source is offset"
-MWI,wfp,false,
-ZMB,ocha,false,OCHA has ADM4
-GRD,ocha,false,OCHA source needs cleaning to match ISO/Mapbox
-VCT,ocha,false,"OCHA by default, but try to find a better source than GADM"
-TUR,ocha,true,"Mostly same sources, defaulting to OCHA"
+NPL,ocha,false,"OCHA's data from the Survey Department of Nepal has the most detailed lines down to the local levels, and OCHA maintains it and its P-codes. UNICEF shares the same local levels, UNHCR and FAO stop at districts, and WFP adds wards on less accurate local-level lines."
+MWI,wfp,false,"WFP's data, based on OCHA's from the National Statistics Office, has the same districts, cities and traditional authorities as the 2018 census and also covers the marshes and lake shores that OCHA leaves empty. OCHA has the same units with gaps around the lakes, UNICEF has fewer traditional authorities in many districts, and FAO and UNHCR keep each city inside its district."
+ZMB,ocha,false,"OCHA's data from the Disaster Management and Mitigation Unit is used because OCHA maintains it and its P-codes, down to constituencies and wards. FAO, UNHCR, UNICEF and WFP stop at districts, and only WFP has Chirundu in Southern Province since 2021. No release source has the 226 constituencies created in 2026."
+GRD,unicef,false,"UNICEF's data has the six parishes and Carriacou and Petite Martinique as one unit. UNHCR has the same units and lines in an older release, FAO's Carriacou covers only 1 km², WFP has no Saint David and OCHA splits Petite Martinique from Carriacou."
+VCT,unicef,false,"UNICEF's data is the most recent release, with the six parishes on the same lines as OCHA and UNHCR. WFP's lines are coarser, and FAO and WFP extend the Grenadines onto Grenada's Carriacou."
+TUR,ocha,true,"OCHA's data from the General Command of Mapping is used because OCHA maintains it and the P-codes it assigned with UNHCR. UNHCR, UNICEF and WFP share the same districts, and FAO has less detailed lines."
 LSO,ocha,false,"WFP uses OCHA, but OCHA no longer has original"
 DMA,unicef,false,"UNICEF highest resolution, but drop ADM2"
 PER,ocha,false,"All similar sources, defaulting to OCHA"
