@@ -209,7 +209,9 @@ export async function selectSource(
   if (!iso3 && !get(allLocations)) return;
 
   selectedAdmin.set(
-    iso3 ? await pickLevel(iso3, source, get(selectedAdmin)) : sourceLevel(source, get(selectedAdmin)),
+    iso3
+      ? await pickLevel(iso3, source, get(selectedAdmin))
+      : sourceLevel(source, get(selectedAdmin)),
   );
 
   if (!map) return;
@@ -277,17 +279,27 @@ export function applyAdminFilter(map: maplibregl.Map, iso3: string): void {
           ? ["==", ["slice", ["get", src.countryCodeField], 0, 3], iso3]
           : ["literal", true];
         const excludeNames = [...(src.junkNameValues ?? []), ...(src.namedWaterBodies ?? [])];
+        const country: maplibregl.ExpressionSpecification = [
+          "slice",
+          ["get", src.countryCodeField],
+          0,
+          3,
+        ];
         const filter: maplibregl.FilterSpecification = excludeNames.length
           ? [
               "all",
               countryFilter,
               [
-                "!",
+                "any",
                 [
-                  "in",
-                  ["get", src.junkNameField!.replace("{level}", String(l))],
-                  ["literal", excludeNames],
+                  "!",
+                  [
+                    "in",
+                    ["get", src.junkNameField!.replace("{level}", String(l))],
+                    ["literal", excludeNames],
+                  ],
                 ],
+                ["in", country, ["literal", src.fillerTerritories ?? []]],
               ],
             ]
           : countryFilter;

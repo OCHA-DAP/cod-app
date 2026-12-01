@@ -1,6 +1,9 @@
 import type { AdminLevel } from "$lib/explorer/map/layers/admin";
 import { explorerTilesUrl } from "$lib/utils/data";
 
+// Malawi's adm3 lake polygons in WFP and UNICEF, which OCHA's units leave as water.
+const MALAWI_LAKES = ["Lake Malawi", "Lake Chilwa", "Lake Chiuta", "Lake Malombe"];
+
 export const ADMIN_SOURCES = [
   {
     id: "ocha",
@@ -20,15 +23,12 @@ export const ADMIN_SOURCES = [
     nameField: "adm{level}_name",
     codeField: "source_id",
     countryCodeField: "iso3",
-    // "Under National Administration" is a filler polygon standing in for
-    // areas without a real admin unit — mostly lakes/seas, but also at least
-    // one non-water case (the Korea DMZ) — not a genuine subdivision either
-    // way. "N/A"/"Undefined" are the same idea: a polygon with no real name
-    // attached isn't usable, differentiated admin data, whether it covers a
-    // single sliver or (for some small territories) 100% of that country's
-    // rows at this level — showing nothing is preferable to a fake unit.
+    // Filler polygons with no real unit (lakes, the Korea DMZ).
     junkNameField: "adm{level}_name",
     junkNameValues: ["Under National Administration", "N/A", "Undefined"],
+    namedWaterBodies: MALAWI_LAKES,
+    // Locations whose filler is a level's only unit, the territory itself (adm1).
+    fillerTerritories: ["PRI", "VIR"],
   },
   {
     id: "unicef",
@@ -45,7 +45,7 @@ export const ADMIN_SOURCES = [
     // substring/keyword match, since e.g. "Lake Placid" (a real NY region)
     // would false-positive on any generic "lake" pattern. Verified per name:
     // Burundi's adm2 "Lake Tanganyika" traces the lake shoreline exactly.
-    namedWaterBodies: ["Lake Tanganyika"],
+    namedWaterBodies: ["Lake Tanganyika", ...MALAWI_LAKES],
   },
   {
     id: "unhcr",
