@@ -49,7 +49,7 @@ DJI,wfp,false,"WFP's data from DISED, the national statistics office, has the mo
 MRT,wfp,false,"WFP's data, based on OCHA's 2024 update from ANSADE, has the 15 wilayas and 63 moughataas down to the current 238 communes. UNHCR shares OCHA's data, FAO has less detailed lines, and UNICEF has 231 communes on the earlier 13 wilayas."
 GMB,ocha,false,"OCHA's data from the National Disaster Management Agency is the only source with a third level and splits Banjul and Kanifing into smaller units. FAO shares OCHA's districts, and UNHCR, UNICEF and WFP have fewer districts with each city as one unit."
 NPL,ocha,false,"All similar sources, defaulting to OCHA. Note WFP has ADM4 but source is offset"
-MWI,ocha,false,"Mostly same sources, defaulting to OCHA"
+MWI,wfp,false,
 ZMB,ocha,false,OCHA has ADM4
 GRD,ocha,false,OCHA source needs cleaning to match ISO/Mapbox
 VCT,ocha,false,"OCHA by default, but try to find a better source than GADM"
