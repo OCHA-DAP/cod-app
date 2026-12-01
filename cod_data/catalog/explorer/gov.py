@@ -42,6 +42,7 @@ from cod_data.catalog.common import (
 from cod_data.catalog.explorer import arcgis, boundaries, dissolve, files, unit_stats
 from cod_data.catalog.explorer.arcgis import fetch_layer
 from cod_data.catalog.explorer.boundaries import write_boundary
+from cod_data.catalog.explorer.copies import copied
 from cod_data.catalog.explorer.dissolve import (
     NAMES,
     TYPED,
@@ -667,8 +668,8 @@ def stats_files() -> list[Path]:
 
 
 def check_tables() -> None:
-    """Exit unless source_stats holds one gov row per located location and level, with that
-    level file's unit count, and no other gov rows."""
+    """Exit unless source_stats holds one gov row per located location and level not copied
+    from the level above, with that level file's unit count, and no other gov rows."""
     con = connect()
     rows = con.execute(
         f"SELECT iso3, level, feature_count FROM '{path_of('source_stats')}' WHERE source = 'gov'"
@@ -677,8 +678,11 @@ def check_tables() -> None:
     if len(table) != len(rows):
         sys.exit("source_stats has more than one gov row for a location and level")
     disk = {}
+    dropped = copied("gov")
     for key, (original, lvl, *_) in located().items():
         for n in range(1, lvl + 1):
+            if key.upper() in dropped.get(n, set()):
+                continue
             f = level_files(Path(original), n)[0]
             disk[(key.upper(), n)] = con.execute(
                 f"SELECT count(*) FROM '{f}'"
