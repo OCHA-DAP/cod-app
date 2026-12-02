@@ -24,6 +24,7 @@ from cod_data.catalog.common import (
 )
 from cod_data.catalog.global_build import config, conform
 from cod_data.catalog.global_build.config import (
+    ADM0,
     ADM0_CATALOG,
     ADM0_LAYERS,
     MAX_LVL,
@@ -50,7 +51,7 @@ def location_files(source: str, m: int) -> list[Path]:
 
 @cache
 def adm0_names() -> dict[str, str]:
-    file, iso3, name = ADM0_LAYERS["improved"]
+    file, iso3, name = ADM0_LAYERS[ADM0]
     con = connect()
     try:
         return dict(

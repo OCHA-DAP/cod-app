@@ -59,6 +59,8 @@ ADM0_LAYERS = {
     "improved": ("build/build_adm0.parquet", "iso3", "name"),
     "gaul": ("gaul/gaul_l0/gaul_l0.parquet", "upper(ISO3_CODE)", "GAUL0_NAME"),
 }
+# The ADM0 layer the build defaults to, the catalog publishes and the explorer takes names from.
+ADM0 = "gaul"
 # FieldMaps ADM0 parts that the source covers; the iso3's other parts get the ADM0 fill.
 PARTS_LAYER = "fieldmaps/fieldmaps_polygons/fieldmaps_polygons.parquet"
 # topo_clean maximum_gap_width (degrees) per iso3, for sources' needle gaps above the default fill.

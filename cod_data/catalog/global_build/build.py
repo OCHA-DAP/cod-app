@@ -32,6 +32,7 @@ from cod_data.catalog.common import (
 )
 from cod_data.catalog.global_build.adm0 import write_parents
 from cod_data.catalog.global_build.config import (
+    ADM0,
     ADM0_LAYERS,
     BUILD,
     BUILD_ID_FILE,
@@ -535,7 +536,7 @@ def inputs(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--adm0", choices=ADM0_LAYERS, default="improved")
+    parser.add_argument("--adm0", choices=ADM0_LAYERS, default=ADM0)
     parser.add_argument(
         "--only", help="Comma-separated iso3s, rebuilt even when unchanged"
     )

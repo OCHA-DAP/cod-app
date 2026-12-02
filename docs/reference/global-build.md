@@ -11,8 +11,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   polygon with the ADM0 name and code, written without schema-fill or
   package, with one point per level and no boundary lines.
 - The build MUST raise when a pick names a source it doesn't take.
-- The build MUST read the ADM0 layer named by `--adm0` (`improved` by
-  default, `gaul` or `fieldmaps`) from the adm0-app catalog
+- The build MUST read the ADM0 layer named by `--adm0` (`gaul` by
+  default, `improved` or `fieldmaps`) from the adm0-app catalog
   (`ADM0_CATALOG`), source layers as downloaded from the explorer catalog's
   local `.raw/` tier, and gov from each location's dissolved levels.
 - The build MUST NOT write to the cod-ab catalog (`COD_AB_CATALOG`) or the
@@ -167,7 +167,7 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   including ADM0 fill builds and OCHA picks whose geometry comes from the
   cod-ab catalog. The global collections MUST name the merged locations'
   versions only when every one of them has a record.
-- The catalog's `global` step MUST publish only the `improved` build, and
+- The catalog's `global` step MUST publish only the `gaul` build, and
   MUST skip the step with a message when it has no merged build. It MUST
   fail when the merged layers don't hold every location's current build,
   when any build's fingerprint or `valid_from` differs from its current
