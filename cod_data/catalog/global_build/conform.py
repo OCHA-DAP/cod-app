@@ -368,7 +368,7 @@ def stage_sql(
     """
     ctes = []
     for n in range(skip + 1, lvl + 1):
-        geom = "list(geometry)" if n == lvl else "NULL::GEOMETRY"
+        geom = "ST_Union_Agg(geometry)" if n == lvl else "NULL::GEOMETRY"
         attrs = ", ".join(
             f"any_value({c}) AS {c}"
             for c in (
@@ -418,11 +418,8 @@ def stage_sql(
             f"u{n}.parents AS _parents{m}",
         ]
     cols += [f"u{lvl}.lang", *(f"{langs[i]} AS lang{i}" for i in (1, 2, 3))]
-    # ST_Union_Agg costs as much on a unit's one row as on many.
-    parts = f"u{lvl}.geometry"
-    union = f"CASE WHEN len({parts}) = 1 THEN {parts}[1] ELSE list_reduce({parts}, lambda a, b: ST_Union(a, b)) END"
     return f"""
         WITH {", ".join(ctes)}
-        SELECT {", ".join(cols)}, {lvl - skip} AS src_lvl, {union} AS geometry
+        SELECT {", ".join(cols)}, {lvl - skip} AS src_lvl, u{lvl}.geometry
         FROM u{lvl} {joins} {f"WHERE u{lvl}.srcid IN ({keep})" if keep else ""}
     """
