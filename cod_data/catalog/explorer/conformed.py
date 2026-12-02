@@ -83,13 +83,15 @@ def locations(source: str) -> list[str]:
     if source == "gov":
         return sorted(conform.gov_levels())
     c = conform.COLUMNS[source]
+    every = " UNION ".join(
+        f"SELECT DISTINCT {c.iso3} AS iso3 FROM {conform.layer(source, n, '')}"
+        for n in conform.SOURCE_LEVELS[source]
+        if raw_path(f"{source}_adm{n}").exists()
+    )
+    if not every:
+        return []
     con = connect()
     try:
-        every = " UNION ".join(
-            f"SELECT DISTINCT {c.iso3} AS iso3 FROM {conform.layer(source, n, '')}"
-            for n in conform.SOURCE_LEVELS[source]
-            if raw_path(f"{source}_adm{n}").exists()
-        )
         rows = con.execute(
             f"SELECT DISTINCT iso3 FROM ({every}) WHERE iso3 IS NOT NULL"
         ).fetchall()
@@ -132,8 +134,10 @@ def conform_location(
     if stamp.exists() and stamp.read_text() == now:
         return None
     name = adm0_names().get(iso3) or source_adm0_name(source, iso3)
-    shutil.rmtree(out, ignore_errors=True)
-    out.mkdir(parents=True)
+    # Written beside the last good output and swapped in only on success.
+    work = out.with_name(f".{iso3}.tmp")
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
     con = connect(threads=threads)
     try:
         if memory:
@@ -152,14 +156,16 @@ def conform_location(
                 f"SELECT '{iso3}' AS iso3, * EXCLUDE ({', '.join(internal)}, src_lvl, geometry), "
                 f"{hover_id} AS hover_id, geometry "
                 f"FROM ({conform.stage_sql(source, iso3, n, name, skip=skip)})",
-                out / f"{source}_adm{m}.parquet",
+                work / f"{source}_adm{m}.parquet",
             )
     except Exception as e:  # noqa: BLE001
-        shutil.rmtree(out, ignore_errors=True)
+        shutil.rmtree(work, ignore_errors=True)
         return f"{source} {iso3}: {e}"
     finally:
         con.close()
-    stamp.write_text(now)
+    (work / "state.json").write_text(now)
+    shutil.rmtree(out, ignore_errors=True)
+    work.rename(out)
     return None
 
 
@@ -219,6 +225,8 @@ def run(
     """Conform the locations of sources (only those in only, if given), then write the
     published layers (publish) or, for gov, the dev tiles of only."""
     tasks = []
+    # Without raw layers (a fresh sync) a source keeps its published layers as they are.
+    sources = [s for s in sources if locations(s)]
     for source in sources:
         found = locations(source)
         if only is None:
@@ -242,6 +250,8 @@ def run(
         if error := conform_location(s, i, PROD_THREADS, memory=None):
             errors.append(error)
             print(error, file=sys.stderr)
+    if errors:
+        sys.exit(f"conformed: {len(errors)} locations failed: {sorted(errors)}")
     if publish:
         for source in sources:
             merge(source)
@@ -251,8 +261,6 @@ def run(
     elif "gov" in sources and only:
         for iso3 in sorted(only):
             dev_tiles(iso3)
-    if errors:
-        sys.exit(f"conformed: {len(errors)} locations failed: {sorted(errors)}")
 
 
 def main() -> None:

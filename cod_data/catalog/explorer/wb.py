@@ -4,7 +4,7 @@ import csv
 import io
 from pathlib import Path
 
-from cod_data.catalog.common import WB_DATES, connect, path_of
+from cod_data.catalog.common import WB_DATES, connect, raw_path
 from cod_data.catalog.explorer.boundaries import scratch_dir, write_boundary
 from cod_data.shared import http
 from cod_data.shared.geoparquet import TABLE_OPTIONS
@@ -41,7 +41,7 @@ def dates() -> None:
                 SELECT b.ISO_A3 AS iso3, max(coalesce(
                     try_cast(a.P_DATE AS DATE), make_date(try_cast(a.P_DATE AS INTEGER), 1, 1)
                 )) AS produced
-                FROM read_parquet('{path_of("wb_adm2")}') b
+                FROM read_parquet('{raw_path("wb_adm2")}') b
                 JOIN read_csv('{attributes}', all_varchar=true) a USING (ADM2CD_c)
                 GROUP BY 1
             ) TO '{WB_DATES}' {TABLE_OPTIONS}
