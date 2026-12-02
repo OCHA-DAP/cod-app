@@ -45,7 +45,7 @@ CODE += [Path(__file__).parents[1] / "common.py"]
 
 def location_files(source: str, m: int) -> list[Path]:
     """Every location's conformed level-m file of source."""
-    return sorted(CONFORMED.glob(f"{source}/*/{source}_adm{m}.parquet"))
+    return sorted(CONFORMED.glob(f"{source}/[!.]*/{source}_adm{m}.parquet"))
 
 
 @cache
