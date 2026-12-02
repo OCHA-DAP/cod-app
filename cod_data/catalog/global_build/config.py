@@ -37,9 +37,17 @@ DEPTH = {
     ("KGZ", "ocha"): 2,
     ("MWI", "ocha"): 3,
     ("RWA", "wfp"): 3,
+    ("SLV", "ocha"): 3,
 }
 # Units per (iso3, source) and level that have no children there, copied down as their own child.
 COPY_DOWN = {("KGZ", "ocha"): {2: ("KG11000000000", "KG21000000000")}}
+# Units per (iso3, source) and level dropped as water, by the source's own unit ids; neighbours fill them.
+DROP = {
+    ("SLV", "ocha"): {
+        2: ("SV03999", "SV10899", "SV12998", "SV12999"),
+        3: ("SV03999001", "SV10899001", "SV12998001", "SV12999001"),
+    }
+}
 
 # ADM0 candidates in adm0-app's catalog: file, iso3, row name.
 ADM0_LAYERS = {

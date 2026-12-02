@@ -10,6 +10,7 @@ from cod_data.catalog.common import BOUNDARY_SOURCES, raw_path, real_unit
 from cod_data.catalog.global_build.config import (
     COPY_DOWN,
     DEPTH,
+    DROP,
     FULL_COVER,
     MERGE,
     PARENT,
@@ -192,6 +193,9 @@ def units(source: str, n: int, iso3: str) -> str:
         if junk
         else f"WHERE {c.iso3} = '{iso3}'"
     )
+    if dropped := DROP.get((iso3, source), {}).get(n):
+        listed = ", ".join(f"'{i}'" for i in dropped)
+        where += f" AND {_sql(c.id, n)}::VARCHAR NOT IN ({listed})"
     name, alt_cols = c.name, list(c.alts)
     langs = list(c.langs)
     if iso3 in PRIMARY_NAME1 and alt_cols:
@@ -308,8 +312,8 @@ def top(con: duckdb.DuckDBPyConnection, source: str, iso3: str, lvl: int) -> int
 def cod_ab(con: duckdb.DuckDBPyConnection, source: str | None, iso3: str) -> bool:
     """Whether the source is a current COD-AB, which keeps its own levels and takes its
     geometry from the cod-ab catalog."""
-    # The cod-ab catalog doesn't extend levels that need units copied down.
-    if source != "ocha" or (iso3, source) in COPY_DOWN:
+    # The cod-ab catalog doesn't extend levels with units copied down or dropped.
+    if source != "ocha" or (iso3, source) in COPY_DOWN or (iso3, source) in DROP:
         return False
     legacy = con.execute(
         f"SELECT bool_or(src_name IS NOT NULL) FROM {layer('ocha', 1, iso3)} WHERE iso3 = ?",

@@ -44,7 +44,9 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   leading levels with a single unit MUST be left out, so a partner pick's
   ADM1 is its first level with more than one unit.
 - Each unit that `COPY_DOWN` lists for a location, source and level MUST
-  be copied from the level above as its own child at that level.
+  be copied from the level above as its own child at that level. Each unit
+  that `DROP` lists MUST be left out, so its area is filled from its
+  neighbours.
 - `lang` MUST come from the source for OCHA and EuroGeographics, and MUST
   be `en` for every other source and for fill rows. An Overture unit's
   name MUST be its English name, else its primary name.
@@ -77,7 +79,7 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   (identical units excepted), and MUST be cleaned with `topo_clean` when
   `topo_detect` finds overlaps or gaps (with the `GAP_WIDTH` entry for the
   location, if any).
-- A current COD-AB pick (an OCHA pick not in `COPY_DOWN` whose `ocha_adm1`
+- A current COD-AB pick (an OCHA pick in neither `COPY_DOWN` nor `DROP` whose `ocha_adm1`
   rows have a null `src_name`) MUST then take its geometry from the cod-ab catalog's
   `extended/<iso3>/latest` layer, joined by P-code, MUST raise unless every
   unit matches exactly one extended unit with none left over, and MUST be
