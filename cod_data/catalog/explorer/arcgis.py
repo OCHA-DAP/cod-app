@@ -6,6 +6,7 @@ from pathlib import Path
 
 import truststore
 from geoparquet_io.core.arcgis import convert_arcgis_to_geoparquet, get_layer_info
+from geoparquet_io.core.http_retry import get_shared_http_client
 
 from cod_data.catalog.common import connect
 from cod_data.catalog.explorer.boundaries import DOWNLOADS, write_boundary
@@ -22,10 +23,29 @@ def fetch_layer(
     where: str = "1=1",
     batch_size: int | None = None,
     exclude: Sequence[str] = (),
+    user_agent: str | None = None,
 ) -> Path:
     """Fetch the layer's rows matching where, without the exclude columns, into out as
     GeoParquet in CRS84, geometry column geometry, in pages of batch_size (default the
-    server's maximum), checked by check_rows."""
+    server's maximum), checked by check_rows. user_agent replaces the client's own."""
+    headers = get_shared_http_client().headers
+    default = headers["User-Agent"]
+    if user_agent:
+        headers["User-Agent"] = user_agent
+    try:
+        return _fetch(name, layer, out, where, batch_size, exclude)
+    finally:
+        headers["User-Agent"] = default
+
+
+def _fetch(
+    name: str,
+    layer: str,
+    out: Path,
+    where: str,
+    batch_size: int | None,
+    exclude: Sequence[str],
+) -> Path:
     info = get_layer_info(layer, where=where)
     oid = next(f["name"] for f in info.fields if f["type"] == "esriFieldTypeOID")
     # Map services list the geometry among the fields too.

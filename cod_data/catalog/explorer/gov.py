@@ -87,10 +87,11 @@ FAILURES = (
 KEYS = {
     "authority", "producer", "host", "endorsement", "licence", "licence_url",
     "notice", "url", "valid_from", "langs", "fetch", "layer", "where", "exclude", "levels",
-    "overlaps", "unassigned", "append",
+    "overlaps", "unassigned", "append", "user_agent",
 }  # fmt: skip
 OPTIONAL_KEYS = {
     "where", "exclude", "endorsement", "notice", "overlaps", "unassigned", "append",
+    "user_agent",
 }  # fmt: skip
 LEVEL_KEYS = {"code", "name", "name1", "names", "type"}
 NAMES_KEYS = {"layer", "where", "name"}
@@ -123,8 +124,9 @@ def load(path: Path) -> Config:
         raise ValueError(f"{path.name}: unknown keys {sorted(extra)}")
     if raw["fetch"] not in FETCHERS:
         raise ValueError(f"{path.name}: fetch {raw['fetch']!r} not in {[*FETCHERS]}")
-    if "exclude" in raw and raw["fetch"] != "arcgis":
-        raise ValueError(f"{path.name}: exclude needs fetch arcgis")
+    for key in ("exclude", "user_agent"):
+        if key in raw and raw["fetch"] != "arcgis":
+            raise ValueError(f"{path.name}: {key} needs fetch arcgis")
     if not isinstance(raw["valid_from"], date):
         raise TypeError(f"{path.name}: valid_from must be a date")
     levels = raw["levels"]
@@ -206,12 +208,10 @@ def fetched(cfg: Config, suffix: str, layer: str, where: str) -> Path:
         return out
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(f".{out.name}")
-    # Columns left out of every layer, such as Single fields holding values past float32.
-    exclude = {"exclude": cfg.raw["exclude"]} if "exclude" in cfg.raw else {}
+    # Columns left out of every layer, and a User-Agent for servers that refuse the client's.
+    extra = {k: cfg.raw[k] for k in ("exclude", "user_agent") if k in cfg.raw}
     try:
-        FETCHERS[cfg.raw["fetch"]](
-            f"gov_{cfg.key}{suffix}", layer, tmp, where, **exclude
-        )
+        FETCHERS[cfg.raw["fetch"]](f"gov_{cfg.key}{suffix}", layer, tmp, where, **extra)
     except FAILURES as e:
         if not stored_from(out, layer, where):
             tmp.unlink(missing_ok=True)

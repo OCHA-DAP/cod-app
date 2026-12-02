@@ -1,0 +1,28 @@
+authority: Survey Department of Sri Lanka
+producer: Survey Department of Sri Lanka
+host: government
+licence: null
+licence_url: null
+# The home page links the Admin Boundary Service app, which serves this layer.
+url: https://survey.gov.lk/sdweb/home.php
+valid_from: 2021-01-01
+langs: [en]
+fetch: arcgis
+layer: https://lis.survey.gov.lk/server/rest/services/Admin_boundaries/FeatureServer/0
+# Personal data: each GN officer's name and phone number.
+exclude: [GN_Officer, GN_Offic_1]
+# The server answers 406 to the default client User-Agent.
+user_agent: Mozilla/5.0
+# Water areas and unnamed pieces with no codes, and a second copy of Ninthavur 23.
+where: PROVINCE_C <> ' ' AND OBJECTID_1 <> 14129
+levels:
+  1: {code: PROVINCE_C, name: PROVINCE_N}
+  2: {code: PROVINCE_C || DISTRICT_C, name: DISTRICT_N}
+  # DSD_C keeps the parent's code for divisions created since 2019 and swaps a few; codes follow OCHA's by DSD_N.
+  3:
+    code: "PROVINCE_C || DISTRICT_C || CASE DSD_N WHEN 'DAMBULLA' THEN '06' WHEN 'YATAWATTA' THEN '15' WHEN 'MATALE' THEN '18' WHEN 'AMBANGANGA' THEN '21' WHEN 'MATHURATA' THEN '18' WHEN 'WALAPANE' THEN '24' WHEN 'THALAWAKELE' THEN '27' WHEN 'NORWOOD' THEN '30' WHEN 'WANDURAMBA' THEN '57' WHEN 'MADAMPAGAMA' THEN '60' WHEN 'RATHGAMA' THEN '63' WHEN 'ERAVUR PATTU' THEN '15' WHEN 'ERAVUR TOWN' THEN '39' WHEN 'KALMUNAI' THEN '21' WHEN 'PANDUWASNUWARA WEST' THEN '45' WHEN 'MONARAGALA' THEN '15' WHEN 'BADALKUMBURA' THEN '18' WHEN 'KALTHOTA' THEN '54' ELSE lpad(DSD_C, 2, '0') END"
+    name: DSD_N
+  # GN rows whose DSD_C names another division keep that code (Eravur's in OCHA's numbering); Oluvil 01 carries Addalachchenai 09's 080.
+  4:
+    code: "PROVINCE_C || DISTRICT_C || CASE WHEN OBJECTID_1 IN (7942, 8059, 8089) THEN '39' WHEN OBJECTID_1 IN (3791, 3927, 4011, 4198, 9533, 9540, 9714, 10521, 11955) OR (PROVINCE_C = '5' AND DISTRICT_C = '2' AND DSD_C = '24') THEN lpad(DSD_C, 2, '0') ELSE CASE DSD_N WHEN 'DAMBULLA' THEN '06' WHEN 'YATAWATTA' THEN '15' WHEN 'MATALE' THEN '18' WHEN 'AMBANGANGA' THEN '21' WHEN 'MATHURATA' THEN '18' WHEN 'WALAPANE' THEN '24' WHEN 'THALAWAKELE' THEN '27' WHEN 'NORWOOD' THEN '30' WHEN 'WANDURAMBA' THEN '57' WHEN 'MADAMPAGAMA' THEN '60' WHEN 'RATHGAMA' THEN '63' WHEN 'ERAVUR PATTU' THEN '15' WHEN 'ERAVUR TOWN' THEN '39' WHEN 'KALMUNAI' THEN '21' WHEN 'PANDUWASNUWARA WEST' THEN '45' WHEN 'MONARAGALA' THEN '15' WHEN 'BADALKUMBURA' THEN '18' WHEN 'KALTHOTA' THEN '54' ELSE lpad(DSD_C, 2, '0') END END || CASE OBJECTID_1 WHEN 14145 THEN '010' ELSE lpad(GND_C, 3, '0') END"
+    name: GND_N
