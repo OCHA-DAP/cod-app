@@ -31,6 +31,7 @@ from cod_data.catalog.global_build.build import (
 )
 from cod_data.catalog.global_build.build import inputs as picks_and_iso3s
 from cod_data.catalog.global_build.config import (
+    ADM0,
     BUILD,
     BUILD_ID_FILE,
     FINGERPRINT_FILE,
@@ -46,8 +47,6 @@ GLOBAL = CATALOG / "global"
 ISO3 = CATALOG / "iso3"
 SOURCE = CATALOG / "source"
 TIERS = ("original", "extended")
-# The ADM0 layer the published build is edge-matched to.
-ADM0 = "improved"
 GEOMS = ("polygons", "points", "lines")
 LAYERS = list(product(range(1, MAX_LVL + 1), GEOMS))
 ISO3_ROW_GROUP = "8MB"
