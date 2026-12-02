@@ -245,6 +245,9 @@ def run(
     if publish:
         for source in sources:
             merge(source)
+        # The global gov tiles are current, so per-location dev tiles would only shadow them.
+        if "gov" in sources:
+            shutil.rmtree(DEV_TILES, ignore_errors=True)
     elif "gov" in sources and only:
         for iso3 in sorted(only):
             dev_tiles(iso3)
