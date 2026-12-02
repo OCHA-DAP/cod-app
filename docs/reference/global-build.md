@@ -13,9 +13,19 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
 - The build MUST raise when a pick names a source it doesn't take.
 - The build MUST read the ADM0 layer named by `--adm0` (`improved` by
   default, `gaul` or `fieldmaps`) from the adm0-app catalog
-  (`ADM0_CATALOG`), and source layers from the explorer catalog.
+  (`ADM0_CATALOG`), source layers as downloaded from the explorer catalog's
+  local `.raw/` tier, and gov from each location's dissolved levels.
 - The build MUST NOT write to the cod-ab catalog (`COD_AB_CATALOG`) or the
   adm0-app catalog.
+
+## Explorer layers
+
+- The explorer's per-source layers MUST be the staging below (`stage_sql`)
+  per source, location and level, numbered as the build numbers them, and
+  the explorer MUST NOT apply filler or level rules of its own.
+- The explorer MUST keep each level with more units than the level above,
+  without the `FULL_COVER` test, and MUST take that rule and the leading
+  levels it leaves out from the same code as the build.
 
 ## Staging
 
@@ -26,16 +36,31 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   else after the ADM0 layer's location.
 - Units with no name MUST be kept, and counted in the run report.
 - A location's depth MUST be its deepest level with more units than the
-  level above and at least 99% of level 1's area (`FULL_COVER`), unless
+  level above and at least 99% of level 1's area (`FULL_COVER`), counting
+  only units that aren't filler, unless
   `DEPTH` sets it for that location and source. For a
   current COD-AB pick it MUST NOT exceed the deepest level that has a cod-ab extended
-  layer, and only units in that layer MUST be kept.
+  layer, and only units in that layer MUST be kept. Above the depth, the
+  leading levels with a single unit MUST be left out, so a partner pick's
+  ADM1 is its first level with more than one unit.
+- Each unit that `COPY_DOWN` lists for a location, source and level MUST
+  be copied from the level above as its own child at that level. Each unit
+  that `DROP` lists MUST be left out, so its area is filled from its
+  neighbours.
 - `lang` MUST come from the source for OCHA and EuroGeographics, and MUST
   be `en` for every other source and for fill rows. An Overture unit's
   name MUST be its English name, else its primary name.
   Locations in `PRIMARY_NAME1` MUST swap `name` with `name1` and `lang`
   with `lang1`. A level listed in `TITLE_CASE` for its location and source
-  MUST have its names cased by topo-tools' `name_title` macro.
+  MUST have its names cased by topo-tools' `name_title` macro. A unit
+  listed in `RENAME` by its location, source, level and the source's own
+  unit id MUST take the name given there. A unit listed in `PARENT` MUST
+  nest under the unit given there. A unit listed in `MERGE` MUST
+  join the unit it maps to. A unit listed in `SPLIT_PARTS` MUST keep only
+  its largest part, and its other parts MUST form the new unit given there.
+  A location and source listed in `SHIFT` MUST have every unit moved by
+  the given east and north offsets in metres in the given projected CRS,
+  in both its original and its cod-ab extended geometry.
 - `adm{n}_type` MUST come from the source for UNICEF and government
   picks, and MUST be null for every other source.
 - A WHO unit MUST be keyed by its `GUID`, with its `ADM1_GUID` as parent
@@ -54,8 +79,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   (identical units excepted), and MUST be cleaned with `topo_clean` when
   `topo_detect` finds overlaps or gaps (with the `GAP_WIDTH` entry for the
   location, if any).
-- A current COD-AB pick (an OCHA pick whose `ocha_adm1` rows have a null
-  `src_name`) MUST then take its geometry from the cod-ab catalog's
+- A current COD-AB pick (an OCHA pick in neither `COPY_DOWN` nor `DROP` whose `ocha_adm1`
+  rows have a null `src_name`) MUST then take its geometry from the cod-ab catalog's
   `extended/<iso3>/latest` layer, joined by P-code, MUST raise unless every
   unit matches exactly one extended unit with none left over, and MUST be
   cleaned with `topo_clean` when `topo_detect` finds any defect.

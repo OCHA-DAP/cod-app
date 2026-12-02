@@ -30,6 +30,7 @@ EXPLORER_STEPS = [
     "geoboundaries",
     "overture",
     "ocha",
+    "conformed",
     "source_metadata",
     "stats",
     "match",

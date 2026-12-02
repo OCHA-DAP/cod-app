@@ -1,17 +1,11 @@
 import { whenSourceLoaded } from "$lib/explorer/map/admin";
 import { labelsEnabled, selectedAdmin, selectedSource } from "$lib/explorer/map/store";
-import { ADMIN_SOURCES, adminTiles } from "$lib/explorer/sources";
+import { ADMIN_SOURCES, adminTiles, codeField, nameField } from "$lib/explorer/sources";
 import * as maplibregl from "maplibre-gl";
 import { get } from "svelte/store";
 
-function buildPopupHtml(
-  props: Record<string, unknown>,
-  src: (typeof ADMIN_SOURCES)[number],
-  level: number,
-): string | null {
-  const nameField = src.nameField.replace("{level}", String(level));
-  const codeField = src.codeField.replace("{level}", String(level));
-  return featurePopupHtml(props, props[nameField], props[codeField]);
+function buildPopupHtml(props: Record<string, unknown>, level: number): string | null {
+  return featurePopupHtml(props, props[nameField(level)], props[codeField(level)]);
 }
 
 // Name and code over a table of the feature's non-empty properties; null without a name.
@@ -142,7 +136,7 @@ export function addAdminHoverInteraction(map: maplibregl.Map): void {
 
       if (labels) return true;
 
-      const html = buildPopupHtml(features[0].properties ?? {}, srcDef, level);
+      const html = buildPopupHtml(features[0].properties ?? {}, level);
       if (!html) {
         hover.popup.remove();
         return true;
@@ -162,7 +156,7 @@ export function addAdminHoverInteraction(map: maplibregl.Map): void {
         `${src.id}-adm${level}-fill`,
         `${src.id}-adm${level}`,
         adminTiles(src.id, level).layer,
-        (props) => buildPopupHtml(props, src, level),
+        (props) => buildPopupHtml(props, level),
         {
           move: (e) => {
             lastPoint = e.point;

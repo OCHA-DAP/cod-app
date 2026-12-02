@@ -185,24 +185,20 @@ so an edit to codes or names rebuilds without fetching. A failed location
 keeps its last build, and the step exits with the failures after writing the
 layers.
 
-With `--only`, the step writes each location's dissolved levels, label
-points and stats next to its build and tiles each level for that location
-alone. It then rebuilds the gov rows of `source_metadata` and `source_stats`
-from every location's files, so a failed or partial run cannot drop another
-location's rows. Every run ends by checking that `source_stats` holds each
-location's unit count per level and exits on a difference. Only one gov run,
-browser import, `stats` or `source_metadata` run goes at a time. A second one
-waits. The step
-finishes in seconds and leaves the global `gov_adm1..4` layers stale. In dev, Compare sources draws a selected location from its own
-tiles. All locations draws the global tiles.
+With `--only`, the step writes each location's dissolved levels and its
+conformed levels, the global build's schema and level numbering, then tiles
+them for that location alone. It then rebuilds `source_metadata` and the gov
+rows of `source_stats` from every location's conformed levels, so a failed or
+partial run cannot drop another location's rows. Only one gov run, browser
+import, `stats` or `source_metadata` run goes at a time. A second one waits.
+The step finishes in seconds and leaves the global `gov_adm1..4` layers
+stale. In dev, Compare sources draws a selected location from its own tiles.
+All locations draws the global tiles.
 
 ```bash
-uv run -m cod_data.catalog.explorer.gov --tiles  # global tiles only, for the All locations view
-uv run -m cod_data.catalog.explorer.gov          # global parquet and tiles
+uv run -m cod_data.catalog.explorer.gov  # global layers and tiles
 ```
 
-Both rebuild only the levels whose inputs changed. `--tiles` takes a few
-minutes and leaves the parquet stale. Compare the counts with the agency's
-own published figures. Then run the step without flags, followed by `match`
-and `comparison`. `match` and the global build read the parquet and exit when
-it is older than the location builds.
+It rebuilds only the locations and levels whose inputs changed. Compare the
+counts with the agency's own published figures. Then run `match` and
+`comparison`.

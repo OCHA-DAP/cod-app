@@ -12,7 +12,6 @@ FINGERPRINT_FILE = "fingerprint.txt"
 BUILD_ID_FILE = "build_id.txt"
 # Row groups small enough for DuckDB to compress them in parallel.
 GLOBAL_ROW_GROUP = "32MB"
-EXPLORER = Path(os.environ.get("CATALOG", "catalog")) / "explorer"
 ADM0_CATALOG = Path(os.environ.get("ADM0_CATALOG", "../adm0-app/catalog"))
 # Read-only: OCHA picks take their extended geometry from its extended/ tier.
 COD_AB_CATALOG = Path(
@@ -32,7 +31,23 @@ MATCH_KEY = "match_key"
 FULL_COVER = 0.99
 # Depth per (iso3, source) where the deeper level leaves out only a lake or salt flat,
 # filled by the cod-ab extended layer (OCHA) or edge-extend (others).
-DEPTH = {("ARM", "ocha"): 2, ("BOL", "ocha"): 3, ("MWI", "ocha"): 3, ("RWA", "wfp"): 3}
+DEPTH = {
+    ("ARM", "ocha"): 2,
+    ("BOL", "ocha"): 3,
+    ("KGZ", "ocha"): 2,
+    ("MWI", "ocha"): 3,
+    ("RWA", "wfp"): 3,
+    ("SLV", "ocha"): 3,
+}
+# Units per (iso3, source) and level that have no children there, copied down as their own child.
+COPY_DOWN = {("KGZ", "ocha"): {2: ("KG11000000000", "KG21000000000")}}
+# Units per (iso3, source) and level dropped as water, by the source's own unit ids; neighbours fill them.
+DROP = {
+    ("SLV", "ocha"): {
+        2: ("SV03999", "SV10899", "SV12998", "SV12999"),
+        3: ("SV03999001", "SV10899001", "SV12998001", "SV12999001"),
+    }
+}
 
 # ADM0 candidates in adm0-app's catalog: file, iso3, row name.
 ADM0_LAYERS = {
@@ -51,5 +66,108 @@ GAP_WIDTH = {"BRA": "1e-7"}
 # iso3s whose source fills name1 at every level but leaves name blank below adm1.
 PRIMARY_NAME1 = {"CMR"}
 # Levels per (iso3, source) whose names the source serves in all capitals.
-TITLE_CASE = {("TCD", "ocha"): {1}}
+TITLE_CASE = {
+    ("TCD", "ocha"): {1},
+    ("SGP", "unicef"): {1, 2},
+    ("TON", "wfp"): {1, 2, 3},
+}
+# Names per (iso3, source) and level, keyed by the source's own unit id, for units it misnames.
+RENAME = {
+    ("AUS", "fao"): {1: {"3980": "Australian Capital Territory"}},
+    ("BLZ", "wfp"): {2: {"1048776": "Belize Rural Central"}},
+    # HCP's 2024 census spellings.
+    ("MAR", "fao"): {
+        1: {"1477": "Casablanca-Settat"},
+        2: {
+            "104259": "Médiouna",
+            "104270": "El Kelâa Des-Sraghna",
+            "104290": "Skhirate-Témara",
+            "104291": "Agadir-Ida-Ou-Tanane",
+            "104292": "Chtouka-Aït Baha",
+            "104293": "Inezgane-Aït Melloul",
+            "104301": "M'diq-Fnideq",
+            "104303": "Tanger-Assilah",
+        },
+    },
+    ("KOR", "unhcr"): {2: {"20KOR028170": "Michuhol-gu"}},
+    ("WSM", "unicef"): {1: {"WSM_0005_V2": "Fa'asaleleaga"}},
+    ("SMR", "unhcr"): {1: {"20SMR004": "Città di San Marino"}},
+    ("SAU", "fao"): {1: {"2957": "Riyadh"}},
+    ("SGP", "unicef"): {
+        1: {
+            "SGP_0010_V2": "Central",
+            "SGP_0011_V2": "East",
+            "SGP_0012_V2": "North",
+            "SGP_0013_V2": "North-East",
+            "SGP_0014_V2": "West",
+        }
+    },
+    ("ZAF", "ocha"): {1: {"ZA3": "Northern Cape"}},
+    # FAO marks these counties as Virginia's independent cities.
+    ("USA", "fao"): {
+        1: {"2310": "District of Columbia"},
+        2: {
+            "122880": "Henrico",
+            "122881": "Henry",
+            "122843": "Charles City",
+            "122885": "James City",
+            "121749": "Carson City",
+        },
+    },
+    # Title case leaves the letter after a backtick capitalised.
+    ("TON", "wfp"): {
+        2: {"1011491": "Ha`ano"},
+        3: {"45140": "`O`ua", "45137": "Ha`afeva"},
+    },
+    ("SUR", "ocha"): {
+        2: {
+            "SR1004": "Koewarasan",
+            "SR0904": "Coeroeni",
+            "SR0505": "Westelijke Polders",
+        }
+    },
+    ("SHN", "fao"): {
+        1: {"1069": "Tristan da Cunha"},
+        2: {"101711": "St Paul's", "101712": "Tristan da Cunha"},
+    },
+    # The 2021 census spelling.
+    ("NRU", "unicef"): {1: {"NRU_0006_V2": "Baitsi"}},
+    # Stats NZ 2026 spellings, with "City" and "Territory" left to the admin type.
+    ("NZL", "wfp"): {
+        1: {
+            "902154": "Bay of Plenty",
+            "902157": "Hawke's Bay",
+            "902158": "Manawatū-Whanganui",
+        },
+        2: {
+            "1027967": "Chatham Islands",
+            "1027970": "Ōpōtiki",
+            "1027973": "Tauranga",
+            "1027974": "Western Bay of Plenty",
+            "1027977": "Christchurch",
+            "1027987": "Central Hawke's Bay",
+            "1027989": "Napier",
+            "1027995": "Palmerston North",
+            "1028004": "Nelson",
+            "1028010": "Dunedin",
+            "1028014": "Invercargill",
+            "1028020": "Hamilton",
+            "1028023": "Ōtorohanga",
+            "1028033": "Lower Hutt",
+            "1028035": "Porirua",
+            "1028038": "Upper Hutt",
+            "1028039": "Wellington",
+        },
+    },
+}
+# Parents per (iso3, source) and level, keyed by the source's own unit ids, for units it nests under the wrong unit.
+PARENT = {("KOR", "unhcr"): {2: {"20KOR047720": "20KOR027"}}}
+# Units per (iso3, source) and level merged into another unit there, by the source's own unit ids.
+MERGE = {("BLZ", "wfp"): {2: {"1048764": "1048771"}}}
+# Units per (iso3, source) and level whose parts other than the largest form a new unit (id, name).
+SPLIT_PARTS = {
+    ("BLZ", "wfp"): {2: (("1048775", "1048776"), "cayes", "Belize Rural South")}
+}
+# Offsets per (iso3, source) whose layer sits off the government's: projected CRS, east and north in metres.
+SHIFT = {("QAT", "ocha"): ("EPSG:32639", -77, 77)}
 PARTS = {"AUS": ["AUS_1"], "JAM": ["JAM_1"], "MUS": ["MUS_1"], "ZAF": ["ZAF_1"]}

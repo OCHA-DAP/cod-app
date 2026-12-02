@@ -50,7 +50,15 @@ from cod_data.catalog.global_build.config import (
     VERSION_FILE,
     WORKERS,
 )
-from cod_data.catalog.global_build.conform import COLUMNS, depth, layer, stage_sql
+from cod_data.catalog.global_build.conform import (
+    COLUMNS,
+    cod_ab,
+    depth,
+    every_layer,
+    shifted,
+    stage_sql,
+    top,
+)
 from cod_data.catalog.global_build.extend import clean_layer, engine, extend_layer
 from cod_data.catalog.global_build.merge import merge, merged
 from cod_data.shared.geoparquet import write_geoparquet
@@ -162,7 +170,7 @@ def _cod_ab_extended(
         write_geoparquet(
             con,
             f"""
-            SELECT o.* REPLACE (e.geometry AS geometry)
+            SELECT o.* REPLACE ({shifted(iso3, "ocha", "e.geometry")} AS geometry)
             FROM '{o}' o JOIN '{src}' e ON o.adm{lvl}_srcid = e.adm{lvl}_pcode
         """,
             out,
@@ -182,25 +190,14 @@ def _cod_ab_extended(
     return outs
 
 
-def _cod_ab(con: duckdb.DuckDBPyConnection, source: str | None, iso3: str) -> bool:
-    """Whether the pick is a current COD-AB, which takes its geometry from the cod-ab catalog."""
-    if source != "ocha":
-        return False
-    legacy = con.execute(
-        f"SELECT bool_or(src_name IS NOT NULL) FROM {layer('ocha', 1)} WHERE iso3 = ?",
-        [iso3],
-    ).fetchall()[0][0]
-    return not legacy
-
-
 def _stage(
     con: duckdb.DuckDBPyConnection, iso3: str, source: str, parents: Path, work: Path
 ) -> list[Path]:
     """Write the pick's coded original per match key; return the originals."""
     create_macros(con)
     lvl = depth(con, source, iso3)
-    cod_ab = _cod_ab(con, source, iso3)
-    if cod_ab:
+    current = cod_ab(con, source, iso3)
+    if current:
         # The cod-ab catalog extends only the levels clean enough to use.
         lvl = max(n for n in range(1, lvl + 1) if _cod_ab_path(iso3, n).exists())
     name = con.execute(
@@ -208,10 +205,13 @@ def _stage(
     ).fetchall()[0][0]
     raw = work / "raw.parquet"
     keep = None
-    if cod_ab:
+    if current:
         # Units the cod-ab catalog leaves out of its extended layer (e.g. Abyei) are dropped.
         keep = f"SELECT adm{lvl}_pcode FROM '{_cod_ab_path(iso3, lvl)}'"
-    write_geoparquet(con, stage_sql(source, iso3, lvl, name, keep), raw)
+    # The cod-ab extended layers keep their own levels.
+    skip = 0 if current else top(con, source, iso3, lvl)
+    write_geoparquet(con, stage_sql(source, iso3, lvl, name, keep, skip), raw)
+    lvl -= skip
     checks = " OR ".join(
         f"_id{n} IS NULL OR _parents{n} > 1" for n in range(1, lvl + 1)
     )
@@ -366,7 +366,7 @@ def _build(
         lvl = con.execute(f"SELECT max(src_lvl) FROM '{originals[0]}'").fetchall()[0][0]
         inputs = (
             _cod_ab_extended(con, iso3, originals, lvl, work)
-            if _cod_ab(con, source, iso3)
+            if cod_ab(con, source, iso3)
             else [extend_layer(con, o, work) for o in originals]
         )
         for tier, paths in (("original", originals), ("extended", inputs)):
@@ -443,8 +443,9 @@ def digests(
     for s in BOUNDARY_SOURCES:
         if s.name in sources:
             for n in s.levels:
-                out[(s.name, n)] = row_digests(
-                    con, layer(s.name, n), COLUMNS[s.name].iso3
+                rel = every_layer(s.name, n)
+                out[(s.name, n)] = (
+                    row_digests(con, rel, COLUMNS[s.name].iso3) if rel else {}
                 )
     return out
 

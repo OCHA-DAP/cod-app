@@ -1,16 +1,17 @@
 import type * as maplibregl from "maplibre-gl";
-import { adminTiles } from "$lib/explorer/sources";
+import { adminTiles, codeField, COUNTRY_FIELD, nameField } from "$lib/explorer/sources";
 import { MAP_COLORS, MAP_STATUS_OPACITY, MAP_TINT_OPACITY } from "$lib/utils/mapColors";
 
 export const ADMIN_LEVELS = [1, 2, 3, 4] as const;
 export type AdminLevel = (typeof ADMIN_LEVELS)[number];
 
+// A filter no feature passes: a hidden source's layers draw nothing.
+export const HIDDEN: maplibregl.FilterSpecification = ["==", ["get", COUNTRY_FIELD], ""];
+
 export function adminLayersForSource(
   sourceId: string,
   level: AdminLevel,
-  nameField: string,
-  codeField: string,
-  countryCodeField: string,
+  labelCode: boolean,
 ): maplibregl.LayerSpecification[] {
   const { layer, labelsLayer } = adminTiles(sourceId, level);
   return adminLayers({
@@ -19,9 +20,9 @@ export function adminLayersForSource(
     sourceLayer: layer,
     labelsSource: `${sourceId}-adm${level}-labels`,
     labelsLayer,
-    nameField,
-    codeField,
-    hiddenFilter: ["==", ["get", countryCodeField], ""],
+    nameField: nameField(level),
+    codeField: labelCode ? codeField(level) : "",
+    hiddenFilter: HIDDEN,
   });
 }
 
