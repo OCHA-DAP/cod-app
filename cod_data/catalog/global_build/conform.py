@@ -273,8 +273,12 @@ def _level_stats(
         ).fetchall()[0]
         for n in source_levels(source, iso3)
     }
-    if not stats.get(1, (0,))[0]:
-        raise ValueError(f"{iso3}: {source} has no level-1 units")
+    first = next((n for n in sorted(stats) if stats[n][0]), None)
+    if first is None:
+        raise ValueError(f"{iso3}: {source} has no units")
+    # A source starting below level 1 (geoBoundaries' territories) has the location as its levels above.
+    for n in range(1, first):
+        stats[n] = (1, 1, stats[first][2])
     return stats
 
 

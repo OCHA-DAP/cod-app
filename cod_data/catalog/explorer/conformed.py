@@ -85,9 +85,13 @@ def locations(source: str) -> list[str]:
     c = conform.COLUMNS[source]
     con = connect()
     try:
+        every = " UNION ".join(
+            f"SELECT DISTINCT {c.iso3} AS iso3 FROM {conform.layer(source, n, '')}"
+            for n in conform.SOURCE_LEVELS[source]
+            if raw_path(f"{source}_adm{n}").exists()
+        )
         rows = con.execute(
-            f"SELECT DISTINCT {c.iso3} FROM {conform.layer(source, 1, '')} "
-            f"WHERE {c.iso3} IS NOT NULL"
+            f"SELECT DISTINCT iso3 FROM ({every}) WHERE iso3 IS NOT NULL"
         ).fetchall()
     finally:
         con.close()
