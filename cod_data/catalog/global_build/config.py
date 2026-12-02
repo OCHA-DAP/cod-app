@@ -12,7 +12,6 @@ FINGERPRINT_FILE = "fingerprint.txt"
 BUILD_ID_FILE = "build_id.txt"
 # Row groups small enough for DuckDB to compress them in parallel.
 GLOBAL_ROW_GROUP = "32MB"
-EXPLORER = Path(os.environ.get("CATALOG", "catalog")) / "explorer"
 ADM0_CATALOG = Path(os.environ.get("ADM0_CATALOG", "../adm0-app/catalog"))
 # Read-only: OCHA picks take their extended geometry from its extended/ tier.
 COD_AB_CATALOG = Path(

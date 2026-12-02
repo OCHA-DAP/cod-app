@@ -13,9 +13,19 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
 - The build MUST raise when a pick names a source it doesn't take.
 - The build MUST read the ADM0 layer named by `--adm0` (`improved` by
   default, `gaul` or `fieldmaps`) from the adm0-app catalog
-  (`ADM0_CATALOG`), and source layers from the explorer catalog.
+  (`ADM0_CATALOG`), source layers as downloaded from the explorer catalog's
+  local `.raw/` tier, and gov from each location's dissolved levels.
 - The build MUST NOT write to the cod-ab catalog (`COD_AB_CATALOG`) or the
   adm0-app catalog.
+
+## Explorer layers
+
+- The explorer's per-source layers MUST be the staging below (`stage_sql`)
+  per source, location and level, numbered as the build numbers them, and
+  the explorer MUST NOT apply filler or level rules of its own.
+- The explorer MUST keep each level with more units than the level above,
+  without the `FULL_COVER` test, and MUST take that rule and the leading
+  levels it leaves out from the same code as the build.
 
 ## Staging
 
@@ -27,7 +37,7 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
 - Units with no name MUST be kept, and counted in the run report.
 - A location's depth MUST be its deepest level with more units than the
   level above and at least 99% of level 1's area (`FULL_COVER`), counting
-  only the units that the explorer's filler filter keeps, unless
+  only units that aren't filler, unless
   `DEPTH` sets it for that location and source. For a
   current COD-AB pick it MUST NOT exceed the deepest level that has a cod-ab extended
   layer, and only units in that layer MUST be kept. Above the depth, the

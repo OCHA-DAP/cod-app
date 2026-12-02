@@ -59,13 +59,7 @@ const MAP_STYLE: maplibregl.StyleSpecification = {
     ...COUNTRY_LAYERS,
     ...ADMIN_SOURCES.flatMap((src) =>
       src.levels.flatMap((l) =>
-        adminLayersForSource(
-          src.id,
-          l,
-          src.nameField.replace("{level}", String(l)),
-          "labelCode" in src && !src.labelCode ? "" : src.codeField.replace("{level}", String(l)),
-          src.countryCodeField,
-        ),
+        adminLayersForSource(src.id, l, !("labelCode" in src && !src.labelCode)),
       ),
     ),
   ],

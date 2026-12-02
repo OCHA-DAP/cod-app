@@ -1,14 +1,15 @@
 """Map one source's layers for an iso3 to the staging schema: one row per deepest-level unit."""
 
 from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
 
 import duckdb
 
-from cod_data.catalog.common import BOUNDARY_SOURCES, real_unit
+from cod_data.catalog.common import BOUNDARY_SOURCES, raw_path, real_unit
 from cod_data.catalog.global_build.config import (
     COPY_DOWN,
     DEPTH,
-    EXPLORER,
     FULL_COVER,
     MERGE,
     PARENT,
@@ -37,6 +38,8 @@ class Columns:
     chain: bool = False
     # Name for one of several filler units at a level (WFP UMI's islands sit in adm0_name).
     part: str = "NULL"
+    # The source's own location name, which the explorer uses where the ADM0 layer has no row.
+    country: str = "NULL"
 
 
 _ADM = Columns(
@@ -50,7 +53,7 @@ _ADM = Columns(
 # Alternate names without a declared language stay out (schema.md: name1 needs lang1).
 _LANGS = ("lang", "lang1", "lang2", "lang3")
 COLUMNS = {
-    "ocha": Columns(**{**_ADM.__dict__, "langs": _LANGS}),
+    "ocha": Columns(**{**_ADM.__dict__, "langs": _LANGS, "country": "adm0_name"}),
     "gov": Columns(**{**_ADM.__dict__, "langs": _LANGS, "type": "adm{n}_type"}),
     "wfp": Columns(
         "iso3",
@@ -60,6 +63,7 @@ COLUMNS = {
         "source_id",
         chain=True,
         part="adm0_name",
+        country="adm0_name",
     ),
     "unicef": Columns(
         "left(adm0_ucode, 3)",
@@ -71,7 +75,12 @@ COLUMNS = {
     ),
     "unhcr": Columns("iso3", "pcode", "adm{p}_pcode", "gis_name", "adm{n}_source_code"),
     "wb": Columns(
-        '"ISO_A3"', '"ADM{n}CD_c"', '"ADM{p}CD_c"', '"NAM_{n}"', '"ADM{n}CD_c"'
+        '"ISO_A3"',
+        '"ADM{n}CD_c"',
+        '"ADM{p}CD_c"',
+        '"NAM_{n}"',
+        '"ADM{n}CD_c"',
+        country='"NAM_0"',
     ),
     "fao": Columns(
         '"ISO3_CODE"',
@@ -79,10 +88,16 @@ COLUMNS = {
         '"GAUL{p}_CODE"',
         '"GAUL{n}_NAME"',
         '"GAUL{n}_CODE"',
+        country='"GAUL0_NAME"',
     ),
     # WHO codes are sometimes null or repeated, so units key on GUID.
     "who": Columns(
-        '"ISO_3_CODE"', '"GUID"', '"ADM{p}_GUID"', '"ADM{n}_NAME"', '"ADM{n}_CODE"'
+        '"ISO_3_CODE"',
+        '"GUID"',
+        '"ADM{p}_GUID"',
+        '"ADM{n}_NAME"',
+        '"ADM{n}_CODE"',
+        country='"ADM0_NAME"',
     ),
     "geoboundaries": Columns(
         "iso3", "adm{n}_pcode", "adm{p}_pcode", "adm{n}_name", "adm{n}_pcode"
@@ -99,12 +114,57 @@ COLUMNS = {
 SOURCE_LEVELS = {s.name: s.levels for s in BOUNDARY_SOURCES}
 
 
-def layer(source: str, n: int) -> str:
-    if source == "gov":
-        from cod_data.catalog.explorer.gov import require_merged
+@cache
+def gov_levels() -> dict[str, tuple[str, int]]:
+    from cod_data.catalog.explorer.gov import located
 
-        require_merged(n)
-    return f"read_parquet('{EXPLORER / source / f'{source}_adm{n}' / f'{source}_adm{n}.parquet'}')"
+    return {k.upper(): (v[0], v[1]) for k, v in located().items()}
+
+
+def source_levels(source: str, iso3: str) -> list[int]:
+    """The levels the source has for iso3."""
+    if source == "gov":
+        found = gov_levels().get(iso3)
+        return list(range(1, found[1] + 1)) if found else []
+    return SOURCE_LEVELS[source]
+
+
+@cache
+def _columns(path: str) -> frozenset[str]:
+    con = duckdb.connect()
+    try:
+        return frozenset(
+            r[0] for r in con.execute(f"DESCRIBE FROM '{path}'").fetchall()
+        )
+    finally:
+        con.close()
+
+
+def layer(source: str, n: int, iso3: str) -> str:
+    """SQL of the source's raw level-n layer: gov's per location, the others' for every location."""
+    if source == "gov":
+        from cod_data.catalog.explorer.gov import level_file
+
+        file = level_file(Path(gov_levels()[iso3][0]), n)
+        if f"adm{n}_type" in _columns(str(file)):
+            return f"read_parquet('{file}')"
+        # EuroGeographics levels carry no type column.
+        return f"(SELECT *, NULL::VARCHAR AS adm{n}_type FROM read_parquet('{file}'))"
+    return f"read_parquet('{raw_path(f'{source}_adm{n}')}')"
+
+
+def every_layer(source: str, n: int) -> str | None:
+    """SQL of the source's raw level-n layer for every location, or None if none has it."""
+    if source != "gov":
+        return f"read_parquet('{raw_path(f'{source}_adm{n}')}')"
+    from cod_data.catalog.explorer.gov import level_file
+
+    files = [
+        f"'{level_file(Path(p), n)}'" for p, lvl in gov_levels().values() if lvl >= n
+    ]
+    return (
+        f"read_parquet([{', '.join(files)}], union_by_name = true)" if files else None
+    )
 
 
 def _sql(template: str, n: int) -> str:
@@ -124,7 +184,7 @@ def units(source: str, n: int, iso3: str) -> str:
     """SQL of the source's level-n rows for iso3 in the unit schema, filler rows dropped."""
     c = COLUMNS[source]
     src = next(s for s in BOUNDARY_SOURCES if s.name == source)
-    rows = f"{layer(source, n)} WHERE {c.iso3} = '{iso3}'"
+    rows = f"{layer(source, n, iso3)} WHERE {c.iso3} = '{iso3}'"
     junk = real_unit(src, n)
     # Filler that is a level's only unit is the territory itself (WFP PRI's adm1), named as adm0.
     where = (
@@ -134,7 +194,7 @@ def units(source: str, n: int, iso3: str) -> str:
     )
     name, alt_cols = c.name, list(c.alts)
     langs = list(c.langs)
-    if iso3 in PRIMARY_NAME1:
+    if iso3 in PRIMARY_NAME1 and alt_cols:
         name, alt_cols[0] = alt_cols[0], name
         langs[0], langs[1] = langs[1], langs[0]
     name = f"nullif(trim({_sql(name, n)}::VARCHAR), '')"
@@ -170,7 +230,7 @@ def units(source: str, n: int, iso3: str) -> str:
             nullif(trim({_sql(c.srcid, n)}::VARCHAR), '') AS srcid,
             nullif(trim({_sql(c.type, n)}::VARCHAR), '') AS type, {lang},
             {shifted(iso3, source)} AS geometry
-        FROM {layer(source, n)} {where}
+        FROM {layer(source, n, iso3)} {where}
     """
     if split := SPLIT_PARTS.get((iso3, source), {}).get(n):
         ids, new_id, new_name = split
@@ -196,12 +256,10 @@ def units(source: str, n: int, iso3: str) -> str:
     return sql
 
 
-def depth(con: duckdb.DuckDBPyConnection, source: str, iso3: str) -> int:
-    """Deepest level with more units than the one above and FULL_COVER of level 1's area.
-
-    Units count as the explorer's junk_filter keeps them, so a level of filler alone never counts."""
-    if (iso3, source) in DEPTH:
-        return DEPTH[iso3, source]
+def _level_stats(
+    con: duckdb.DuckDBPyConnection, source: str, iso3: str
+) -> dict[int, tuple[int, int, float]]:
+    """Per level: units, units that aren't filler (all of them in filler_territories), and area."""
     src = next(s for s in BOUNDARY_SOURCES if s.name == source)
     kept = "" if iso3 in src.filler_territories else " FILTER (NOT filler)"
     stats = {
@@ -209,30 +267,64 @@ def depth(con: duckdb.DuckDBPyConnection, source: str, iso3: str) -> int:
             f"SELECT count(DISTINCT id), count(DISTINCT id){kept}, coalesce(sum(ST_Area(geometry)), 0) "
             f"FROM ({units(source, n, iso3)})"
         ).fetchall()[0]
-        for n in SOURCE_LEVELS[source]
+        for n in source_levels(source, iso3)
     }
-    if not stats[1][0]:
+    if not stats.get(1, (0,))[0]:
         raise ValueError(f"{iso3}: {source} has no level-1 units")
-    full = [
+    return stats
+
+
+def _deepest(stats: dict[int, tuple[int, int, float]], cover: bool) -> int:
+    """Deepest level with more units than the one above, and FULL_COVER of level 1's area if cover."""
+    return max(
         n
         for n, (_, count, area) in stats.items()
-        if n == 1 or (count > stats[n - 1][1] and area >= FULL_COVER * stats[1][2])
-    ]
-    return max(full)
+        if n == 1
+        or (count > stats[n - 1][1] and (not cover or area >= FULL_COVER * stats[1][2]))
+    )
+
+
+def _top(stats: dict[int, tuple[int, int, float]], lvl: int) -> int:
+    n = 1
+    while n < lvl and stats[n][0] == 1:
+        n += 1
+    return n - 1
+
+
+def depth(con: duckdb.DuckDBPyConnection, source: str, iso3: str) -> int:
+    """Deepest level with more units than the one above and FULL_COVER of level 1's area.
+
+    Filler units don't count, so a level of filler alone never counts."""
+    if (iso3, source) in DEPTH:
+        return DEPTH[iso3, source]
+    return _deepest(_level_stats(con, source, iso3), cover=True)
 
 
 def top(con: duckdb.DuckDBPyConnection, source: str, iso3: str, lvl: int) -> int:
     """Leading levels above lvl whose only unit is the location itself, left out of the output."""
-    n = 1
-    while (
-        n < lvl
-        and con.execute(
-            f"SELECT count(DISTINCT id) FROM ({units(source, n, iso3)})"
-        ).fetchall()[0][0]
-        == 1
-    ):
-        n += 1
-    return n - 1
+    return _top(_level_stats(con, source, iso3), lvl)
+
+
+def cod_ab(con: duckdb.DuckDBPyConnection, source: str | None, iso3: str) -> bool:
+    """Whether the source is a current COD-AB, which keeps its own levels and takes its
+    geometry from the cod-ab catalog."""
+    # The cod-ab catalog doesn't extend levels that need units copied down.
+    if source != "ocha" or (iso3, source) in COPY_DOWN:
+        return False
+    legacy = con.execute(
+        f"SELECT bool_or(src_name IS NOT NULL) FROM {layer('ocha', 1, iso3)} WHERE iso3 = ?",
+        [iso3],
+    ).fetchall()[0][0]
+    return not legacy
+
+
+def levels(con: duckdb.DuckDBPyConnection, source: str, iso3: str) -> range:
+    """The source's levels the explorer shows: below the leading levels the build leaves out,
+    down to the deepest with more units than the one above, whatever its area."""
+    stats = _level_stats(con, source, iso3)
+    lvl = _deepest(stats, cover=False)
+    skip = 0 if cod_ab(con, source, iso3) else _top(stats, lvl)
+    return range(skip + 1, lvl + 1)
 
 
 def _key(alias: str) -> str:
@@ -258,7 +350,7 @@ def stage_sql(
     source: str,
     iso3: str,
     lvl: int,
-    adm0_name: str,
+    adm0_name: str | None,
     keep: str | None = None,
     skip: int = 0,
 ) -> str:
@@ -268,7 +360,7 @@ def stage_sql(
     """
     ctes = []
     for n in range(skip + 1, lvl + 1):
-        geom = "ST_Union_Agg(geometry)" if n == lvl else "NULL::GEOMETRY"
+        geom = "list(geometry)" if n == lvl else "NULL::GEOMETRY"
         attrs = ", ".join(
             f"any_value({c}) AS {c}"
             for c in (
@@ -294,7 +386,9 @@ def stage_sql(
     joins = " ".join(
         f"LEFT JOIN u{n} ON u{n + 1}.parent = u{n}.id" for n in range(lvl - 1, skip, -1)
     )
-    adm0 = f"'{adm0_name.replace(chr(39), chr(39) * 2)}'"
+    adm0 = (
+        f"'{adm0_name.replace(chr(39), chr(39) * 2)}'" if adm0_name else "NULL::VARCHAR"
+    )
     # One lang{i} per row, nearest the leaf; a level's name{i} stays only if its own tag matches.
     langs = {
         i: f"coalesce({', '.join(f'u{k}.lang{i}' for k in range(lvl, skip, -1))})"
@@ -316,8 +410,11 @@ def stage_sql(
             f"u{n}.parents AS _parents{m}",
         ]
     cols += [f"u{lvl}.lang", *(f"{langs[i]} AS lang{i}" for i in (1, 2, 3))]
+    # ST_Union_Agg costs as much on a unit's one row as on many.
+    parts = f"u{lvl}.geometry"
+    union = f"CASE WHEN len({parts}) = 1 THEN {parts}[1] ELSE list_reduce({parts}, lambda a, b: ST_Union(a, b)) END"
     return f"""
         WITH {", ".join(ctes)}
-        SELECT {", ".join(cols)}, {lvl - skip} AS src_lvl, u{lvl}.geometry
+        SELECT {", ".join(cols)}, {lvl - skip} AS src_lvl, {union} AS geometry
         FROM u{lvl} {joins} {f"WHERE u{lvl}.srcid IN ({keep})" if keep else ""}
     """

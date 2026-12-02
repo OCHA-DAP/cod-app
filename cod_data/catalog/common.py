@@ -139,7 +139,7 @@ class BoundarySource:
 # Malawi's adm3 lake polygons in WFP and UNICEF, which OCHA's units leave as water.
 MALAWI_LAKES = ["Lake Malawi", "Lake Chilwa", "Lake Chiuta", "Lake Malombe"]
 
-# Filler units (lakes, "Under National Administration") left out of stats and matching; mirrors src/lib/explorer/sources.ts.
+# Filler units (lakes, "Under National Administration"), which conform names after the location.
 BOUNDARY_SOURCES = [
     BoundarySource("ocha", "iso3", [1, 2, 3, 4], "adm{level}_name", ["Conflict"]),
     BoundarySource(
@@ -195,17 +195,6 @@ def real_unit(src: BoundarySource, level: int) -> str:
     return f"coalesce({field} NOT IN ({quoted}), true)"
 
 
-def junk_filter(src: BoundarySource, level: int) -> str:
-    """SQL WHERE clause dropping src's filler units at level, or ''."""
-    real = real_unit(src, level)
-    if not real:
-        return ""
-    if src.filler_territories:
-        kept = ", ".join(f"'{i}'" for i in src.filler_territories)
-        real += f" OR substr({src.iso3_field}, 1, 3) IN ({kept})"
-    return f"WHERE {real}"
-
-
 def item_dir(name: str) -> Path:
     """explorer/<source>/<name>/ for boundary layers, explorer/reference/<name>/ for tables."""
     source = name.split("_", 1)[0]
@@ -217,6 +206,13 @@ def item_dir(name: str) -> Path:
 
 def path_of(name: str, ext: str = "parquet") -> Path:
     return item_dir(name) / f"{name}.{ext}"
+
+
+def raw_path(name: str) -> Path:
+    """A boundary layer as downloaded, local only: explorer/.raw/<source>/<name>.parquet."""
+    path = CATALOG / "explorer" / ".raw" / name.split("_", 1)[0] / f"{name}.parquet"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def connect(

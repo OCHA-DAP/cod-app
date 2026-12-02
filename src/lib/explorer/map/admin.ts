@@ -2,7 +2,8 @@ import { getBboxForIso3 } from "$lib/explorer/parquet/bbox";
 import { getMatchForCountry } from "$lib/explorer/parquet/sourceMatch";
 import { getStatsForCountry, type SourceStat } from "$lib/explorer/parquet/sourceStats";
 import { getDecision, type Decision } from "$lib/explorer/decisions";
-import { ADMIN_SOURCES, adminTiles, getLevelsForSource } from "$lib/explorer/sources";
+import { HIDDEN } from "$lib/explorer/map/layers/admin";
+import { ADMIN_SOURCES, adminTiles, COUNTRY_FIELD, getLevelsForSource } from "$lib/explorer/sources";
 import type { ViewState } from "$lib/explorer/urlState";
 import type * as maplibregl from "maplibre-gl";
 import { get } from "svelte/store";
@@ -275,34 +276,9 @@ export function applyAdminFilter(map: maplibregl.Map, iso3: string): void {
         map.setLayoutProperty(`${src.id}-adm${l}-mismatch`, "visibility", "none");
 
         // An empty iso3 is global mode: every location.
-        const countryFilter: maplibregl.ExpressionSpecification = iso3
-          ? ["==", ["slice", ["get", src.countryCodeField], 0, 3], iso3]
+        const filter: maplibregl.FilterSpecification = iso3
+          ? ["==", ["get", COUNTRY_FIELD], iso3]
           : ["literal", true];
-        const excludeNames = [...(src.junkNameValues ?? []), ...(src.namedWaterBodies ?? [])];
-        const country: maplibregl.ExpressionSpecification = [
-          "slice",
-          ["get", src.countryCodeField],
-          0,
-          3,
-        ];
-        const filter: maplibregl.FilterSpecification = excludeNames.length
-          ? [
-              "all",
-              countryFilter,
-              [
-                "any",
-                [
-                  "!",
-                  [
-                    "in",
-                    ["get", src.junkNameField!.replace("{level}", String(l))],
-                    ["literal", excludeNames],
-                  ],
-                ],
-                ["in", country, ["literal", src.fillerTerritories ?? []]],
-              ],
-            ]
-          : countryFilter;
 
         map.setFilter(`${src.id}-adm${l}-fill`, filter);
         map.setFilter(`${src.id}-adm${l}-hover`, filter);
@@ -324,11 +300,11 @@ export function applyAdminFilter(map: maplibregl.Map, iso3: string): void {
           map.setLayoutProperty(`${src.id}-adm${l}-line`, "visibility", "none");
           map.setLayoutProperty(`${src.id}-adm${l}-label`, "visibility", "none");
           map.setLayoutProperty(`${src.id}-adm${l}-mismatch`, "visibility", "none");
-          map.setFilter(`${src.id}-adm${l}-fill`, ["==", ["get", src.countryCodeField], ""]);
-          map.setFilter(`${src.id}-adm${l}-hover`, ["==", ["get", src.countryCodeField], ""]);
-          map.setFilter(`${src.id}-adm${l}-line`, ["==", ["get", src.countryCodeField], ""]);
-          map.setFilter(`${src.id}-adm${l}-label`, ["==", ["get", src.countryCodeField], ""]);
-          map.setFilter(`${src.id}-adm${l}-mismatch`, ["==", ["get", src.countryCodeField], ""]);
+          map.setFilter(`${src.id}-adm${l}-fill`, HIDDEN);
+          map.setFilter(`${src.id}-adm${l}-hover`, HIDDEN);
+          map.setFilter(`${src.id}-adm${l}-line`, HIDDEN);
+          map.setFilter(`${src.id}-adm${l}-label`, HIDDEN);
+          map.setFilter(`${src.id}-adm${l}-mismatch`, HIDDEN);
         }
       }
     }
@@ -365,7 +341,7 @@ export async function applyMismatchHighlight(map: maplibregl.Map, iso3: string):
     // MapLibre's "in" is type-strict and tile ids can decode as numbers, so compare strings.
     map.setFilter(layerId, [
       "all",
-      ["==", ["slice", ["get", src.countryCodeField], 0, 3], iso3],
+      ["==", ["get", COUNTRY_FIELD], iso3],
       [
         "in",
         ["to-string", ["get", adminTiles(activeSource, activeLevel).idField]],

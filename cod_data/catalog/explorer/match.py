@@ -1,5 +1,5 @@
-"""Per-country polygon match rate (IoU vs. the decisions file's preferred source).
-Requires the source boundary parquet files to exist (run the source download scripts first)."""
+"""Per-country polygon match rate (IoU vs. the decisions file's preferred source), over the
+conformed layers (run the conformed step first)."""
 
 import argparse
 import sys
@@ -8,15 +8,8 @@ from pathlib import Path
 
 import duckdb
 
-from cod_data.catalog.common import (
-    BOUNDARY_SOURCES,
-    DECISIONS,
-    connect,
-    junk_filter,
-    path_of,
-)
-from cod_data.catalog.explorer.copies import copied
-from cod_data.catalog.explorer.gov import require_merged
+from cod_data.catalog.common import BOUNDARY_SOURCES, DECISIONS, connect, path_of
+from cod_data.catalog.explorer.conformed import location_files
 from cod_data.shared.geoparquet import TABLE_OPTIONS
 
 MATCH_DB = Path("tmp/catalog/match.duckdb")
@@ -73,24 +66,14 @@ def read_decisions() -> list[tuple[str, str]]:
 def build_units_sql(level: int) -> list[str]:
     parts = []
     for src in BOUNDARY_SOURCES:
-        if level not in src.levels:
+        if not (files := location_files(src.name, level)):
             continue
-        file = path_of(f"{src.name}_adm{level}")
-        if not file.exists():
-            continue
-        if src.name == "gov":
-            require_merged(level)
-        where_clause = junk_filter(src, level)
-        if dropped := copied(src.name).get(level):
-            listed = ", ".join(f"'{i}'" for i in sorted(dropped))
-            iso3 = f"substr({src.iso3_field}, 1, 3)"
-            where_clause = f"WHERE ({where_clause.removeprefix('WHERE ') or 'true'}) AND {iso3} NOT IN ({listed})"
+        listed = ", ".join(f"'{f}'" for f in files)
         # hover_id is the map's promoteId field (adminTiles in src/lib/explorer/sources.ts).
         parts.append(
-            f"SELECT '{src.name}' AS source, {level} AS level, "
-            f"substr({src.iso3_field}, 1, 3) AS iso3, "
+            f"SELECT '{src.name}' AS source, {level} AS level, iso3, "
             "CAST(hover_id AS VARCHAR) AS unit_code, geometry "
-            f"FROM read_parquet('{file}') {where_clause}"
+            f"FROM read_parquet([{listed}], union_by_name = true)"
         )
     return parts
 

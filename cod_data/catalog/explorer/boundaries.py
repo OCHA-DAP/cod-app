@@ -1,9 +1,9 @@
-"""Download and write partner boundary layers: GeoParquet 2.0 in OGC:CRS84, polygon and label tiles."""
+"""Download and write partner boundary layers as raw GeoParquet 2.0 in OGC:CRS84, the conformed step's input."""
 
 import tempfile
 from pathlib import Path
 
-from cod_data.catalog.common import connect, path_of, tile_labels, tile_parquet
+from cod_data.catalog.common import connect, raw_path
 from cod_data.shared.geoparquet import write_geoparquet
 
 DOWNLOADS = Path("tmp/catalog/downloads")
@@ -21,52 +21,30 @@ def column_sql(name: str, type_: str, *, dates: bool) -> str:
 
 
 def write_boundary(
-    select_sql: str,
-    name: str,
-    *,
-    make_valid: bool = True,
-    dates: bool = True,
-    hover_id: bool = True,
-    id_sql: str = "rowid + 1",
-    labels: bool = True,
+    select_sql: str, name: str, *, make_valid: bool = True, dates: bool = True
 ) -> Path:
-    """Write select_sql (its geometry column named geometry) as <name>.parquet, then its tiles."""
-    out = path_of(name)
-    db = DOWNLOADS / f"{name}.duckdb"
-    db.parent.mkdir(parents=True, exist_ok=True)
-    db.unlink(missing_ok=True)
+    """Write select_sql (its geometry column named geometry) as the raw layer name."""
+    out = raw_path(name)
     tmp = out.with_name(f".{name}.tmp.parquet")
-    con = connect(db)
+    con = connect()
     try:
-        # Staged on disk so hover_id can follow insertion order without a window over every row.
-        con.execute("SET preserve_insertion_order = true")
-        con.execute(f"CREATE TABLE raw AS {select_sql}")
+        con.execute(f"CREATE TEMP VIEW raw AS {select_sql}")
         columns = con.execute("DESCRIBE raw").fetchall()
         # OGC_FID is the row id ST_Read adds for GDAL sources.
-        skip = {"geometry", "geometry_bbox", "OGC_FID"} | (
-            {"hover_id"} if hover_id else set()
-        )
+        skip = {"geometry", "geometry_bbox", "OGC_FID"}
         cols = [
             column_sql(c, t, dates=dates)
             for c, t, *_ in columns
-            if c not in skip and not (hover_id and c.startswith("hover_id_"))
+            if c not in skip and not c.startswith("hover_id")
         ]
         geom = "ST_MakeValid(geometry)" if make_valid else "geometry"
-        extra = f", {id_sql} AS hover_id" if hover_id else ""
         write_geoparquet(
-            con,
-            f"SELECT {', '.join(cols)}{extra}, {geom} AS geometry FROM raw",
-            tmp,
-            "hover_id" if hover_id else "",
+            con, f"SELECT {', '.join(cols)}, {geom} AS geometry FROM raw", tmp
         )
         tmp.replace(out)
     finally:
         con.close()
-        db.unlink(missing_ok=True)
         tmp.unlink(missing_ok=True)
-    tile_parquet(out, path_of(name, "pmtiles"), name)
-    if labels:
-        tile_labels(out, out.with_name(f"{name}_labels.pmtiles"), f"{name}_labels")
     print(f"Wrote {out}")
     return out
 

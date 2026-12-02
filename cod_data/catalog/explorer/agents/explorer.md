@@ -4,26 +4,13 @@ Admin boundaries from OCHA and several partner sources, one collection per sourc
 
 ## Boundaries
 
-Each `{{source}}/{{source}}_adm{{n}}/` collection holds `{{source}}_adm{{n}}.parquet`, its polygon tiles (layer `{{source}}_adm{{n}}`) and label points (layer `{{source}}_adm{{n}}_labels`). `hover_id` is a row index, not an admin code. `ocha` merges COD-AB's per-location original layers (https://source.coop/hdx/cod-ab), keeping partial levels, and adds legacy COD-AB layers for locations COD-AB lacks, with their provider in `src_name`. `gov` holds national government boundaries: each location's mapping or statistics agency layer, else EuroGeographics EuroRegionalMap and EuroGlobalMap (https://www.mapsforeurope.org/datasets). It is dissolved to each level, keeping partial levels, with the agency in `src_name` and each location's languages in `lang` to `lang3`. `overture` places each Overture Maps division at its depth under its country or dependency in `parent_division_id`, land polygons as served, with the division id as `adm{{n}}_pcode`. Columns differ by source:
+Each `{{source}}/{{source}}_adm{{n}}/` collection holds `{{source}}_adm{{n}}.parquet`, its polygon tiles (layer `{{source}}_adm{{n}}`) and label points (layer `{{source}}_adm{{n}}_labels`). Every source is mapped to the schema of the global layers in `global/`, by the same step the global build uses: `iso3` and `adm0_name`, then `adm{{k}}_name`, `adm{{k}}_name1` to `adm{{k}}_name3`, `adm{{k}}_srcid` (the producer's code) and `adm{{k}}_type` for each level down to `n`, then `lang` to `lang3`. Levels are numbered as in the global layers, so a location's leading levels with a single unit are left out. Partial levels stay. Filler units such as lakes or "Under National Administration" carry their location's name. `hover_id` identifies a unit for the map and isn't an admin code.
 
-| Source | Location column | Name column | Code column | Levels |
-|---|---|---|---|---|
-| `ocha` | `iso3` | `adm{{n}}_name` | `adm{{n}}_pcode` | 1 to 4 |
-| `wfp` | `iso3` | `adm{{n}}_name` | `source_id` | 1 to 4 |
-| `unicef` | `adm0_ucode` (starts with the ISO3 code) | `name` | `Source_ID` | 1 to 4 |
-| `unhcr` | `iso3` | `gis_name` | `adm{{n}}_source_code` | 1 to 2 |
-| `fao` | `ISO3_CODE` | `GAUL{{n}}_NAME` | `GAUL{{n}}_CODE` | 1 to 2 |
-| `who` | `ISO_3_CODE` | `ADM{{n}}_NAME` | `ADM{{n}}_CODE` | 1 to 2 |
-| `wb` | `ISO_A3` | `NAM_{{n}}` | `ADM{{n}}CD_c` | 1 to 2 |
-| `gov` | `iso3` | `adm{{n}}_name` | `adm{{n}}_pcode` | 1 to 4 |
-| `geoboundaries` | `iso3` | `adm{{n}}_name` | `adm{{n}}_pcode` | 1 to 4 |
-| `overture` | `iso3` | `adm{{n}}_name` | `adm{{n}}_pcode` | 1 to 3 |
-
-Some sources include filler units such as "Under National Administration", "N/A" or "Waterbody" that aren't real subdivisions.
+`ocha` merges COD-AB's per-location original layers (https://source.coop/hdx/cod-ab) and adds legacy COD-AB layers for locations COD-AB lacks. `gov` holds national government boundaries: each location's mapping or statistics agency layer, else EuroGeographics EuroRegionalMap and EuroGlobalMap (https://www.mapsforeurope.org/datasets), dissolved to each level. `overture` places each Overture Maps division at its depth under its country or dependency, land polygons as served, with the division id as `adm{{n}}_srcid`.
 
 ```sql
 INSTALL spatial; LOAD spatial;
-SELECT source_id, adm1_name FROM read_parquet('{data}/explorer/wfp/wfp_adm1/wfp_adm1.parquet') WHERE iso3 = 'MLI';
+SELECT adm1_srcid, adm1_name FROM read_parquet('{data}/explorer/wfp/wfp_adm1/wfp_adm1.parquet') WHERE iso3 = 'MLI';
 ```
 
 ## Reference tables

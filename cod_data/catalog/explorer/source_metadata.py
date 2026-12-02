@@ -12,6 +12,7 @@ from cod_data.catalog.common import (
     WB_DATES,
     connect,
     path_of,
+    raw_path,
 )
 from cod_data.catalog.explorer.eurogeographics import CACHE as EG_CACHE
 from cod_data.catalog.explorer.geoboundaries import META as GB_META
@@ -91,7 +92,7 @@ def main() -> None:
     gov_level1 = ", ".join(f"'{p}'" for p in level_paths(set(located()), 1))
     con = connect()
     multi = con.execute(f"""
-        SELECT iso3 FROM read_parquet('{path_of("ocha_adm1")}')
+        SELECT iso3 FROM read_parquet('{raw_path("ocha_adm1")}')
         GROUP BY iso3 HAVING count(DISTINCT valid_on) > 1
     """).fetchall()
     if multi:
@@ -124,7 +125,7 @@ def main() -> None:
             FROM read_csv('{RAW_DIR / "ocha.csv"}', header = true) c
             FULL JOIN (
                 SELECT iso3, max(valid_on) AS valid_on, any_value(src_name) AS src_name
-                FROM read_parquet('{path_of("ocha_adm1")}') GROUP BY iso3
+                FROM read_parquet('{raw_path("ocha_adm1")}') GROUP BY iso3
             ) v USING (iso3);
         CREATE TABLE gov_sidecars AS
             SELECT * FROM (
@@ -186,14 +187,14 @@ def main() -> None:
             FROM (
                 SELECT iso3, array_to_string(list_sort(list_distinct(list(source))), '; ') AS producer,
                     max(source_date) AS valid_from, max(lst_update) AS updated
-                FROM read_parquet('{path_of("wfp_adm1")}') GROUP BY iso3
+                FROM read_parquet('{raw_path("wfp_adm1")}') GROUP BY iso3
             ) w
             JOIN partners p ON p.source = 'wfp'
         UNION ALL
             SELECT {partner("unicef", "u.iso3", "p.provider", "u.valid_from", "NULL::DATE")}
             FROM (
                 SELECT left(adm0_ucode, 3) AS iso3, max(start_date)::DATE AS valid_from
-                FROM read_parquet('{path_of("unicef_adm1")}') GROUP BY 1
+                FROM read_parquet('{raw_path("unicef_adm1")}') GROUP BY 1
             ) u
             JOIN partners p ON p.source = 'unicef'
         UNION ALL
@@ -201,7 +202,7 @@ def main() -> None:
             FROM (
                 SELECT iso3, array_to_string(list_sort(list_distinct(list(source))), '; ') AS producer,
                     max(update_date) AS updated
-                FROM read_parquet('{path_of("unhcr_adm1")}') GROUP BY iso3
+                FROM read_parquet('{raw_path("unhcr_adm1")}') GROUP BY iso3
             ) h
             JOIN partners p ON p.source = 'unhcr'
         UNION ALL
@@ -210,12 +211,12 @@ def main() -> None:
             FROM (
                 SELECT ISO_3_CODE AS iso3,
                     max(STARTDATE::DATE) FILTER (WHERE STARTDATE::DATE > DATE '2000-01-01') AS valid_from
-                FROM read_parquet('{path_of("who_adm1")}') GROUP BY 1
+                FROM read_parquet('{raw_path("who_adm1")}') GROUP BY 1
             ) w
             JOIN partners p ON p.source = 'who'
         UNION ALL
             SELECT {partner("wb", "b.iso3", "p.provider", "d.produced", "NULL::DATE")}
-            FROM (SELECT DISTINCT ISO_A3 AS iso3 FROM read_parquet('{path_of("wb_adm1")}')) b
+            FROM (SELECT DISTINCT ISO_A3 AS iso3 FROM read_parquet('{raw_path("wb_adm1")}')) b
             LEFT JOIN read_parquet('{WB_DATES}') d USING (iso3)
             JOIN partners p ON p.source = 'wb';
 

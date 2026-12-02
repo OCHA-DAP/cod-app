@@ -81,10 +81,10 @@ def boundary(collection: Path) -> dict:
     source = source.get(level) if isinstance(source, dict) else source
     return {
         "title": title,
-        "description": f"{title} as GeoParquet, with polygon tiles, and label points at each unit's maximum inscribed circle in `{name}_labels.pmtiles`.",
+        "description": f"{title} as GeoParquet in the global layers' schema, with polygon tiles, and label points at each unit's maximum inscribed circle in `{name}_labels.pmtiles`.",
         "providers": [provider, HOST],
         **({"source_url": source} if source else {}),
-        "processing_notes": "Reprojected to OGC:CRS84, made valid and clipped to ±180° longitude, then tiled with tylertoo to zoom 11 with every feature kept at every zoom. Every layer carries a `hover_id` row index for the map.",
+        "processing_notes": "Reprojected to OGC:CRS84, made valid and clipped to ±180° longitude. Mapped to the global layers' schema by the global build's conform step, with its name fixes, its level numbering and filler units named after their location. Tiled with tylertoo to zoom 11 with every feature kept at every zoom. Every layer carries a `hover_id` unit id for the map.",
         **PRODUCER_TERMS,
     }
 
