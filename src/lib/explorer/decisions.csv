@@ -1,250 +1,250 @@
 ﻿iso3,selected_source,accepted,rationale
-AFG,ocha,true,"OCHA's 2026 update from the Afghanistan Land Authority and the statistics authority has the current districts. FAO, UNHCR, UNICEF and WFP follow an earlier edition."
+AFG,ocha,true,"OCHA's 2026 update from the Afghanistan Land Authority and the statistics authority is used because it has the 457 districts in the statistics authority's 2025 estimates, including temporary districts and provincial centres. FAO, UNHCR, UNICEF and WFP have an earlier set of 401 districts."
 BFA,ocha,true,OCHA's 2025 data from the Institut Géographique du Burkina follows the 17 regions and 47 provinces down to communes. UNHCR uses the same data and WFP has the same structure with simplified lines. FAO and UNICEF follow the earlier 13 regions.
-CMR,ocha,true,OCHA's data from the Institut National de Cartographie is used because OCHA maintains it and its P-codes. UNICEF and WFP share the same data. FAO and UNHCR stop at departments.
+CMR,ocha,true,OCHA's data from the Institut National de Cartographie is used because humanitarian data is joined on its P-codes. UNICEF and WFP share the same data. FAO and UNHCR stop at departments.
 CAF,ocha,true,"OCHA's 2024 data from ICASEES follows the 20 prefectures and 85 sub-prefectures, as does UNHCR. FAO, UNICEF and WFP follow the earlier 17 prefectures. The communes in UNICEF and WFP belong to that structure."
 TCD,ocha,true,"OCHA's 2025 update of INSEED data is the current edition. FAO, UNHCR, UNICEF and WFP follow the earlier edition."
 COL,ocha,true,"OCHA's data from DANE has the most detailed municipalities. FAO, UNHCR, UNICEF and WFP have less detailed lines. No source has complete ADM3 units for urban areas."
 COD,ocha,false,OCHA's 2026 update builds health zones and health areas from GRID3 data aligned to the 165 territories and cities. Other partners use earlier or different sources.
-HTI,ocha,true,"OCHA's data from CNIGS is used because OCHA maintains it and its P-codes. WFP shares the same data. FAO, UNHCR and UNICEF have no communal sections."
+HTI,ocha,true,"OCHA's data from CNIGS is used because humanitarian data is joined on its P-codes. WFP shares the same data. FAO, UNHCR and UNICEF have no communal sections."
 MLI,ocha,true,OCHA's 2025 update from the Institut Géographique du Mali follows the 20 regions and 160 cercles. FAO and UNHCR share the same data. UNICEF and WFP follow the earlier 9 or 10 regions.
 MOZ,ocha,true,"OCHA's 2025 data follows the government's units from INE's 2017 census for provinces, districts and postos. UNHCR shares the same data. FAO, UNICEF and WFP follow earlier versions with fewer districts."
 MMR,ocha,true,"OCHA's data from MIMU is the only source with town and village tracts. FAO, UNHCR, UNICEF and WFP use MIMU data down to districts or townships."
-NER,ocha,true,"OCHA's data from IGNN is used because OCHA maintains it and its P-codes. WFP shares the same communes. FAO, UNHCR and UNICEF stop at departments."
-NGA,ocha,true,"OCHA's data from the Office of the Surveyor General of the Federation is used because OCHA maintains it and its P-codes. UNHCR, UNICEF and WFP share the same LGAs, and FAO has less detailed lines. No source has wards for the whole country."
+NER,ocha,true,"OCHA's data from IGNN is used because humanitarian data is joined on its P-codes. WFP shares the same communes. FAO, UNHCR and UNICEF stop at departments."
+NGA,ocha,true,"OCHA's data from the Office of the Surveyor General of the Federation is used because humanitarian data is joined on its P-codes. UNHCR, UNICEF and WFP share the same LGAs, and FAO has less detailed lines. No source has wards for the whole country."
 SOM,ocha,false,"OCHA's 2025 data from OCHA Somalia and the Information Management Working Group splits Banadir into its districts. FAO, UNHCR, UNICEF and WFP keep Banadir as one district. WFP's deeper levels are operational zones, not administrative units."
 SSD,ocha,true,OCHA's data from the Information Management Working Group and the National Bureau of Statistics is the latest agreed edition of counties and payams. UNICEF and WFP add ADM4 units on the earlier 2018 edition. FAO and UNHCR stop at counties.
-SDN,ocha,true,"OCHA's data from the Information Management Working Group is used because OCHA maintains it and its P-codes. FAO, UNHCR, UNICEF and WFP share the same localities."
-SYR,ocha,true,OCHA's data from the UN Cartographic Section and partners is used because OCHA maintains it and its P-codes. UNICEF and WFP share the same sub-districts. FAO and UNHCR stop at districts.
+SDN,ocha,true,"OCHA's data from the Information Management Working Group is used because humanitarian data is joined on its P-codes. FAO, UNHCR, UNICEF and WFP share the same localities."
+SYR,ocha,true,OCHA's data from the UN Cartographic Section and partners is used because humanitarian data is joined on its P-codes. UNICEF and WFP share the same sub-districts. FAO and UNHCR stop at districts.
 UKR,ocha,true,"OCHA's 2025 data from Kartographia is the latest edition of oblasts, raions and hromadas. UNICEF and WFP follow earlier editions. FAO and UNHCR stop at raions."
-VEN,ocha,true,"OCHA's data from the Instituto Nacional de Estadística is used because OCHA maintains it and its P-codes, and it includes the Federal Dependencies. WFP and FAO share the same municipalities, UNICEF has fewer parishes, and UNHCR has different lines and stops at municipalities."
-YEM,ocha,true,OCHA's data from the Central Statistical Organization is used because OCHA maintains it and its P-codes. UNICEF shares the same districts and WFP has two fewer. FAO and UNHCR have less detailed lines. The sub-districts in UNICEF and WFP are not part of OCHA's current release.
+VEN,ocha,true,"OCHA's data from the Instituto Nacional de Estadística is used because it includes the Federal Dependencies. WFP and FAO share the same municipalities, UNICEF has fewer parishes, and UNHCR has different lines and stops at municipalities."
+YEM,ocha,true,OCHA's data from the Central Statistical Organization is used because humanitarian data is joined on its P-codes. UNICEF shares the same districts and WFP has two fewer. FAO and UNHCR have less detailed lines. The sub-districts in UNICEF and WFP are not part of OCHA's current release.
 ETH,ocha,true,"OCHA's 2025 update, based on data from the Central Statistics Agency and the regional finance bureaus, follows the 15 regions, 107 zones and their woredas. WFP uses a draft of this update, and FAO, UNHCR and UNICEF follow the earlier 13 regions."
-PSE,ocha,true,"OCHA's data from the Palestinian Authority Ministry of Planning is used because OCHA maintains it and its P-codes. FAO, UNHCR, UNICEF and WFP have largely the same governorates. WFP's deeper levels are not part of OCHA's release."
-PAK,wfp,false,"WFP's data from its country office has the current districts and adds divisions between provinces and districts. OCHA, FAO, UNHCR and UNICEF follow an earlier edition of WFP's districts."
+PSE,ocha,true,"OCHA's data from the Palestinian Authority Ministry of Planning is used because humanitarian data is joined on its P-codes. FAO, UNHCR, UNICEF and WFP have largely the same governorates. WFP's deeper levels are not part of OCHA's release."
+PAK,wfp,false,"WFP's data from its country office is used because it has 135 of the 2023 census's 136 districts and adds divisions between provinces and districts. OCHA, FAO and UNHCR lack Surab, and UNICEF also lacks Chaman, Duki and the splits of Chitral and Kohistan. No release source has Keamari, the seventh district of Karachi."
 LBN,ocha,true,"OCHA's 2024 update of data from the Council for Development and Reconstruction is the current edition down to cadasters. UNICEF and WFP have the same cadasters as OCHA's earlier 2016 edition, and FAO and UNHCR stop at districts."
-ERI,ocha,true,"OCHA's data, prepared by its regional office for Southern and Eastern Africa, is used because OCHA maintains it and its P-codes. FAO, UNICEF and WFP share the same sub-zobas, and UNHCR has slightly different lines with the islands as a separate region."
+ERI,ocha,true,"OCHA's data, prepared by its regional office for Southern and Eastern Africa, is used because humanitarian data is joined on its P-codes. FAO, UNICEF and WFP share the same sub-zobas, and UNHCR has slightly different lines with the islands as a separate region."
 SEN,ocha,false,"OCHA's 2024 update of government data includes the Keur Massar department and is the only source with arrondissements. FAO shares the same departments, and UNHCR, UNICEF and WFP have less detailed lines without Keur Massar."
-KEN,ocha,false,"OCHA's data from the Independent Electoral and Boundaries Commission is used because OCHA maintains it and its P-codes. UNHCR, UNICEF and WFP share the same constituencies, and FAO has less detailed lines."
+KEN,ocha,false,"OCHA's data from the Independent Electoral and Boundaries Commission is used because humanitarian data is joined on its P-codes. UNHCR, UNICEF and WFP share the same constituencies, and FAO has less detailed lines."
 EGY,wfp,false,"WFP's data from CAPMAS has the most detailed markaz and kism units and the only third level that covers the whole country. UNICEF shares the same data, and OCHA, FAO and UNHCR have fewer and less detailed markaz and kism units."
-JOR,wfp,false,"WFP's data from SALB is the only source with sub-districts. UNICEF shares the same data, UNHCR has the same districts with slightly different lines, and FAO has a different set of districts. OCHA has no data for Jordan."
+JOR,wfp,false,"WFP's data from SALB is used because it has the 51 districts and the sub-districts of the statistics department's 2025 tables. UNICEF shares the same data, UNHCR has the same districts with slightly different lines, and FAO has a different set of 58 districts. OCHA has no data for Jordan."
 PAN,unhcr,false,"UNHCR's data from the Instituto Nacional de Estadística y Censo has the most detailed provinces and districts. OCHA and FAO have the same units with less detailed lines, and OCHA's corregimientos follow those lines. UNICEF and WFP have no Panamá Oeste province."
 THA,ocha,false,"OCHA's data from the Royal Thai Survey Department is the only source with sub-districts (tambons). UNHCR shares the same provinces and districts, FAO has less detailed lines, and UNICEF and WFP have fewer districts and no Bueng Kan province."
 BDI,ocha,false,"OCHA's 2026 update from the Bureau de Centralisation de Géomatique follows the 2023 reform's 5 provinces and 42 communes down to zones and collines. FAO, UNHCR, UNICEF and WFP follow the earlier 18 provinces and 119 communes."
-MDG,ocha,false,"OCHA's data from the national disaster management office (BNGRC) is the only source with the 24 regions and 120 districts that follow the 2023 and 2024 changes, down to communes and fokontany. UNICEF and WFP share the same fokontany on the earlier 23 regions and 119 districts, UNHCR has 22 regions and stops at districts, and FAO has the former provinces."
-VUT,ocha,false,"OCHA's data from the Pacific Community (SPC) is used because OCHA maintains it and its P-codes. UNHCR, UNICEF and WFP share the same 66 area councils, and FAO splits two provinces into rural and urban parts. No release source has the 71 area councils listed by the Department of Local Authorities."
+MDG,ocha,false,"OCHA's data from the national disaster management office (BNGRC) is used because it has the 24 regions and 120 districts that follow the 2023 and 2024 changes. UNICEF and WFP share the same fokontany, with 66 fewer communes, on the earlier 23 regions and 119 districts. UNHCR stops at districts, and FAO has the former provinces. No release source has all 1,695 communes of the 2024 elections."
+VUT,ocha,false,"OCHA's data from the Pacific Community (SPC) is used because humanitarian data is joined on its P-codes. UNHCR, UNICEF and WFP share the same 66 area councils, and FAO splits two provinces into rural and urban parts. No release source has the 71 area councils listed by the Department of Local Authorities."
 PHL,ocha,false,"OCHA's data from NAMRIA and the Philippine Statistics Authority is the only source with the 2022 split of Maguindanao and the Special Geographic Area, down to barangays. UNHCR shares the same provinces and stops there, WFP has municipalities and barangays on an earlier set of provinces, and FAO and UNICEF have less detailed lines. No release source has the Negros Island Region created in 2024."
-IRN,ocha,false,"OCHA's data from UNHCR, based on OpenStreetMap, is used because OCHA maintains it and its P-codes. UNHCR, UNICEF and WFP share the same counties, and FAO has less detailed lines. No release source has the counties created since 2016."
-MEX,ocha,false,"OCHA's data from INEGI, the national statistics and geography institute, is used because OCHA maintains it and its P-codes. UNHCR, UNICEF and WFP have largely the same municipalities, and FAO has INEGI's newer municipalities with less detailed lines."
+IRN,ocha,false,"OCHA's data from UNHCR, based on OpenStreetMap, is used because humanitarian data is joined on its P-codes. UNHCR, UNICEF and WFP share the same counties, and FAO has less detailed lines. No release source has the counties created since 2016."
+MEX,ocha,false,"OCHA's data from INEGI, the national statistics and geography institute, is used because humanitarian data is joined on its P-codes. UNHCR, UNICEF and WFP have largely the same municipalities, and FAO has INEGI's newer municipalities with less detailed lines."
 CUB,fao,false,"FAO's data is used because its municipality lines most closely follow GEOCUBA's national topographic mapping and its names are correct. WFP's lines are as close but many names are garbled, UNHCR's lines are slightly less close, and OCHA and UNICEF have lines that differ widely."
-BRB,ocha,false,"OCHA's data is used because OCHA maintains it and its P-codes. FAO, UNHCR and UNICEF share the same parishes, and WFP has less accurate lines."
+BRB,ocha,false,"OCHA's data is used because humanitarian data is joined on its P-codes. FAO, UNHCR and UNICEF share the same parishes, and WFP has less accurate lines."
 SLV,ocha,false,"OCHA's 2024 update follows the 44 municipalities and 262 districts set by the 2023 municipal reform. FAO has the same municipalities. UNHCR, UNICEF and WFP have more detailed lines but keep the 262 former municipalities as the second level."
-GTM,ocha,false,"OCHA's data from CONRED, the national disaster reduction agency, is used because OCHA maintains it and its P-codes. UNHCR, UNICEF and WFP share the same municipalities, and FAO has less detailed lines."
-HND,ocha,false,OCHA's data from SINIT is used because it has the current 298 municipalities and OCHA maintains it and its P-codes. UNHCR shares the same data and FAO has less detailed lines. The villages (aldeas) in UNICEF and WFP sit on an earlier set of 293 municipalities.
+GTM,ocha,false,"OCHA's data from CONRED, the national disaster reduction agency, is used because humanitarian data is joined on its P-codes. UNHCR, UNICEF and WFP share the same municipalities, and FAO has less detailed lines."
+HND,ocha,false,OCHA's data from SINIT is used because it has the current 298 municipalities and humanitarian data is joined on its P-codes. UNHCR shares the same data and FAO has less detailed lines. The villages (aldeas) in UNICEF and WFP sit on an earlier set of 293 municipalities.
 IRQ,ocha,false,"OCHA's data from the Central Statistics Office is used because it is the recognized operational dataset, maintained by OCHA with its P-codes. UNHCR and FAO share the same districts, and UNICEF and WFP have more districts with a different structure."
-LBY,ocha,false,"OCHA's data from IOM's Displacement Tracking Matrix and the Bureau of Statistics is used because OCHA maintains it and its P-codes. FAO, UNHCR, UNICEF and WFP share the same districts."
-ZWE,ocha,false,"OCHA's data from ZIMSTAT is used because OCHA maintains it and its P-codes, with the 2012 census districts down to wards. UNICEF and WFP share the same data, and FAO and UNHCR have fewer districts without urban areas and less detailed lines."
+LBY,ocha,false,"OCHA's data from IOM's Displacement Tracking Matrix and the Bureau of Statistics is used because humanitarian data is joined on its P-codes. FAO, UNHCR, UNICEF and WFP share the same districts."
+ZWE,ocha,false,"OCHA's data from ZIMSTAT is used because humanitarian data is joined on its P-codes. It has the 2012 census districts down to wards. UNICEF and WFP share the same data, and FAO and UNHCR have fewer districts without urban areas and less detailed lines."
 COG,wfp,false,"WFP's data, revised by its country office, has more detailed lines and divides Brazzaville into its 9 arrondissements and Pointe-Noire into its 6. FAO, OCHA, UNHCR and UNICEF have the same districts with each city as one unit. No release source has the 3 departments created in 2024."
 DJI,wfp,false,"WFP's data from DISED, the national statistics office, has the most detailed lines and divides Djibouti city into its arrondissements. UNICEF shares the same data, OCHA and FAO have a different set of districts with the city as one unit, and UNHCR has fewer districts."
 MRT,wfp,false,"WFP's data, based on OCHA's 2024 update from ANSADE, has the 15 wilayas and 63 moughataas down to the current 238 communes. UNHCR shares OCHA's data, FAO has less detailed lines, and UNICEF has 231 communes on the earlier 13 wilayas."
 GMB,ocha,false,"OCHA's data from the National Disaster Management Agency is the only source with a third level and splits Banjul and Kanifing into smaller units. FAO shares OCHA's districts, and UNHCR, UNICEF and WFP have fewer districts with each city as one unit."
-NPL,ocha,false,"OCHA's data from the Survey Department of Nepal has the most detailed lines down to the local levels, and OCHA maintains it and its P-codes. UNICEF shares the same local levels, UNHCR and FAO stop at districts, and WFP adds wards on less accurate local-level lines."
+NPL,ocha,false,"OCHA's data from the Survey Department of Nepal has the most detailed lines down to the local levels, and humanitarian data is joined on its P-codes. UNICEF shares the same local levels, UNHCR and FAO stop at districts, and WFP adds wards on less accurate local-level lines."
 MWI,wfp,false,"WFP's data, based on OCHA's from the National Statistics Office, has the same districts, cities and traditional authorities as the 2018 census and also covers the marshes and lake shores that OCHA leaves empty. OCHA has the same units with gaps around the lakes, UNICEF has fewer traditional authorities in many districts, and FAO and UNHCR keep each city inside its district."
-ZMB,ocha,false,"OCHA's data from the Disaster Management and Mitigation Unit is used because OCHA maintains it and its P-codes, down to constituencies and wards. FAO, UNHCR, UNICEF and WFP stop at districts, and only WFP has Chirundu in Southern Province since 2021. No release source has the 226 constituencies created in 2026."
-GRD,unicef,false,"UNICEF's data has the six parishes and Carriacou and Petite Martinique as one unit. UNHCR has the same units and lines in an older release, FAO's Carriacou covers only 1 km², WFP has no Saint David and OCHA splits Petite Martinique from Carriacou."
-VCT,unicef,false,"UNICEF's data is the most recent release, with the six parishes on the same lines as OCHA and UNHCR. WFP's lines are coarser, and FAO and WFP extend the Grenadines onto Grenada's Carriacou."
-TUR,ocha,true,"OCHA's data from the General Command of Mapping is used because OCHA maintains it and the P-codes it assigned with UNHCR. UNHCR, UNICEF and WFP share the same districts, and FAO has less detailed lines."
-LSO,ocha,false,"WFP uses OCHA, but OCHA no longer has original"
-DMA,unicef,false,"UNICEF highest resolution, but drop ADM2"
-PER,ocha,false,"All similar sources, defaulting to OCHA"
-ECU,ocha,false,"All similar sources, defaulting to OCHA. Note HDX has ADM4"
-FJI,ocha,false,OCHA source has ADM3
-NAM,wfp,false,"WFP seems to have best source, but verify"
-NIC,ocha,false,"OCHA source is not GADM, appears to be govt"
-LKA,ocha,false,"All similar sources, defaulting to OCHA. Note WFP has ADM4 but source is offset"
-KGZ,ocha,false,OCHA needs data cleaning on ADM2-3 to fill in city gaps
-IDN,ocha,false,"Mostly same sources, defaulting to OCHA"
-LAO,ocha,false,"Mostly same sources, defaulting to OCHA"
-BOL,ocha,false,OCHA matches Mapbox source
-GEO,ocha,false,"OCHA best for areas it covers, but ADM2 has gaps"
-TJK,wfp,false,"WFP, but ADM1 seems to have 5, not 4 units"
-PRK,ocha,false,"Mostly same sources, defaulting to OCHA"
-DOM,wfp,false,"WFP sources OCHA, but ADM1 apears to have 32 units"
-SWZ,ocha,false,WFP matches Mapbox
-GHA,fao,false,FAO is more detailed than OCHA
-UGA,ocha,false,"Mostly same sources, defaulting to OCHA"
-GNB,ocha,false,OCHA matches mapbox
-TLS,ocha,false,OCHA matches Mapbox
-AGO,unicef,false,OCHA will be updating in 2026
-BEN,fao,false,FAO has best source
-GUY,wfp,false,same source for almost all
-BGD,ocha,false,"OCHA updated in 2025, but WFP has ADM4"
-ARG,ocha,false,"UNHCR seems to have detailed source, but it doesn't match Mapbox"
-ABW,unhcr,false,UNHCR has only source
-BRA,ocha,false,"UNHCR has only govt source, matches Mapbox"
-CHL,ocha,false,"OCHA and UNHCR has same source, but OCHA has ADM3"
-CRI,ocha,false,OCHA has govt source at ADM3 matching Mapbox
-CUW,none,false,No subnational units available
-PRY,ocha,false,OCHA has admin 3 and 4
-TTO,ocha,false,"No source of good, but UNHCR matches Mapbox, drop ADM2"
-TZA,ocha,false,"OCHA has Songwe Region (created 2016), which WFP lacks. Shapes match NBS 2022 about equally."
-URY,unhcr,false,"UNHCR has a detailed govt source to ADM2, but doesn't match Mapbox"
-BGR,ocha,false,"OCHA and UNHCR has same source, default to OCHA"
-CZE,gov,true,"EuroRegionalMap, from the national mapping agency"
-EST,gov,true,"EuroRegionalMap, from the national mapping agency"
-HUN,ocha,false,"OCHA and UNHCR has same source, default to OCHA"
-LVA,gov,true,"EuroRegionalMap, from the national mapping agency"
-LTU,gov,true,"EuroRegionalMap, from the national mapping agency"
-POL,gov,true,"EuroRegionalMap, from the national mapping agency"
-MDA,gov,true,"EuroRegionalMap, from the national mapping agency"
-ROU,ocha,false,"OCHA and UNHCR have good sources, but ADM1 should have 42 units"
-RWA,wfp,false,WFP matches Mapbox
-SVK,gov,true,"EuroRegionalMap, from the national mapping agency"
-TKM,wfp,false,"WFP, but it doesn't match Mapbox representation"
-UZB,fao,false,FAO matches ISO and Mapbox most closely
-AIA,wfp,false,"No source is good, but WFP is ok"
-ATG,fao,false,"FAO, but it uses GADM"
-BHS,fao,false,"FAO, but it uses GADM"
-VGB,unhcr,false,"Territory uses 5 island system, not 7"
-BLM,gov,true,"EuroRegionalMap, from the national mapping agency"
-KNA,unhcr,false,"UNHCR, but ADM1 has 2 units"
-MAF,gov,true,"EuroRegionalMap, from the national mapping agency"
-SXM,ocha,false,"Mostly same sources, defaulting to OCHA"
-TCA,fao,false,"FAO uses OCHA source, but only ADM1 available"
-HRV,gov,true,"EuroRegionalMap, from the national mapping agency"
-GRC,gov,true,"EuroRegionalMap, from the national mapping agency"
-MKD,gov,true,"EuroRegionalMap, from the national mapping agency"
-SRB,gov,true,"EuroGlobalMap, from the national mapping agency"
-SVN,gov,true,"EuroRegionalMap, from the national mapping agency"
-GIN,ocha,false,OCHA closely matches ISO and Mapbox
-LBR,ocha,false,"Mostly same sources, defaulting to OCHA"
-SLE,ocha,false,"OCHA, but it's curious that WFP modified OCHA data"
-CIV,ocha,false,"OCHA, but ADM1 -> ADM2 etc, using other source for 14 unit ADM1"
-TUN,ocha,false,"OCHA, but ADM2 -> ADM1 etc"
-TGO,ocha,false,OCHA is only one with ADM3
-CPV,ocha,false,"Mostly same sources, defaulting to OCHA"
-VNM,fao,false,FAO is same source as OCHA but with ADM2
-MNG,ocha,false,"OCHA has govt source, matches Mapbox"
-RUS,unhcr,false,"UNHCR, but ADM2 -> ADM1"
-SLB,wfp,false,"WFP only one with ADM3, original data on HDX"
-ALA,gov,true,"EuroRegionalMap, from the national mapping agency"
-ALB,ocha,false,"UNHCR for ADM2, OCHA for ADM3"
-DZA,wfp,false,"WFP ADM3 -> ADM2 correctly georeferenced, but use UNHCR for AMD1 aggregation"
-ASM,wfp,false,WFP only source
-AND,unhcr,false,UNHCR most detailed
-ATA,none,false,No subnational units available
-ARM,ocha,false,"Mostly same sources, defaulting to OCHA"
-AUS,fao,false,FAO closly matches ISO and Mapbox
-AUT,gov,true,"EuroRegionalMap, from the national mapping agency"
-AZE,wb,false,2021 decree forms 14 economic zones
-BHR,unhcr,false,"UNHCR matches ISO and Mapbox, only ADM1"
-BLR,ocha,false,"Mostly same sources, defaulting to OCHA"
-BEL,gov,true,"EuroRegionalMap, from the national mapping agency"
-BLZ,wfp,false,WFP has highest quality source
-BMU,unhcr,false,UNHCR matches Mapbox most closely
-BTN,wfp,false,WFP has ADM3 with partial names
-BES,unhcr,false,UNHCR and FAO use correct names
-BIH,gov,true,"EuroGlobalMap, from the national mapping agency"
-BWA,fao,false,"FAO uses OCHA, check HDX for original"
-BVT,none,false,No subnational units available
-IOT,none,false,No subnational units available
-BRN,wfp,false,WFP only source
-KHM,ocha,false,OCHA most closest follows Mapbox
-CAN,wfp,false,WFP captures water correctly
-CYM,unhcr,false,"UMHCR, but no source matches Mapbox"
-CHN,unhcr,false,UNHCR appears closely aligned to Mapbox
-HKG,none,false,No subnational units available
-MAC,none,false,No subnational units available
-CXR,none,false,No subnational units available
-CCK,none,false,No subnational units available
-COM,ocha,false,OCHA has most detailed source
-COK,none,false,No subnational units available
-CYP,gov,true,"EuroRegionalMap, from the national mapping agency"
-DNK,gov,true,"EuroRegionalMap, from the national mapping agency"
-GNQ,ocha,false,"No sources are ideal, OCHA by default"
-FLK,none,false,No subnational units available
-FRO,gov,true,"EuroRegionalMap, from the national mapping agency"
-FIN,gov,true,"EuroRegionalMap, from the national mapping agency"
-FRA,gov,true,"EuroRegionalMap, from the national mapping agency"
-GUF,gov,true,"EuroRegionalMap, from the national mapping agency"
-PYF,none,false,No subnational units available
-ATF,none,false,No subnational units available
-GAB,unhcr,false,"All same source, UNHCR most original"
-DEU,gov,true,"EuroRegionalMap, from the national mapping agency"
-GIB,none,false,No subnational units available
-GRL,gov,true,"EuroGlobalMap, from the national mapping agency"
-GLP,gov,true,"EuroRegionalMap, from the national mapping agency"
-GUM,none,false,No subnational units available
-GGY,wfp,false,"WFP has most detailed source, but none match Mapbox"
-HMD,none,false,No subnational units available
-VAT,none,false,No subnational units available
-ISL,gov,true,"EuroRegionalMap, from the national mapping agency"
-IND,fao,false,FAO closly matches Mapbox
-IRL,gov,true,"EuroRegionalMap, from the national mapping agency"
-IMN,wfp,false,"All sources same, defaulting to WFP"
-ISR,wfp,false,"All sources same, defaulting to WFP"
-ITA,gov,true,"EuroRegionalMap, from the national mapping agency"
-JAM,ocha,false,OCHA will be updating in 2026
-JPN,fao,false,FAO closly matches Mapbox
-JEY,fao,false,"All same source, FAO most original"
-KAZ,fao,false,FAO closly matches Mapbox
-KIR,unicef,false,"UNICEF has most units, matches ISO"
-KWT,unhcr,false,UNHCR matches Mapbox most closely
-LIE,gov,true,"EuroRegionalMap, from the national mapping agency"
-LUX,gov,true,"EuroRegionalMap, from the national mapping agency"
-MYS,ocha,false,"All GADM, defaulting to OCHA"
-MDV,ocha,false,"OCHA uses govt source, but each island is it's own ADM2"
-MLT,gov,true,"EuroRegionalMap, from the national mapping agency"
-MHL,unicef,false,"UNICEF has most units, matches ISO"
-MTQ,gov,true,"EuroRegionalMap, from the national mapping agency"
-MUS,fao,false,"Multiple use OCHA source, default to FAO"
-MYT,gov,true,"EuroRegionalMap, from the national mapping agency"
-FSM,unicef,false,UNICEF includes most islands
-MCO,unhcr,false,UNHCR matches Mapbox most closely
-MNE,fao,false,"Mostly same source, default to FAO"
-MSR,fao,false,"Mostly same source, default to FAO"
-MAR,fao,false,FAO has most detailed source
-NRU,unhcr,false,UNHCR matches Mapbox most closely
-NLD,gov,true,"EuroRegionalMap, from the national mapping agency"
-NCL,none,false,No subnational units available
-NZL,fao,false,FAO uses govt data
-NIU,unicef,false,UNICEF only source
-NFK,none,false,No subnational units available
-MNP,wfp,false,WFP only source
-NOR,gov,true,"EuroRegionalMap, from the national mapping agency"
-OMN,unhcr,false,UNHCR matches Mapbox most closely
-PLW,unicef,false,UNICEF matches Mapbox most closely
-PNG,ocha,false,OCHA has most detailed source
-PCN,none,false,No subnational units available
-PRT,gov,true,"EuroRegionalMap, from the national mapping agency"
-PRI,wfp,false,WFP is main source
-QAT,ocha,false,"OCHA most detailed, ADM2/3 fixed file on HDX"
-KOR,wfp,false,WFP looks closest to Mapbox
-REU,gov,true,"EuroRegionalMap, from the national mapping agency"
-SHN,fao,false,FAO matches ISO and Mapbox most closely
-LCA,fao,false,"All OCHA, FAO closest to original"
-SPM,gov,true,"EuroRegionalMap, from the national mapping agency"
-WSM,unicef,false,UNICEF matches Mapbox most closely
-SMR,unhcr,false,UNHCR matches Mapbox and ISO most closely
-STP,ocha,false,OCHA updated in 2026 with new structure but still GADM
-SAU,fao,false,FAO matches ISO and Mapbox most closely
-SYC,unhcr,false,"UNHCR matches number of units, but GADM source"
-SGP,unicef,false,UNICEF has most detailed ADM2
-ZAF,ocha,false,OCHA only has ADM4
-SGS,none,false,No subnational units available
-ESP,gov,true,"EuroRegionalMap, from the national mapping agency"
-SUR,unhcr,false,"UNHCR closest to Mapbox, but source could be improved"
-SJM,gov,true,"EuroRegionalMap, from the national mapping agency"
-SWE,gov,true,"EuroRegionalMap, from the national mapping agency"
-CHE,gov,true,"EuroRegionalMap, from the national mapping agency"
-TKL,none,false,No subnational units available
-TON,wfp,false,WFP uses OCHA source
-TUV,unicef,false,UNICEF has most island detail
-ARE,ocha,false,"Mostly same source, default to OCHA"
-GBR,gov,true,"EuroRegionalMap, from the national mapping agency"
-UMI,wfp,false,"WFP has all islands including Navassa, but FAO has names"
-USA,fao,false,FAO has most detailed govt data
-VIR,fao,false,"FAO and UNICEF same, defaulting to FAO"
-WLF,none,false,No subnational units available
-ESH,ocha,false,"OCHA, but uses GADM"
-TWN,none,false,No subnational units available
+ZMB,ocha,false,"OCHA's data from the Disaster Management and Mitigation Unit is used because it goes down to constituencies and wards. FAO, UNHCR, UNICEF and WFP stop at districts, and only WFP has Chirundu in Southern Province since 2021. No release source has the 226 constituencies created in 2026."
+GRD,unicef,false,"UNICEF's data is used because it has the six parishes and Carriacou and Petite Martinique as one unit, as in the 2021 census. UNHCR has the same units and lines in an older release, and FAO's Carriacou covers only 1 km². WFP has no Saint David, and OCHA splits Petite Martinique from Carriacou."
+VCT,ocha,false,"OCHA's data is used because humanitarian data is joined on its P-codes. FAO and UNHCR have the same parish lines, UNICEF follows them with fewer vertices and WFP's lines are coarser. FAO and WFP also extend the Grenadines onto Grenada's Carriacou. No release source has the 13 divisions of the 2023 census."
+TUR,ocha,true,"OCHA's data from the General Command of Mapping is used because humanitarian data is joined on the P-codes OCHA assigned with UNHCR. UNHCR, UNICEF and WFP share the same districts, and FAO has less detailed lines."
+LSO,ocha,false,"OCHA's data from FAO and the Ministry of Local Government is used because humanitarian data is joined on its P-codes. It has the 10 districts and their local councils. WFP and UNICEF have the same lines, FAO has the same units with coarser lines and UNHCR has the 80 electoral constituencies."
+DMA,ocha,false,"OCHA's data is used because humanitarian data is joined on its P-codes. It has the 10 parishes. FAO and UNICEF have the same lines, and UNHCR and WFP have coarser lines."
+PER,ocha,false,"OCHA's data from the National Geographic Institute is used because humanitarian data is joined on its P-codes. It goes down to districts. WFP and UNICEF have the same lines, and UNHCR and FAO stop at provinces. No release source has the districts created since 2015. INEI counted 1,890 districts in December 2021."
+ECU,ocha,false,"OCHA's data from the National Institute of Statistics and Censuses is used because humanitarian data is joined on its P-codes, and only OCHA and WFP have the parishes. WFP has the same lines, and FAO, UNHCR and UNICEF stop at cantons."
+FJI,ocha,false,"OCHA's data from the Fiji Bureau of Statistics is used because only OCHA has the tikina. UNHCR, UNICEF and WFP have the same province lines, FAO has coarser lines and WFP places Rotuma in the Northern Division."
+NAM,wfp,false,"WFP's data from the Namibia Statistics Agency is used because it has the 121 constituencies of the 2014 delimitation, which the Electoral Commission still uses. UNICEF has the same units and lines, and OCHA, FAO and UNHCR have the 107 constituencies from before 2014."
+NIC,ocha,false,"OCHA's data is used because humanitarian data is joined on its P-codes. It has the 153 municipalities. UNHCR and FAO have the same units, and FAO's lines are coarser. WFP and UNICEF have no Mulukukú."
+LKA,ocha,false,"OCHA's data from the Survey Department of Sri Lanka is used because only OCHA has the divisional secretariats created since 2019. WFP and UNICEF have the earlier divisions, and FAO and UNHCR stop at districts."
+KGZ,ocha,false,"OCHA's data from the Ministry of Emergency Situations is used because it has the 40 districts and 13 cities. UNHCR merges the cities into districts, FAO folds Bishkek and Osh into regions, and WFP and UNICEF list towns as regions. No release source has the aiyl aimaks merged or the cities enlarged under the 2024 reform."
+IDN,ocha,false,"OCHA's data from Statistics Indonesia is used because it goes down to villages. WFP and UNICEF have the same units with coarser lines, and UNHCR stops at regencies. FAO has the four provinces created in Papua in 2022 but stops at regencies with coarser lines."
+LAO,ocha,false,"OCHA's data from the National Geographic Department is used because humanitarian data is joined on its P-codes. UNHCR has the same data, FAO has the same districts with coarser lines and WFP and UNICEF have the same districts with slightly different lines. No release source has the sub-districts (taseng) created since 2025."
+BOL,wfp,false,"WFP's data from the Ministry of Development Planning is used because it has three municipalities and indigenous territories that OCHA's data lacks. OCHA has the same lines for the other units, and FAO, UNHCR and UNICEF stop at provinces. No release source has all 343 units of the 2024 census."
+GEO,fao,false,"FAO's data is used because it has the 12 regions and the municipalities as merged in 2017, and it covers every region. OCHA has municipalities for only part of the country and keeps seven towns merged in 2017. WFP and UNICEF have coarser lines, and UNHCR has a different set of regions."
+TJK,fao,false,"FAO's data from OCHA's 2022 boundaries is used because it has the five first-level units with Dushanbe as a city of its own. WFP and UNICEF go down to jamoats but place a smaller Dushanbe among the districts of republican subordination, with lines that differ from other sources. UNHCR has fewer districts. No release source has Dushanbe as expanded in 2020."
+PRK,ocha,false,"OCHA's data from WFP is used because humanitarian data is joined on its P-codes. WFP, UNICEF and FAO have the same lines, and UNHCR lacks one island county. No release source has Rason and Kaesong as special cities or the districts of Pyongyang."
+DOM,ocha,false,"OCHA's data from the National Statistics Office is used because it has the 10 planning regions above the provinces. WFP has the same lines without the regions and adds sections. UNHCR stops at municipalities, UNICEF at provinces, and FAO has coarser lines. No release source has all 158 municipalities."
+SWZ,wfp,false,"WFP's data from its country office is used because it has the 59 tinkhundla set by the 2017 boundary review. UNICEF has the same data, and FAO has the same tinkhundla with coarser lines. OCHA and UNHCR have the 55 tinkhundla from before the review."
+GHA,fao,false,"FAO's data is used because it has the 260 districts with more detailed lines. OCHA, WFP and UNHCR have the same districts with generalized lines, and UNICEF has the 216 districts and 10 regions from before 2018. No release source has Guan District, created in 2021."
+UGA,ocha,false,"OCHA's data from the Uganda Bureau of Statistics is used because humanitarian data is joined on its P-codes. WFP and UNICEF have the same data down to sub-counties. UNHCR adds Terego but stops at districts, and FAO stops at districts with coarser lines. No release source has the 10 cities outside Kampala in the 2024 census."
+GNB,ocha,false,"OCHA's data from UN SALB is used because humanitarian data is joined on its P-codes. FAO and UNHCR have the same data, and WFP and UNICEF have the same sectors with a redrawn coast. No release source has sectors from the fourth census, which was still in preparation in 2023."
+TLS,ocha,false,OCHA's data from WHO is used because only OCHA has the sucos. FAO has the same administrative posts and UNHCR has one more. WFP and UNICEF have older data that splits Pante Macassar in two. No release source has Atauro as a municipality or all 452 sucos of the 2022 census.
+AGO,wfp,false,"WFP's data from its country office is used because it has the 21 provinces and 326 municipalities set by law in 2024. UNICEF has the same lines where provinces did not change but keeps the 18 earlier provinces and their communes. FAO has the 21 provinces with 197 municipalities, and OCHA and UNHCR have the 18 earlier provinces. No release source has the 378 new communes."
+BEN,fao,false,"FAO's data from UN SALB is used because it has the most detailed lines and a coast that follows the shore. OCHA, UNHCR, WFP and UNICEF have the same 77 communes with generalized lines, and OCHA and UNHCR place the coast offshore. No release source has the 546 arrondissements."
+GUY,ocha,false,OCHA's data from the DEVInfo LAC project is used because it has the full names of the 10 regions. WFP and UNICEF have the same lines with each region named after its first part only. FAO has OCHA's data and UNHCR has GAUL's coast. No release source has the neighbourhood democratic councils.
+BGD,ocha,false,OCHA's data from the Bangladesh Bureau of Statistics is used because it has the 495 upazilas and 12 city corporations as of 2025. WFP and UNICEF have OCHA's earlier data with unions but lack about ten newer upazilas. UNHCR and FAO stop at districts. No release source has the unions under the current upazilas.
+ARG,ocha,false,"OCHA's data from the National Geographic Institute is used because humanitarian data is joined on its P-codes. UNHCR has the same data, and FAO has the same departments with generalized lines. WFP and UNICEF have an older set of 510 departments, with Buenos Aires as a single unit. No release source has Tolhuin, created in 2017."
+ABW,unhcr,false,"UNHCR's data from CIESIN is used because it has the 8 census regions and 55 zones of the 2020 census. UNICEF, WFP and FAO have the island as a single unit."
+BRA,ocha,false,OCHA's data from the Brazilian Institute of Geography and Statistics (IBGE) is used because its lines are the closest to IBGE's 2025 grid. FAO has the same data without the two lagoon areas. UNHCR has an older IBGE grid with about 300 municipalities that differ in area. WFP and UNICEF share OpenStreetMap data that splits Brasília into its administrative regions. No release source has Boa Esperança do Norte.
+CHL,ocha,false,"OCHA's data from the Library of the National Congress (BCN) is used because it has the 345 communes. UNHCR has the same regions and provinces, and FAO has them with generalized lines. WFP and UNICEF share OpenStreetMap data with coarser lines and stop at provinces."
+CRI,ocha,false,OCHA's data from the National Institute of Statistics and Censuses (INEC) is used because it has the 84 cantons and 492 districts. FAO has OCHA's earlier data with generalized lines. WFP and UNICEF share SALB data that lacks Monteverde and Puerto Jiménez. UNHCR's data from Geotecnologías has 81 cantons and also lacks Río Cuarto.
+CUW,none,false,"No release source has subdivisions of Curaçao. UNHCR, UNICEF, WFP and FAO have the island as a single unit. The 2023 census reports by 60 geozones and their neighbourhoods."
+PRY,ocha,false,"OCHA's data from the National Institute of Statistics (INE) is used because it has the 263 districts and the neighbourhoods and localities of the 2022 census. UNHCR has an earlier set of 250 districts, and FAO has the same set with generalized lines. WFP and UNICEF share a 2012 set of 247 districts with broken characters in their names."
+TTO,ocha,false,"OCHA's data is used because humanitarian data is joined on its P-codes. UNHCR and FAO have the same 14 municipal corporations and Tobago, and UNICEF has the same lines with more of the small islands. WFP's lines are coarser."
+TZA,ocha,false,"OCHA's data from the National Bureau of Statistics is used because it has the 31 regions, including Songwe, with councils and wards. UNHCR has the same councils without Songwe, and WFP and UNICEF share an earlier set of 30 regions with wards. FAO has the 150 districts of the 2022 census without wards. No release source has the 195 councils and 4,344 wards of the 2022 census."
+URY,unhcr,false,UNHCR's data from the National Institute of Statistics (INE) is used because it has the 19 departments and the census sections. OCHA and FAO have the same data with a different line for Rivera. WFP and UNICEF share SALB data with lines closer to INE's census map but no Cerro Largo department and no sections. No release source has the 236 sections of the 2023 census.
+BGR,ocha,false,"OCHA's data is used because it has the 28 districts and 265 municipalities in the statistics institute's 2025 tables. UNHCR has the same data, and FAO has it with generalized lines. WFP and UNICEF share SALB data with 261 municipalities. EuroGeographics' 1:1 million map has the districts only."
+CZE,gov,true,"EuroGeographics' data from the Land Survey Office is used because it goes down to level 3, with 6,258 units. UNHCR, UNICEF, WFP and FAO stop at level 2."
+EST,gov,true,EuroGeographics' data from the Land and Spatial Development Board is used because it has the 15 counties and 79 municipalities with the board's own municipality codes and detailed lines. UNHCR has the same units with older codes. FAO has generalized lines. WFP and UNICEF share an earlier SALB set of 223 municipalities.
+HUN,ocha,false,"OCHA's data from OpenStreetMap is used because it has the 20 counties and the 197 districts in the statistics office's 2026 gazetteer, with Budapest's 23 districts. UNHCR has the same data. FAO has the same units with generalized lines. WFP and UNICEF stop at the counties. EuroGeographics' 1:1 million map has the counties only. No release source has the settlements."
+LVA,gov,true,"EuroGeographics' data from the Latvian Geospatial Information Agency is used because it goes down to level 2, with 592 units. UNHCR, UNICEF and WFP have 119 units at their deepest level, and FAO 42."
+LTU,gov,true,"EuroGeographics' data from the Construction Sector Development Agency is used because it goes down to level 3, with 542 units. UNHCR, UNICEF, WFP and FAO stop at level 2."
+POL,gov,true,"EuroGeographics' data from the Head Office of Geodesy and Cartography is used because it goes down to level 3, with 2,477 units. OCHA, UNHCR, UNICEF, WFP and FAO stop at level 2."
+MDA,gov,true,"EuroGeographics' data from the Institute of Geodesy, Engineering Research and Cadastre is used because it has the 37 first-level units and 982 towns and communes with their full Romanian names. UNHCR has the same units and lines without diacritics. OCHA and FAO stop at level 1. WFP and UNICEF have 6 regions. No release source has the October 2025 mergers."
+ROU,ocha,false,"OCHA's data is used because it has the 8 development regions and the 42 counties with P-codes. UNHCR and FAO have the same units on the same county lines. WFP and UNICEF have the same units on generalized lines. EuroGlobalMap (1:1 million) has the counties only, on simpler lines. No release source has the municipalities, towns and communes."
+RWA,ocha,false,"OCHA's data from the National Institute of Statistics is used because it has the 5 provinces, 30 districts and 416 sectors. WFP has the same data. UNICEF has the same data too. FAO and UNHCR stop at the districts. No release source has the 2,148 cells in the institute's 2022 layer."
+SVK,gov,true,"EuroGeographics' data from the Geodetic and Cartographic Institute Bratislava is used because it goes down to level 3, with 2,927 units. OCHA, UNHCR, UNICEF, WFP and FAO stop at level 2."
+TKM,wfp,false,WFP's data is used because it has the 6 regions and 60 districts and towns with the most detailed lines. UNICEF has the same data. UNHCR has 58 districts with simpler lines. FAO has 5 regions with older names. No release source has the 42 etraps of the 2022 census.
+UZB,fao,false,"FAO's data is used because it has 199 of the 206 districts and cities in the statistics committee's 2020 classifier, the closest match of any source. OCHA has the same lines without Bandikhan. UNHCR has 172 districts. WFP and UNICEF have 224 units on different lines, with 6 in Tashkent City against the classifier's 13."
+AIA,wfp,false,"WFP's data is used because it has 10 units on the main island and the cays with names that match their places. FAO has the same lines and a more detailed coast, but its names sit on different units. UNHCR and UNICEF have the territory only. No release source has the 14 districts of the 2011 census."
+ATG,ocha,false,"OCHA's data is used because humanitarian data is joined on its P-codes. UNHCR has the same data. FAO, UNICEF and WFP have the same 6 parishes, Barbuda and Redonda on the same lines. No release source has a level below the parishes."
+BHS,ocha,false,"OCHA's data is used because humanitarian data is joined on its P-codes. UNHCR, UNICEF and FAO have the same data. WFP leaves out New Providence. No release source has the district names of the Local Government Act 2024."
+VGB,unhcr,false,"UNHCR's data is used because it has the 5 island groups of the 2010 census: Tortola, Virgin Gorda, Anegada, Jost Van Dyke and the other islands. WFP has the same groups. OCHA and FAO list Cooper Island and Great Camanoe apart from the other islands. UNICEF also lists the Southern Islands apart."
+BLM,none,true,"No release source has subdivisions of Saint Barthélemy. EuroGeographics, UNHCR and UNICEF have the island as a single unit."
+KNA,ocha,false,OCHA's data is used because humanitarian data is joined on its P-codes. UNHCR has the same data. FAO and UNICEF have the same 14 parishes on the same lines. WFP has the same parishes on different lines. No release source has the 2 islands as a level above the parishes.
+MAF,none,true,"No release source has subdivisions of Saint Martin. EuroGeographics, UNHCR and UNICEF have the French part of the island as a single unit."
+SXM,ocha,false,"OCHA's data from the Ministry of Public Housing, Spatial Planning, Environment and Infrastructure is used because humanitarian data is joined on its P-codes. UNHCR and WFP have the same data. FAO and UNICEF have the same 8 units on the same lines."
+TCA,ocha,false,OCHA's data is used because humanitarian data is joined on its P-codes. WFP has the same data. FAO and UNICEF have the same 6 units. UNHCR has no data for the islands. No release source has a level below these units.
+HRV,gov,true,"EuroGeographics' data from the State Geodetic Administration is used because it has the 20 counties, the City of Zagreb and the 556 municipalities and towns with their own names and slightly more detailed lines. FAO has the same units, with 51 named after a settlement inside them. UNHCR, UNICEF and WFP stop at the counties."
+GRC,gov,true,"EuroGeographics' data from the Hellenic Military Geographical Service is used because it goes down to level 3, with 333 units. UNHCR has 326 units at level 2, and FAO, UNICEF and WFP fewer."
+MKD,gov,true,"EuroGeographics' data from the Agency for Real Estate Cadastre is used because it goes down to level 2, with 1,785 units. UNHCR and FAO have 84 units at their deepest level, and UNICEF and WFP 80."
+SRB,gov,true,EuroGeographics' 1:1 million map from the Republic Geodetic Authority is used because it has the administrative districts and the municipalities and city municipalities. WFP and UNICEF have the same municipality lines under 3 units. FAO has the same levels on different lines. UNHCR stops at the districts.
+SVN,gov,true,"EuroGeographics' data from the Surveying and Mapping Authority is used because it goes down to level 2, with 6,034 units. UNHCR and FAO have 212 units at their deepest level, and UNICEF and WFP 211."
+GIN,ocha,false,"OCHA's data is used because it has the 8 regions, the 33 prefectures and Conakry, and 340 sub-prefectures. WFP has the same data. FAO and UNHCR have the same units and stop at the prefectures. UNICEF splits Conakry into its 5 communes and stops at that level. No release source has the 378 sub-prefectures of the 2025 census."
+LBR,ocha,false,"OCHA's data from the UN Mission in Liberia is used because humanitarian data is joined on its P-codes. FAO has the same data. UNHCR, UNICEF and WFP have the same 15 counties and 136 districts on the same lines."
+SLE,wfp,false,"WFP's data is used because it has the chiefdoms and councils of the 2021 census, with the same districts and sections as OCHA. UNICEF has the same data. OCHA has 167 chiefdoms, of which 137 match the census. FAO stops at the 16 districts. UNHCR has 14 districts."
+CIV,ocha,false,"OCHA's data from the National Committee for Remote Sensing and Geographic Information is used because it has the 31 regions and 2 autonomous districts, the 108 departments and the 510 sub-prefectures. UNHCR has the same regions under the 14 districts and stops there. FAO has the districts and regions on different lines. WFP and UNICEF stop at the departments."
+TUN,ocha,false,"OCHA's data from the National Institute of Statistics is used because it has the 24 governorates, 264 delegations and 2,084 sectors on the most detailed lines. Its 6 regions are the closest match to the 5 districts of the 2024 census. FAO has the 279 delegations of the census on simpler lines and stops there. WFP and UNICEF have 350 municipalities between the governorates and sectors. UNHCR stops at the delegations."
+TGO,ocha,false,"OCHA's data is used because it is the only release source with cantons, 373 of them under the 5 regions and the prefectures. UNHCR has the same data down to the prefectures. WFP and UNICEF have the 39 prefectures on the same lines and stop there. FAO has the 39 prefectures on different lines."
+CPV,ocha,false,OCHA's data is used because humanitarian data is joined on its P-codes. UNHCR has the same data. WFP has the same 22 municipalities and 32 parishes with OCHA's P-codes on simpler lines. FAO and UNICEF have the same municipalities and parishes.
+VNM,fao,false,"FAO's data from the Department of Surveying, Mapping and Geographic Information is used because it has the 34 provinces and the communes, wards and special zones of the 2025 reform. OCHA has the same provinces and stops there. WFP, UNICEF and UNHCR have the provinces and districts from before the reform."
+MNG,ocha,false,"OCHA's data from the National Statistical Office is used because its 330 soums and 9 capital districts match the office's 2025 statistics in every province. UNHCR has the same lines from the Agency of Land Affairs, Geodesy and Cartography with one extra soum in two provinces and one missing in another. WFP and UNICEF have the same lines and lack one soum each in Arkhangai and Zavkhan. FAO lacks the same two soums on simpler lines."
+RUS,ocha,false,"OCHA's data is used because humanitarian data is joined on its P-codes. UNHCR has the same federal districts and subjects with English names and no codes. WFP, UNICEF and FAO have the same units on simpler lines."
+SLB,ocha,false,"OCHA's data from the National Statistics Office is used because it has the 9 provinces and Honiara, the 50 constituencies and the 183 wards of the 2019 census. WFP has the same units on simpler lines without one ward. UNHCR and UNICEF stop at the constituencies. FAO stops at the provinces."
+ALA,gov,true,EuroGeographics' data from the National Land Survey of Finland is used because it has the 16 municipalities. No release source has data for Åland.
+ALB,ocha,false,"OCHA's data is used because it has the 12 counties, 61 municipalities and the administrative units of the 2015 territorial reform. WFP and UNICEF have the same data. FAO has the same data down to the municipalities. UNHCR has the same counties and municipalities on more detailed lines and stops there."
+DZA,unhcr,false,"UNHCR's data is used because it has the 58 provinces of 2019 over the 1,541 communes. WFP and UNICEF have the 547 districts on more detailed lines but the 48 provinces from before 2019. OCHA and FAO have the 48 provinces and the communes on simpler lines. No release source has the 69 provinces of the 2026 territorial organisation law."
+ASM,wfp,false,WFP's data is used because it has the 3 districts and the 2 outlying islands. UNICEF has the same data. FAO has the territory only. OCHA and UNHCR have no data for American Samoa. No release source has the 16 counties.
+AND,unhcr,false,"UNHCR's data from OpenStreetMap is used because it has the 7 parishes with the most detailed lines. WFP, UNICEF and FAO have the same parishes on simpler lines. OCHA has no data for Andorra."
+ATA,none,false,"No release source has subdivisions of Antarctica. WFP, UNICEF and FAO have the continent as a single unit."
+ARM,ocha,false,"OCHA's data from the Government of Armenia is used because humanitarian data is joined on its P-codes. WFP, UNICEF, UNHCR and FAO have the same 10 provinces, Yerevan and 39 second-level units on the same lines. No release source has the consolidated communities of the 2016 to 2022 reform."
+AUS,fao,false,"FAO's data from the Australian Bureau of Statistics is used because it has the 8 states and territories and 544 local government areas. UNHCR has statistical areas, not local government areas. WFP and UNICEF have 632 local government areas from 2002. OCHA has no data for Australia."
+AUT,gov,true,"EuroGeographics' data from the Federal Office of Metrology and Surveying is used because it goes down to level 3, with 2,093 units. UNHCR, UNICEF, WFP and FAO stop at level 2."
+AZE,fao,false,"FAO's data is used because it has the 14 economic regions of the 2021 decree and the 74 districts and cities. OCHA has the same districts and cities without the economic regions. WFP, UNICEF and UNHCR have the economic regions from before 2021."
+BHR,ocha,false,"OCHA's 2026 data from the Ministry of Municipalities Affairs and Urban Planning is used because it has the 4 governorates, 180 areas and 499 blocks. UNHCR and UNICEF have the same governorates and stop there. WFP and FAO have the 12 regions from before 2002."
+BLR,ocha,false,"OCHA's data is used because humanitarian data is joined on its P-codes. WFP and UNICEF have the same data. UNHCR and FAO have the same 6 regions, Minsk and 119 second-level units on the same lines."
+BEL,gov,true,"EuroGeographics' data from the National Geographic Institute is used because it goes down to level 4, with 580 units. UNHCR, UNICEF, WFP and FAO stop at level 2."
+BLZ,wfp,false,"WFP's data is used because it has the 6 districts with the most detailed lines and the 31 constituencies. FAO has the same districts on the same lines with 30 constituencies. OCHA, UNHCR and UNICEF have the districts on simpler lines and stop there."
+BMU,unhcr,false,"UNHCR's data from OpenStreetMap is used because it has the 9 parishes, the City of Hamilton and the Town of St. George with straight parish lines across the island. OCHA, WFP, UNICEF and FAO have the same parishes and towns on curved lines, with the towns inside their parishes."
+BTN,ocha,false,"OCHA's data is used because it has the 20 districts and 205 gewogs with P-codes. WFP, UNICEF and UNHCR have the same districts and gewogs on the same lines. WFP and UNICEF also have chiwogs for 90% of the country. FAO has the same units on simpler lines. No release source has all 1,044 chiwogs."
+BES,ocha,false,OCHA's data is used because humanitarian data is joined on its P-codes. UNHCR and FAO have the same 3 islands with the same names. UNICEF and WFP have the same islands under other names.
+BIH,gov,true,"EuroGeographics' 1:1 million map from the Federal Administration for Geodetic and Real Property Affairs is used because it has the 2 entities and Brčko District, the 10 cantons and the municipalities and cities. FAO has the same entities and cantons on simpler lines. UNHCR mixes cantons and municipalities at one level. WFP and UNICEF have 81 municipalities from an earlier set."
+BWA,ocha,false,"OCHA's data from UNFPA is used because it has the 17 districts and towns, 28 sub-districts and 519 localities. FAO has the same data down to the sub-districts. UNHCR has 30 sub-districts on different lines. WFP and UNICEF have 10 districts from 2006."
+BVT,none,false,"No release source has subdivisions of Bouvet Island. WFP, UNICEF and FAO have the island as a single unit."
+IOT,none,false,"No release source has subdivisions. WFP, UNICEF and FAO have the islands as a single unit."
+BRN,wfp,false,WFP's data is used because it has the 4 districts and 38 mukims with the most detailed lines. UNICEF has the same data. UNHCR and FAO have the same units on simpler lines. OCHA has no data for Brunei Darussalam.
+KHM,wfp,false,"WFP's data from the Ministry of Land Management, Urban Planning and Construction is used because it has the 25 provinces, 203 districts and the 1,646 communes and sangkats of the 2019 census. UNICEF has the same data. OCHA has 197 districts and 1,633 communes. FAO has 197 districts and stops there. UNHCR has 193 districts."
+CAN,unhcr,false,"UNHCR's data from Statistics Canada is used because it has the 13 provinces and territories and 293 census divisions with Statistics Canada's names and codes. WFP, UNICEF and FAO have the same lines with 294 census divisions and some names shortened or recased. OCHA has no data for Canada. No release source has the census division names of 2021."
+CYM,ocha,false,OCHA's data is used because it has the 6 districts of the 2021 census with P-codes. UNICEF and FAO have the same districts. UNHCR splits the Sister Islands into Cayman Brac and Little Cayman. WFP has the 3 islands.
+CHN,fao,false,"FAO's data is used because it has the 31 provinces with their prefecture-level divisions and the county-level units that report directly to a province. OCHA has the same units with P-codes. UNHCR has a different second-level set that mixes in city districts, on more detailed lines. WFP and UNICEF have 330 second-level units."
+HKG,none,false,"No release source has subdivisions of Hong Kong. WFP, UNICEF and FAO have the territory as a single unit."
+MAC,none,false,"No release source has subdivisions of Macao. WFP, UNICEF and FAO have the territory as a single unit."
+CXR,none,false,"No release source has subdivisions of Christmas Island. WFP, UNICEF, UNHCR and FAO have the island as a single unit."
+CCK,none,false,"No release source has subdivisions of the Cocos (Keeling) Islands. WFP, UNICEF and FAO have the islands as a single unit."
+COM,ocha,false,"OCHA's data from the Civil Protection Centre is used because it has the 3 islands, the prefectures and the 54 communes of the 2011 decentralisation law. WFP has the same data. UNICEF and FAO stop at the prefectures. UNHCR has the islands only."
+COK,none,false,"No release source has subdivisions of the Cook Islands. WFP, UNICEF and FAO have the islands as a single unit."
+CYP,gov,true,"EuroGeographics' data from the Department of Lands and Surveys is used because it goes down to level 2, with 538 units. UNHCR, UNICEF, WFP and FAO stop at level 1."
+DNK,gov,true,"EuroGeographics' data from the Agency for Climate Data is used because it goes down to level 3, with 2,166 units. FAO and UNHCR stop at level 2. UNICEF and WFP have an earlier set of 18 and 274 units."
+GNQ,ocha,false,"OCHA's data is used because humanitarian data is joined on its P-codes. UNHCR has the same data. FAO has the same 7 provinces and 32 districts on simpler lines. WFP and UNICEF stop at the provinces. No release source has Djibloho, the province created in 2017."
+FLK,none,false,"No release source has subdivisions. WFP, UNICEF and FAO have the islands as a single unit."
+FRO,gov,true,"EuroGeographics' data, provided by Denmark, is used because it has 29 units at level 2. No release source has data for the Faroe Islands."
+FIN,gov,true,"EuroGeographics' data from the National Land Survey of Finland is used because it goes down to level 2, with 293 units. UNHCR has 70 units at level 2, and FAO, UNICEF and WFP about 20."
+FRA,gov,true,"EuroGeographics' data from the National Institute of Geographic and Forest Information is used because it goes down to level 4, with 34,806 units. UNHCR, UNICEF, WFP and FAO stop at level 2."
+GUF,gov,true,"EuroRegionalMap (1:250,000), provided by France, is used because it is the only release source with the three arrondissements, including Saint-Georges, created in 2022, above the 22 communes. UNHCR and FAO have the 22 communes under the two older arrondissements. WFP and UNICEF have 21 communes, some under short or village names."
+PYF,none,false,"No release source has subdivisions of French Polynesia. WFP, UNICEF and FAO have two unnamed units."
+ATF,none,false,"No release source has named subdivisions of the French Southern Territories. WFP, UNICEF and FAO have unnamed units only."
+GAB,ocha,false,OCHA's data is used because humanitarian data is joined on its P-codes. UNHCR and FAO have the same 9 provinces and 48 departments on the same lines. WFP and UNICEF have the same units on more detailed lines.
+DEU,gov,true,"EuroGeographics' data from the Federal Agency for Cartography and Geodesy is used because it goes down to level 3, with 10,956 units. FAO has the same 400 units at level 2, and UNHCR, UNICEF and WFP have fewer."
+GIB,none,false,"No release source has subdivisions. WFP, UNICEF and FAO have the territory as a single unit."
+GRL,gov,true,"EuroGeographics' 1:1 million map, provided by Denmark, is used because it is the only release source with the six current units: the five municipalities since the 2018 split of Qaasuitsup and the national park, which belongs to no municipality. UNHCR has the four municipalities before 2018 and the park. WFP and UNICEF have the three former counties. FAO has Greenland as a single unit."
+GLP,gov,true,"EuroRegionalMap (1:250,000), provided by France, is used because it draws the lines between the 32 communes in the most detail. UNHCR, UNICEF and FAO have the same 2 arrondissements and 32 communes on simpler lines. WFP has Guadeloupe as a single unit."
+GUM,none,false,"No release source has subdivisions of Guam. WFP, UNICEF and FAO have the territory as a single unit."
+GGY,wfp,false,"WFP's data is used because it draws the lines between the 10 parishes and the islands of Alderney, Herm and Sark in the most detail. UNICEF has the same data. FAO has the same 13 units on simpler lines."
+HMD,none,false,"No release source has subdivisions of Heard Island and McDonald Islands. WFP, UNICEF and FAO have the territory as a single unit."
+VAT,none,false,"No release source has subdivisions of the Holy See. WFP, UNICEF and FAO have the territory as a single unit."
+ISL,fao,true,"FAO's data, from Iceland's national mapping agency, is used because it has the 8 regions and the 62 municipalities Statistics Iceland counted in January 2026. EuroRegionalMap (1:250,000) still has Skagabyggð, which merged into Húnabyggð in August 2024, and has no regions. UNHCR has the regions and 23 former counties. WFP and UNICEF have 75 municipalities from 2015."
+IND,fao,false,"FAO's data, from the Survey of India, is used because its 701 districts are the closest of the release sources to the government's current list. WFP and UNICEF share an older dataset with 639 districts. UNHCR has 730 units from OpenStreetMap that mix districts with smaller sub-district areas."
+IRL,gov,true,"EuroGeographics' data from Lands Ireland is used because it goes down to level 3, with 3,455 units. FAO and UNHCR stop at level 2, and UNICEF and WFP at level 1."
+IMN,wfp,false,"WFP's data is used because it draws the lines between the 24 parishes, towns and villages in the most detail. UNICEF has the same data. FAO has the same units on simpler lines. No release source has the 21 local authorities formed by the mergers since 2016."
+ISR,wfp,false,"WFP's data is used because all release sources have the same 6 districts on the same lines. UNICEF, UNHCR and FAO have the same data."
+ITA,gov,true,"EuroGeographics' data from the Italian Military Geographic Institute is used because it goes down to level 3, with 7,896 units. UNHCR, UNICEF, WFP and FAO stop at level 2."
+JAM,ocha,false,"OCHA's data, from the Social Development Commission, is used because it has the 14 parishes, 131 development areas and 775 communities with P-codes. WFP has the same data. FAO stops at the development areas. UNICEF and UNHCR stop at the parishes."
+JPN,fao,false,"FAO's data is used because it has the 47 prefectures and 1,892 municipalities and city wards after the mergers of the 2000s. WFP and UNICEF have 3,348 municipalities from before those mergers. UNHCR has 1,192 units that mix cities and rural districts."
+JEY,fao,false,FAO's data is used because all release sources have the same 12 parishes on the same lines. WFP and UNICEF have the same data.
+KAZ,ocha,false,OCHA's data is used because humanitarian data is joined on its P-codes. UNHCR and FAO have the same 20 regions and 218 districts on the same lines. WFP and UNICEF have 15 regions and 173 districts from before the 2022 reform.
+KIR,ocha,false,"OCHA's data, from the Pacific Community, is used because it has the 3 island groups and 36 islands with P-codes. UNICEF has the same units. UNHCR and FAO have 23 and 24 islands in other groupings."
+KWT,unhcr,false,"UNHCR's data, from the Public Authority for Civil Information, is used because it is the only release source with the 177 areas under the 6 governorates. OCHA, WFP, UNICEF and FAO have the governorates only, on much simpler lines."
+LIE,fao,true,"FAO's data, from swisstopo, is used because it draws the lines between the 11 municipalities in the most detail. UNHCR has the same lines with less detail. EuroRegionalMap (1:250,000) has the same municipalities on simpler lines. WFP and UNICEF have them on older, simpler lines."
+LUX,gov,true,"EuroGeographics' data from the Administration of the Cadastre and Topography is used because it goes down to level 2, with 100 units. UNHCR, UNICEF, WFP and FAO have 12 units at their deepest level."
+MYS,ocha,false,OCHA's data is used because humanitarian data is joined on its P-codes. UNHCR and FAO have the same 16 states and territories and 144 districts. WFP and UNICEF have 15 states and territories and 132 districts. No release source has the 166 districts the Department of Statistics uses.
+MDV,ocha,false,"OCHA's data, from the Government of Maldives, is used because it is the only release source with the 1,556 islands under the 21 atolls and cities. WFP and UNHCR stop at the atolls. FAO has 20 atolls. UNICEF has the atolls under 5 regions."
+MLT,gov,true,"EuroRegionalMap (1:250,000), provided by Malta's Planning Authority, is used because it has the 68 localities in the right place with their official Maltese names. FAO has the same localities, offset from the other sources, with 6 statistical districts above them. UNHCR has the districts and localities on simpler lines with English names. WFP and UNICEF have 67 localities from 2007."
+MHL,unicef,false,"UNICEF's data is used because it has the 25 atolls and islands and 148 villages in the right place. OCHA has 152 villages with P-codes, but on about half the atolls its islands sit off their true position, by up to a few hundred metres, and it leaves out many islets. UNHCR has 24 atolls. WFP and FAO have the country as a single unit."
+MTQ,gov,true,"EuroRegionalMap (1:250,000), provided by France, is used because it draws the lines between the 34 communes in the most detail. UNHCR, UNICEF and FAO have the same 4 arrondissements and 34 communes on simpler lines. WFP has the arrondissements only."
+MUS,ocha,false,"OCHA's data, from Statistics Mauritius, is used because it has the 9 districts and the outer islands with P-codes. UNICEF has the same units. FAO has them with damaged names. UNHCR has them on simpler lines. WFP has the 9 districts only."
+MYT,gov,true,"EuroGeographics' data, provided by France, is used because it has the 17 communes. UNHCR has Mayotte as a single unit."
+FSM,ocha,false,"OCHA's data, from the Division of Statistics and the Pacific Community, is used because humanitarian data is joined on its P-codes. UNHCR and FAO have the same 4 states and 75 municipalities on the same lines. UNICEF has the same units with more small islets. WFP has the country as a single unit."
+MCO,unhcr,false,"UNHCR's data, from OpenStreetMap, is used because it is the only release source with Monaco's quarters. WFP, UNICEF and FAO have Monaco as a single unit."
+MNE,unhcr,false,"UNHCR's data, from OpenStreetMap, is used because it has 23 of Montenegro's 25 municipalities, more than any other release source. FAO, WFP and UNICEF have 21 municipalities without Petnjica and Gusinje."
+MSR,ocha,false,"OCHA's data is used because humanitarian data is joined on its P-codes. WFP, UNICEF and FAO have the same 3 parishes on the same lines."
+MAR,fao,false,FAO's data is used because its names follow the 2024 census of Morocco's statistics office. It also draws the 10 regions and 69 provinces and prefectures in the most detail. OCHA and UNHCR have the same units with English names on simpler lines. WFP and UNICEF draw their units on simpler lines too.
+NRU,unicef,false,UNICEF's data is used because it has Nauru's 14 districts on the coastline of the Pacific Community's census map. UNHCR has the same districts with its whole outline shifted. WFP and FAO have Nauru as a single unit.
+NLD,gov,true,"EuroRegionalMap (1:250,000), provided by Kadaster, is used because it has the 12 provinces and 342 municipalities with their official codes. FAO has the same units on simpler lines. UNHCR, WFP and UNICEF have the provinces only."
+NCL,none,false,"No release source has subdivisions of New Caledonia. WFP, UNICEF and FAO have it as a single unit."
+NZL,wfp,false,"WFP's data is used because it splits territorial authorities across regions as Stats NZ does, so its regions match the official ones. UNICEF has the same data. FAO keeps each of the 67 authorities whole and redraws the region lines to fit. UNHCR has the regions only."
+NIU,unicef,false,UNICEF's data is used because it is the only release source with the 14 villages. WFP and FAO have Niue as a single unit.
+NFK,none,false,"No release source has subdivisions of Norfolk Island. WFP, UNICEF and FAO have it as a single unit."
+MNP,wfp,false,WFP's data is used because it has the 4 municipalities. UNICEF has the same data. FAO has the territory as a single unit.
+NOR,gov,true,"EuroRegionalMap (1:250,000), provided by the Norwegian Mapping Authority, is used because it has the 15 counties and 357 municipalities of 2024 with their official codes. FAO has the same units. UNHCR has 18 counties and 422 municipalities from before 2024. WFP and UNICEF have 19 counties and 435 municipalities from 2010."
+OMN,ocha,false,"OCHA's data, from the National Centre for Statistics and Information, is used because it has the 11 governorates and 63 wilayats with P-codes. FAO has the same units. UNHCR has 61 wilayats, with Sinaw and Al Jabal Al Akhdar inside their neighbours. WFP and UNICEF have 50 wilayats on simpler lines."
+PLW,unicef,false,"UNICEF's data is used because it is the only release source with the 77 hamlets under the 16 states. UNHCR has the states only, on simpler lines. WFP and FAO have Palau as a single unit."
+PNG,ocha,false,"OCHA's data, from the National Statistics Office, is used because it has the 22 provinces, 87 districts and 326 local-level governments with P-codes. No release source has the 7 districts created in 2022. WFP and UNICEF have an earlier version with 325 local-level governments. UNHCR and FAO stop at the districts."
+PCN,none,false,"No release source has subdivisions of Pitcairn. WFP, UNICEF and FAO have the territory as a single unit."
+PRT,gov,true,"EuroGeographics' data from the Directorate General for Territory is used because it goes down to level 3, with 3,092 units. UNHCR, UNICEF, WFP and FAO stop at level 2."
+PRI,wfp,false,WFP's data is used because it draws the lines between the 78 municipalities in the most detail. UNICEF has the same municipalities on simpler lines. FAO groups them into 8 regions on simpler lines.
+QAT,ocha,false,"OCHA's data, from the Planning and Statistics Authority, is used because it is the only release source with the 781 districts under the 8 municipalities and their zones. FAO, WFP and UNICEF stop at the zones. UNHCR stops at the municipalities."
+KOR,unhcr,false,"UNHCR's data is used because it has the 17 provinces and metropolitan cities and 250 municipalities, including the districts of large cities that Statistics Korea reports. WFP and UNICEF have 226 local governments without the city districts. FAO has 167 units on simpler lines."
+REU,gov,true,"EuroRegionalMap (1:250,000), provided by France, is used because it draws the lines between the 24 communes in the most detail. FAO has the same 4 arrondissements and 24 communes on simpler lines. WFP, UNICEF and UNHCR have two former arrondissements only."
+SHN,fao,false,"FAO's data is used because it is the only release source with named units: Saint Helena, Ascension and Tristan da Cunha, and Saint Helena's 8 districts. WFP and UNICEF have 4 unnamed units."
+LCA,ocha,false,"OCHA's data, from the Department of Physical Planning, is used because it has the 10 districts and 547 settlements with P-codes. FAO has the same data. WFP and UNICEF have the same units on simpler lines. UNHCR stops at the districts."
+SPM,gov,true,"EuroGeographics' data, provided by France, is used because it has the 2 communes. FAO has the same 2 units."
+WSM,unicef,false,UNICEF's data is used because it draws the 11 districts and 43 constituencies in the most detail. No release source has the 51 constituencies set in 2019. FAO has the same units on slightly simpler lines. UNHCR has the 11 districts only. WFP has Samoa as a single unit.
+SMR,unhcr,false,"UNHCR's data, from OpenStreetMap, is used because it is the only release source with the 9 castelli. WFP, UNICEF and FAO have San Marino as a single unit."
+STP,ocha,false,"OCHA's data is used because it has the country's current structure, the Autonomous Region of Príncipe and the 6 districts of São Tomé, with P-codes. WFP, UNICEF, UNHCR and FAO have the same 7 units under the two islands."
+SAU,fao,false,"FAO's data, from the Ministry of Environment, Water and Agriculture, is used because it has the 13 regions and 146 governorates. UNHCR has 118 governorates from an earlier release of the ministry's data. OCHA, WFP and UNICEF stop at the 13 regions."
+SYC,ocha,false,"OCHA's data, from the National Bureau of Statistics, is used because it has the 26 districts, including Perseverance Island, under 4 island groups and 8 regions, drawn in the most detail. UNHCR has 25 districts and the outer islands on simpler lines. UNICEF and FAO stop at the 8 regions. WFP has 60 units that mix districts and islands."
+SGP,unicef,false,UNICEF's data is used because it is the only release source with the 55 planning areas under the 5 regions. UNHCR has the same 5 regions. WFP and FAO have 9 older districts.
+ZAF,ocha,false,"OCHA's data from the Municipal Demarcation Board is used because it is the only release source that goes down to wards, with 4,392 units. UNHCR, WFP, UNICEF and FAO stop at the 52 districts. No release source has the 4,488 wards set for the 2026 local elections."
+SGS,none,false,"No release source has subdivisions. WFP, UNICEF and FAO have the islands as a single unit."
+ESP,gov,true,"EuroGeographics' data from CNIG is used because it goes down to level 3, with 8,212 units. UNHCR, UNICEF, WFP and FAO stop at level 2."
+SUR,ocha,false,"OCHA's data is used because humanitarian data is joined on its P-codes. FAO shares the same data. WFP, UNICEF and UNHCR have the same 10 districts and 62 resorts on similar lines."
+SJM,gov,true,EuroGeographics' data from the Norwegian Polar Institute is used because no release source has data for Svalbard and Jan Mayen.
+SWE,gov,true,"EuroRegionalMap (1:250,000), provided by Lantmäteriet, is used because it has the 21 counties and 290 municipalities with their official codes. FAO has the same units and lines. UNHCR has the same units with names spelled without Swedish letters. WFP and UNICEF have an earlier set of 289 municipalities."
+CHE,gov,true,"EuroGeographics' data from the Federal Office of Topography is used because it goes down to level 3, with 2,144 units. FAO and UNHCR stop at level 2, and UNICEF and WFP at level 1."
+TKL,none,false,"No release source has the 3 atolls of Atafu, Fakaofo and Nukunonu, which the census reports separately. WFP, UNICEF and FAO have Tokelau as a single unit."
+TON,wfp,false,"WFP's data is used because it has the 5 divisions, 23 districts and 166 villages of the 2021 census and places every island in its division, including Tofua, Kao and Hunga Tonga–Hunga Ha'apai. OCHA has the same units without about 50 islands. UNHCR, FAO and UNICEF stop at the 23 districts."
+TUV,fao,false,"FAO's data from the Pacific Data Hub is used because it has the 9 islands of the census, each in its own unit. UNICEF goes down to 28 villages but places Nukufetau under Vaitupu and Niulakita under Nukulaelae. UNHCR has 8 islands without Niulakita. WFP has Tuvalu as a single unit."
+ARE,ocha,false,"OCHA's data from the Federal Competitiveness and Statistics Centre is used because humanitarian data is joined on its P-codes. FAO and WFP have the same 7 emirates on the same lines, and WFP leaves out about 190 small islands. UNHCR has simpler lines."
+GBR,gov,true,"EuroGeographics' data from Ordnance Survey and Land and Property Services is used because it goes down to level 3, with 361 units. UNHCR, UNICEF, WFP and FAO stop at level 2."
+UMI,wfp,false,WFP's data is used because it has each of the 9 islands as its own unit. UNICEF has the same data. FAO has 8 of the islands.
+USA,fao,false,"FAO's data from the U.S. Geological Survey is used because it has the 3,144 counties of the Census Bureau's current list, including Connecticut's 9 planning regions. UNHCR, WFP and UNICEF have Connecticut's 8 former counties."
+VIR,ocha,false,OCHA's data is used because humanitarian data is joined on its P-codes. FAO and UNICEF have the same 3 islands and 20 subdistricts on the same lines. WFP has the 3 islands only.
+WLF,none,false,"No release source has the 3 circonscriptions of Uvea, Alo and Sigave, which the census reports separately. WFP, UNICEF and FAO have Wallis and Futuna as a single unit."
+ESH,ocha,false,OCHA's data is used because humanitarian data is joined on its P-codes. WFP and UNICEF have the same 4 units on similar lines. FAO has the territory as a single unit.
+TWN,none,false,No release source has named subdivisions.
