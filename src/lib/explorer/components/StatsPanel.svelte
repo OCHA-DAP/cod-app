@@ -3,6 +3,7 @@
   import { sourceComparisonCsv } from "$lib/explorer/parquet/comparisonCsv";
   import { allLocations } from "$lib/explorer/map/store";
   import { getDecision } from "$lib/explorer/decisions";
+  import { getCountries } from "$lib/explorer/parquet/countries";
   import LabelsToggle from "./LabelsToggle.svelte";
   import BasemapToggle from "$lib/explorer/components/BasemapToggle.svelte";
   import StatsComparisonTable from "./StatsComparisonTable.svelte";
@@ -16,6 +17,14 @@
   let { iso3 }: Props = $props();
   const rationale = $derived(iso3 ? (getDecision(iso3)?.rationale ?? "") : "");
   let downloading = $state(false);
+  let name = $state("");
+  $effect(() => {
+    const code = iso3;
+    name = "";
+    if (code) getCountries().then((cs) => {
+      if (iso3 === code) name = cs.find((c) => c.iso3 === code)?.name ?? "";
+    });
+  });
 
   async function downloadComparison() {
     downloading = true;
@@ -31,7 +40,7 @@
 <div class="stats-panel">
   <div class="stats-header">
     <div class="title-group">
-      <h2>Compare sources</h2>
+      <h2>Compare sources{name ? ` for ${name}` : ""}</h2>
     </div>
     <div class="header-controls">
       <button
