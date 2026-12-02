@@ -96,6 +96,17 @@ RENAME = {
         }
     },
     ("ZAF", "ocha"): {1: {"ZA3": "Northern Cape"}},
+    # FAO marks these counties as Virginia's independent cities.
+    ("USA", "fao"): {
+        1: {"2310": "District of Columbia"},
+        2: {
+            "122880": "Henrico",
+            "122881": "Henry",
+            "122843": "Charles City",
+            "122885": "James City",
+            "121749": "Carson City",
+        },
+    },
     # Title case leaves the letter after a backtick capitalised.
     ("TON", "wfp"): {
         2: {"1011491": "Ha`ano"},
