@@ -61,6 +61,9 @@ ADM0_LAYERS = {
 }
 # The ADM0 layer the build defaults to, the catalog publishes and the explorer takes names from.
 ADM0 = "gaul"
+# ADM0 parts per iso3 left out: those mostly inside these (source, level, unit ids) units.
+# VNM: VNM.016.040 and VNM.023.027, GAUL 2025 admin 2 units 148141 and 147975.
+ADM0_CUT = {"VNM": (("fao", 2, ("148141", "147975")),)}
 # FieldMaps ADM0 parts that the source covers; the iso3's other parts get the ADM0 fill.
 PARTS_LAYER = "fieldmaps/fieldmaps_polygons/fieldmaps_polygons.parquet"
 # topo_clean maximum_gap_width (degrees) per iso3, for sources' needle gaps above the default fill.

@@ -22,11 +22,10 @@ from cod_data.catalog.common import (
     tile_labels,
     tile_parquet,
 )
-from cod_data.catalog.global_build import config, conform
+from cod_data.catalog.global_build import adm0, config, conform
+from cod_data.catalog.global_build.adm0 import adm0_table
 from cod_data.catalog.global_build.config import (
     ADM0,
-    ADM0_CATALOG,
-    ADM0_LAYERS,
     MAX_LVL,
     PROD_THREADS,
 )
@@ -40,7 +39,12 @@ DEV_TILES = Path("tmp/catalog/cache/gov_tiles")
 THREADS = 2
 WORKERS = max(1, PROD_THREADS // THREADS)
 MEMORY = "2GB"
-CODE = [Path(conform.__file__), Path(config.__file__), Path(__file__)]
+CODE = [
+    Path(conform.__file__),
+    Path(config.__file__),
+    Path(adm0.__file__),
+    Path(__file__),
+]
 CODE += [Path(__file__).parents[1] / "common.py"]
 
 
@@ -51,13 +55,12 @@ def location_files(source: str, m: int) -> list[Path]:
 
 @cache
 def adm0_names() -> dict[str, str]:
-    file, iso3, name = ADM0_LAYERS[ADM0]
     con = connect()
     try:
+        adm0_table(con, ADM0)
         return dict(
             con.execute(
-                f"SELECT {iso3}, arg_max({name}, ST_Area(geometry)) "
-                f"FROM read_parquet('{ADM0_CATALOG / file}') GROUP BY 1"
+                "SELECT iso3, arg_max(name, area) FROM adm0 GROUP BY 1"
             ).fetchall()
         )
     finally:

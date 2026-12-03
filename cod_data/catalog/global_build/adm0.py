@@ -4,8 +4,11 @@ from pathlib import Path
 
 import duckdb
 
+from cod_data.catalog.common import path_of
+from cod_data.catalog.global_build import conform
 from cod_data.catalog.global_build.config import (
     ADM0_CATALOG,
+    ADM0_CUT,
     ADM0_LAYERS,
     MATCH_KEY,
     PARTS,
@@ -14,17 +17,49 @@ from cod_data.catalog.global_build.config import (
 from cod_data.shared.geoparquet import write_geoparquet
 
 
+def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
+    """Create temp table adm0 (iso3, name, area, geometry): the layer's rows less ADM0_CUT,
+    named from M49, else the improved layer, else the layer itself."""
+    file, iso3, name = ADM0_LAYERS[layer]
+    i_file, i_iso3, i_name = ADM0_LAYERS["improved"]
+    con.execute(f"""
+        CREATE OR REPLACE TEMP TABLE adm0 AS
+        WITH m49 AS (
+            SELECT "ISO-alpha3 Code" AS iso3, "Country or Area" AS name
+            FROM read_parquet('{path_of("m49")}') WHERE "ISO-alpha3 Code" IS NOT NULL
+        ),
+        improved AS (
+            SELECT {i_iso3} AS iso3, arg_max({i_name}, ST_Area(geometry)) AS name
+            FROM read_parquet('{ADM0_CATALOG / i_file}') GROUP BY 1
+        ),
+        src AS (SELECT {iso3} AS iso3, {name} AS name, geometry FROM read_parquet('{ADM0_CATALOG / file}'))
+        SELECT s.iso3, coalesce(m.name, i.name, s.name) AS name, ST_Area(s.geometry) AS area, s.geometry
+        FROM src s LEFT JOIN m49 m USING (iso3) LEFT JOIN improved i USING (iso3)
+    """)
+    for iso3_, cuts in ADM0_CUT.items():
+        units = " UNION ALL ".join(
+            f"SELECT geometry FROM {conform.layer(source, n, iso3_)} "
+            f"WHERE {conform.COLUMNS[source].id.format(n=n)}::VARCHAR IN ({', '.join(f"'{i}'" for i in ids)})"
+            for source, n, ids in cuts
+        )
+        con.execute(f"""
+            CREATE OR REPLACE TEMP TABLE cut AS SELECT ST_Union_Agg(geometry) AS geometry FROM ({units});
+            CREATE OR REPLACE TEMP TABLE kept AS
+            SELECT iso3, name, ST_Area(g) AS area, g AS geometry
+            FROM (SELECT iso3, name, unnest(ST_Dump(geometry)).geom AS g FROM adm0 WHERE iso3 = '{iso3_}'), cut
+            WHERE ST_Area(ST_Intersection(g, cut.geometry)) <= ST_Area(g) / 2;
+            DELETE FROM adm0 WHERE iso3 = '{iso3_}';
+            INSERT INTO adm0 SELECT * FROM kept;
+        """)
+
+
 def write_parents(con: duckdb.DuckDBPyConnection, layer: str, out: Path) -> None:
     """Write MATCH_KEY, adm0_pcode, adm0_name and geometry."""
-    file, iso3, name = ADM0_LAYERS[layer]
-    src = ADM0_CATALOG / file
     parts = ADM0_CATALOG / PARTS_LAYER
     split = str(list(PARTS))
+    adm0_table(con, layer)
     con.execute(
         f"""
-        CREATE OR REPLACE TEMP TABLE adm0 AS
-        SELECT {iso3} AS iso3, {name} AS name, ST_Area(geometry) AS area, geometry
-        FROM read_parquet('{src}');
         CREATE OR REPLACE TEMP TABLE pieces AS
         SELECT row_number() OVER () AS piece, *
         FROM (SELECT a.iso3, a.name, unnest(ST_Dump(a.geometry)).geom AS geometry

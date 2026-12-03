@@ -181,28 +181,24 @@ def main() -> None:
         wanted = {i.upper() for i in args.iso3}
         decisions = [d for d in decisions if d[0] in wanted]
 
-    # One level at a time: each loads every source's polygons for that level.
-    all_rows = []
-    # Existing rows outside this run's levels and locations, or whose query failed, are kept.
-    keep = [f"level NOT IN ({', '.join(map(str, args.levels))})"]
-    if args.iso3:
-        keep.append(f"iso3 NOT IN ({', '.join(repr(i) for i in sorted(wanted))})")
+    # One level at a time, each written when done: each loads every source's polygons for that level.
     for level in args.levels:
         rows, failed = run_level(level, args.threshold, decisions)
-        all_rows.extend(rows)
-        keep += [f"(level = {level} AND iso3 = '{iso3}')" for iso3 in sorted(failed)]
-
-    if not all_rows:
+        if not rows:
+            print(
+                f"[level {level}] no match-rate rows computed, leaving its rows untouched.",
+                file=sys.stderr,
+            )
+            continue
+        # Existing rows outside this level and run's locations, or whose query failed, are kept.
+        keep = [f"level <> {level}"]
+        if args.iso3:
+            keep.append(f"iso3 NOT IN ({', '.join(repr(i) for i in sorted(wanted))})")
+        keep += [f"iso3 = '{iso3}'" for iso3 in sorted(failed)]
+        write_output(rows, args.output, " OR ".join(keep))
         print(
-            "No match-rate rows computed, leaving existing output untouched.",
-            file=sys.stderr,
+            f"Wrote {len(rows)} source match-rate rows for level {level} -> {args.output}"
         )
-        return
-
-    write_output(all_rows, args.output, " OR ".join(keep))
-    print(
-        f"Wrote {len(all_rows)} source match-rate rows for levels {args.levels} -> {args.output}"
-    )
 
 
 if __name__ == "__main__":

@@ -15,6 +15,13 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   default, `improved` or `fieldmaps`) from the adm0-app catalog
   (`ADM0_CATALOG`), source layers as downloaded from the explorer catalog's
   local `.raw/` tier, and gov from each location's dissolved levels.
+- Each ADM0 location MUST take its M49 name ("Country or Area" of the
+  explorer's `m49` table), else its name in the `improved` layer, else its
+  name in the ADM0 layer. The explorer's conformed layers MUST use the same
+  names.
+- The ADM0 parts that `ADM0_CUT` lists MUST be left out before
+  edge-matching: each part with more than half its area inside the listed
+  source units.
 - The build MUST NOT write to the cod-ab catalog (`COD_AB_CATALOG`) or the
   adm0-app catalog.
 
