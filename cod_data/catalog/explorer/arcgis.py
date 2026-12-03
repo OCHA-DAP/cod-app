@@ -10,7 +10,7 @@ from geoparquet_io.core.http_retry import get_shared_http_client
 
 from cod_data.catalog.common import connect
 from cod_data.catalog.explorer.boundaries import DOWNLOADS, write_boundary
-from cod_data.shared.geoparquet import GPIO_OPTIONS
+from cod_data.shared.geoparquet import GPIO_OPTIONS, write_geoparquet
 
 # geoparquet-io's httpx trusts only certifi, which lacks newer roots such as ISRG Root YR.
 truststore.inject_into_ssl()
@@ -53,9 +53,11 @@ def _fetch(
     # The server leaves exclude out: geoparquet-io's exclude_cols drops columns only after its cast.
     keep = [f["name"] for f in info.fields if f["name"] not in {*shapes, *exclude}]
     out.parent.mkdir(parents=True, exist_ok=True)
+    # geoparquet-io's geo block can lack geometry types and bbox, so the chokepoint rewrites it.
+    served = out.with_name(f".{out.stem}.served.parquet")
     convert_arcgis_to_geoparquet(
         layer,
-        str(out),
+        str(served),
         where=where,
         include_cols=",".join(keep) if exclude else None,
         exclude_cols=",".join(shapes) or None,
@@ -66,6 +68,12 @@ def _fetch(
         # Single UNHCR units reach 100 MB of GeoJSON.
         timeout=600,
     )
+    con = connect()
+    try:
+        write_geoparquet(con, f"SELECT * FROM read_parquet('{served}')", out)
+    finally:
+        con.close()
+        served.unlink(missing_ok=True)
     check_rows(name, out, oid, info.total_count)
     return out
 
