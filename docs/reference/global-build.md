@@ -153,9 +153,10 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   and MUST make the run exit non-zero.
 - Each location's build MUST record a fingerprint of its data: its pick,
   its rows in the ADM0 layer without `adm0_name`, its rows in each of the
-  pick's explorer layers, the cod-ab extended layers (OCHA) and the pick's
-  `BOUNDARY_SOURCES` entry. A run MUST skip a built location whose
-  fingerprint is unchanged, rewriting only its `valid_from`.
+  pick's explorer layers, the cod-ab extended layers (OCHA), the pick's
+  `BOUNDARY_SOURCES` entry and, when a unit other than the ADM0 carries the
+  ADM0 name (a source's filler), that name. A run MUST skip a built
+  location whose fingerprint is unchanged, rewriting only its `valid_from`.
 - `--release` MUST also record and compare a release fingerprint: the data
   fingerprint plus the code the build runs (`build.py`, `conform.py`,
   `config.py`, `extend.py`, `common.py` and `geoparquet.py`) and the
@@ -182,7 +183,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   MUST skip the step with a message when it has no merged build. It MUST
   fail when the merged layers don't hold every location's current build,
   when any build's fingerprint or `valid_from` differs from its current
-  inputs (so an ADM0 fill or kept build of a failed pick blocks it), or
+  inputs (so an ADM0 fill or kept build of a failed pick blocks it), when
+  a location's ADM0 name differs from the one in `parents.parquet`, or
   when the merged layers hold a location the ADM0 layer no longer has, or
   lack one it has.
   It therefore needs every build input: the adm0-app and cod-ab

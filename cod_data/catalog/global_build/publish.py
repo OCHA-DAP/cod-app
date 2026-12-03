@@ -37,6 +37,7 @@ from cod_data.catalog.global_build.config import (
     FINGERPRINT_FILE,
     GLOBAL_ROW_GROUP,
     MAX_LVL,
+    NAMED_FILE,
     PROD_THREADS,
     VALID_FROM_FILE,
     VERSION_FILE,
@@ -323,7 +324,9 @@ def stage_source(con: duckdb.DuckDBPyConnection, notes: str) -> None:
     built = {
         p.name.upper()
         for p in work.glob("*/")
-        if (p / "source_original.parquet").exists() and p.name.upper() in picks
+        if (p / "source_original.parquet").exists()
+        and p.name.upper() in picks
+        and p.name.upper() in names
     }
     for old in sorted(p for p in SOURCE.glob("*/") if not p.name.startswith(".")):
         if old.name.upper() not in built:
@@ -374,6 +377,8 @@ def stale(adm0: str) -> list[str]:
             write_parents(con, adm0, parents)
             picks, iso3s = picks_and_iso3s(con, parents)
             rows = digests(con, parents, set(picks.values()))
+            names = merge.adm0_names(Path(tmp))
+        built_names = merge.adm0_names(out)
         merged_iso3s = {
             r[0]
             for r in con.execute(
@@ -388,7 +393,13 @@ def stale(adm0: str) -> list[str]:
         for i in iso3s
         if not is_built(folders[i])
         or (folders[i] / FINGERPRINT_FILE).read_text()
-        != fingerprint(i, picks.get(i), rows)
+        != fingerprint(
+            i,
+            picks.get(i),
+            rows,
+            name=names[i] if (folders[i] / NAMED_FILE).exists() else None,
+        )
+        or built_names.get(i) != names[i]
         or (folders[i] / VALID_FROM_FILE).read_text() != valid_from(picks.get(i), i)
     ]
     return sorted({*behind, *(merged_iso3s ^ set(iso3s))})

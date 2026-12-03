@@ -9,6 +9,8 @@ VERSION_FILE = "topo_tools_version.txt"
 VALID_FROM_FILE = "valid_from.txt"
 FINGERPRINT_FILE = "fingerprint.txt"
 RELEASE_FILE = "release.txt"
+# Present when a unit other than the ADM0 itself carries the ADM0 name, so a rename rebuilds it.
+NAMED_FILE = "adm0_named.txt"
 # Unique per build, so a forced rebuild reaches the merge and staging.
 BUILD_ID_FILE = "build_id.txt"
 # Row groups small enough for DuckDB to compress them in parallel.
