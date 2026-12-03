@@ -8,13 +8,16 @@ from cod_data.catalog.common import path_of
 from cod_data.catalog.global_build import conform
 from cod_data.catalog.global_build.config import (
     ADM0_CATALOG,
-    ADM0_CUT,
     ADM0_LAYERS,
     MATCH_KEY,
     PARTS,
     PARTS_LAYER,
 )
 from cod_data.shared.geoparquet import write_geoparquet
+
+# ADM0 parts per iso3 left out: those mostly inside these (source, level, unit ids) units.
+# VNM: VNM.016.040 and VNM.023.027, GAUL 2025 admin 2 units 148141 and 147975.
+ADM0_CUT = {"VNM": (("fao", 2, ("148141", "147975")),)}
 
 
 def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:

@@ -55,7 +55,7 @@ uv run -m cod_data.about.population_maps <cod_population_admin2.csv>  # Render /
 uv run -m cod_data.catalog.explorer.decisions_sheet  # Pull the explorer picks from the Google Sheet (DECISIONS_SHEET_URL in .env) into src/lib/explorer/decisions.csv; writes nothing if a row fails validation
 uv run -m cod_data.catalog.run [--step <name>] [--skip-build] [--push]  # Build the data catalog in catalog/ (push needs the service account in .env, see Publishing)
 uv run -m cod_data.catalog.explorer.gov [--only KWT,HND [--cached]]  # Gov sources: --only builds those locations and their dev tiles in seconds, no flag the global layers too
-uv run -m cod_data.catalog.global_build.build [--adm0 <gaul|improved|fieldmaps>] [--only AFG,DEU] [--merge-only]  # Build global COD-AB layers from the explorer picks into tmp/global/<adm0>/ (default gaul, the one the catalog publishes); unchanged locations are skipped, --only forces a rebuild
+uv run -m cod_data.catalog.global_build.build [--adm0 <gaul|improved|fieldmaps>] [--only AFG,DEU] [--merge-only] [--release]  # Build global COD-AB layers from the explorer picks into tmp/global/<adm0>/ (default gaul, the one the catalog publishes); locations whose data is unchanged are skipped, --release also rebuilds those built by other code, --only forces a rebuild
 ```
 
 ## Publishing

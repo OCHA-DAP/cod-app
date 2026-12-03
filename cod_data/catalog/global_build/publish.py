@@ -219,9 +219,9 @@ def write_stats(con: duckdb.DuckDBPyConnection) -> None:
     (GLOBAL / "stats.json").write_text(json.dumps(stats, indent=2) + "\n")
 
 
-def staged_digest(folder: Path) -> str:
-    """Hash of a location's build, its date and the code that merges and cuts it."""
-    h = hashlib.sha256()
+def staged_digest(folder: Path, name: str) -> str:
+    """Hash of a location's build, its date, its ADM0 name and the code that merges and cuts it."""
+    h = hashlib.sha256(name.encode())
     for f in (folder / BUILD_ID_FILE, folder / VALID_FROM_FILE):
         h.update(f.read_bytes())
     for f in (*merge.CODE, Path(__file__)):
@@ -274,17 +274,17 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
     for iso3, adm0_name in sorted(names.items()):
         folder = ISO3 / iso3.lower()
         folder.mkdir(parents=True, exist_ok=True)
-        digest = staged_digest(work / iso3.lower())
+        digest = staged_digest(work / iso3.lower(), adm0_name)
         parquets = {(n, g): folder / f"{name(n, g)}.parquet" for n, g in LAYERS}
         if staged.get(iso3) != digest or not all(p.exists() for p in parquets.values()):
             restaged += 1
             for (n, geom), parquet in parquets.items():
                 source = src / f"adm{n}_polygons.parquet"
                 points, lines = (
-                    work / iso3.lower() / f"{g}.parquet" for g in GEOMS[1:]
+                    merge.located(src, g, iso3, adm0_name) for g in GEOMS[1:]
                 )
                 polygons = f"(SELECT * FROM '{source}' WHERE adm0_pcode = '{iso3}')"
-                query = layer_sql(n, geom, polygons, f"'{points}'", f"'{lines}'")
+                query = layer_sql(n, geom, polygons, points, lines)
                 order = LOCAL_HILBERT if geom == "lines" else ORDER[geom].format(n=n)
                 write(con, query, parquet, order, ISO3_ROW_GROUP)
             for n in range(1, MAX_LVL + 1):
@@ -312,8 +312,9 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
 
 
 def stage_source(con: duckdb.DuckDBPyConnection, notes: str) -> None:
-    """Copy each picked location's source layers into source/<iso3>/."""
+    """Write each picked location's source layers, ADM0 named, into source/<iso3>/."""
     work = BUILD / ADM0 / "iso3"
+    names = merge.adm0_names(BUILD / ADM0)
     staged = json.loads(STAGED.read_text()) if STAGED.exists() else {}
     picks = dict(
         con.execute(f"SELECT iso3, selected_source FROM {DECISIONS}").fetchall()
@@ -334,14 +335,17 @@ def stage_source(con: duckdb.DuckDBPyConnection, notes: str) -> None:
         key, src = iso3.lower(), picks[iso3]
         folder = SOURCE / key
         folder.mkdir(parents=True, exist_ok=True)
-        digest = staged_digest(work / key)
+        name = names[iso3]
+        digest = staged_digest(work / key, name)
         layers = {t: folder / f"{key}_{t}.parquet" for t in TIERS}
         if staged.get(f"source/{iso3}") != digest or not all(
             p.exists() for p in layers.values()
         ):
             restaged += 1
             for tier, out in layers.items():
-                shutil.copyfile(work / key / f"source_{tier}.parquet", out)
+                rel = f"read_parquet('{work / key / f'source_{tier}.parquet'}')"
+                query = f"SELECT * FROM {merge.named(rel, iso3, name, ['adm0_'])}"
+                write(con, query, out, "", "")
             staged[f"source/{iso3}"] = digest
             STAGED.write_text(json.dumps(staged, indent=1, sort_keys=True) + "\n")
         label = labels.get(iso3, src)
