@@ -23,20 +23,13 @@ const summary =
   </section>
   <DocCards
     label="Documents"
-    cards={[
-      ...docs.map((doc) => ({
-        href: doc.href,
-        title: doc.index.data.title,
-        summary: doc.index.data.summary,
-        items: doc.pages.slice(1).map((p) => p.entry.data.title),
-        more: `Open ${doc.index.data.title}`,
-      })),
-      {
-        title: "Governance",
-        summary: "How decisions about COD-AB are made, and by whom.",
-        more: "Coming soon",
-      },
-    ]}
+    cards={docs.map((doc) => ({
+      href: doc.href,
+      title: doc.index.data.title,
+      summary: doc.index.data.summary,
+      items: doc.pages.slice(1).map((p) => p.entry.data.title),
+      more: `Open ${doc.index.data.title}`,
+    }))}
   />
 </PageLayout>
 
