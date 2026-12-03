@@ -7,7 +7,7 @@ Each `cod_ab_<iso3>.gdb.zip` holds one location's layers for its ArcGIS service.
 1. Rename every service in `archive.csv` to its `archived_service` name.
 2. Unzip each GDB and publish it as a hosted feature service under both names in `services.csv` (`service` and `service_versioned`).
 3. Check each service's layer names and row counts against `services.csv`.
-4. Publish the `cod_global_metadata` table from `cod_ab_global.gdb` as the service that replaces `COD_Global_Metadata`.
+4. Publish the `cod_global_metadata` table from `cod_ab_global.gdb` as `COD_Global_Metadata`, the name `services.csv` gives it.
 
 ## Layers
 

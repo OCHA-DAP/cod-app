@@ -11,17 +11,17 @@
 
 - One `cod_ab_<iso3>.gdb.zip` per location with source layers in `catalog/source/`.
   - `<iso3>_admin0` to `<iso3>_admin<N>`: edge-matched polygons up to the location's deepest level. Admin 0 is the union of admin 1.
-  - `<iso3>_adminpoints` and `<iso3>_adminlines`: every level in one layer with a `level` field.
+  - `<iso3>_adminpoints`: one point per unit of every level, with a `level` field. `<iso3>_adminlines`: every level's lines in one layer, with levels from 1.
   - The same layers with the suffix `_original`, packaged by topo-tools from `<iso3>_original.parquet`, in the edge-matched layers' fields.
   - `<iso3>_admincapitals` as served, without `objectid` and `bbox`, where the cod-ab catalog has it.
 - `cod_ab_global.gdb.zip`: `global_admin0` to `global_admin4`, `global_adminpoints`, `global_adminlines`, `global_admincapitals` and the table `cod_global_metadata`.
 - `cod_global_metadata` MUST have COD_Global_Metadata's fields. OCHA picks keep their latest row's descriptive fields. Version, URL, levels and counts come from the export. `index_*` fields are blank.
-- `services.csv`: one row per layer with its file, both service names (`cod_ab_<iso3>`, `cod_ab_<iso3>_v01`), geometry type and rows.
+- `services.csv`: one row per layer with its file, both service names (`cod_ab_<iso3>` or `cod_ab_global`, and the same with `_v01`), geometry type and rows. The `cod_global_metadata` row names `COD_Global_Metadata` alone.
 - `archive.csv`: every service in the cod-ab catalog plus `COD_Global_Metadata`, each with its `archived_` name.
 - `README.md`: import steps and field changes.
 
 ## Checks and reruns
 
-- Each GDB layer MUST have its parquet's row count, and every polygon MUST be valid. A failing location is reported and left out of `services.csv`.
-- A location's zip is rewritten only when one of its inputs is newer. `--only` always rewrites and skips the global GDB and CSVs.
-- `--push` syncs `arcgis/` to `PORTOLAN_REMOTE/arcgis/`, outside the portolan catalog.
+- Each GDB layer MUST have its parquet's row count, and every polygon MUST be valid. A failing location is reported, and the run stops before the global GDB and CSVs.
+- A location's zip is rewritten when one of its inputs or its manifest in `tmp/arcgis/manifests/` is missing or older. `--only` always rewrites and skips the global GDB and CSVs. A full run removes the zips of locations without a pick.
+- `--push` syncs `arcgis/` to `PORTOLAN_REMOTE/arcgis/`, outside the portolan catalog, also after `--only`. It deletes nothing on the remote.

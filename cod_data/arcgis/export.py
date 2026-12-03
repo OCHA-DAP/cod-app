@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 from topo_tools.api import package
 
 from cod_data.catalog import source_publish
-from cod_data.catalog.common import CATALOG, DECISIONS, LABEL_POINT, connect, path_of
+from cod_data.catalog.common import CATALOG, DECISIONS, LABEL_POINT, connect
 from cod_data.catalog.global_build.config import (
     COD_AB_CATALOG,
     CODE_FIELD,
@@ -30,6 +30,7 @@ from cod_data.shared import csvfile
 from cod_data.shared.geoparquet import write_geoparquet
 
 OUT = Path("arcgis")
+REFERENCE = CATALOG / "explorer" / "reference"
 WORK = Path("tmp/arcgis")
 MANIFESTS = WORK / "manifests"
 README = Path(__file__).with_name("README.md")
@@ -216,6 +217,14 @@ def newer(path: Path, inputs: list[Path]) -> bool:
     )
 
 
+def exported(key: str) -> bool:
+    """Whether the zip is newer than its inputs, with its manifest written after it."""
+    zipped = OUT / f"{service(key)}.gdb.zip"
+    return newer(zipped, location_inputs(key)) and newer(
+        MANIFESTS / f"{key}.csv", [zipped]
+    )
+
+
 def export_location(key: str) -> tuple[str, float]:
     """Write arcgis/cod_ab_<key>.gdb.zip: edge-matched and original layers, plus capitals."""
     t0 = time.perf_counter()
@@ -243,7 +252,7 @@ def export_location(key: str) -> tuple[str, float]:
             " UNION ALL ".join(
                 [admin0_points_sql(f"'{admin0}'")]
                 + [
-                    f"SELECT {POINT_COLS}, level, geometry FROM '{iso3}/adm{n}_points.parquet'"
+                    f"SELECT {POINT_COLS}, level, geometry FROM '{iso3}/adm{n}_points.parquet' WHERE level = {n}"
                     for n in range(1, lvl + 1)
                 ]
             ),
@@ -277,9 +286,15 @@ def export_location(key: str) -> tuple[str, float]:
         for geom in ("points", "lines"):
             src = work / "original" / f"{geom}.parquet"
             out = work / f"{geom}_original.parquet"
+            # The build's lines start at level 1, which takes the level-0 edges.
+            level = (
+                "greatest(adm_lvl, 1)::INTEGER"
+                if geom == "lines"
+                else "adm_lvl::INTEGER"
+            )
             write_geoparquet(
                 con,
-                f"SELECT * EXCLUDE (adm_lvl), adm_lvl::INTEGER AS level FROM '{src}'",
+                f"SELECT * EXCLUDE (adm_lvl), {level} AS level FROM '{src}'",
                 out,
             )
             layers[f"{key}_admin{geom}_original"] = out
@@ -344,7 +359,7 @@ def metadata_sql(con: duckdb.DuckDBPyConnection, keys: list[str]) -> str:
             e = fixed[c]
         elif c in from_pick:
             e = f"coalesce({old.format(c=c)}, {from_pick[c]})"
-        elif c.startswith("index_"):
+        elif c.startswith("index_") or re.fullmatch(r"admin_\d_count", c):
             e = "NULL"
         else:
             e = old.format(c=c)
@@ -355,8 +370,8 @@ def metadata_sql(con: duckdb.DuckDBPyConnection, keys: list[str]) -> str:
         FROM (SELECT v.iso3, d.selected_source AS pick FROM (VALUES {values}) v(iso3)
             JOIN {DECISIONS} d USING (iso3)) k
         {joins}
-        LEFT JOIN '{path_of("iso3166")}' i ON i.iso3 = k.iso3
-        LEFT JOIN '{path_of("source_metadata")}' sm ON sm.iso3 = k.iso3 AND sm.source = k.pick
+        LEFT JOIN '{REFERENCE}/iso3166/iso3166.parquet' i ON i.iso3 = k.iso3
+        LEFT JOIN '{REFERENCE}/source_metadata/source_metadata.parquet' sm ON sm.iso3 = k.iso3 AND sm.source = k.pick
         LEFT JOIN (
             FROM '{METADATA}'
             QUALIFY row_number() OVER (PARTITION BY country_iso3 ORDER BY version DESC) = 1
@@ -386,7 +401,7 @@ def export_global(keys: list[str]) -> None:
             " UNION ALL ".join(
                 [admin0_points_sql(f"'{admin0}'")]
                 + [
-                    f"SELECT {POINT_COLS}, level, geometry FROM '{g}/adm{n}-points/adm{n}_points.parquet'"
+                    f"SELECT {POINT_COLS}, level, geometry FROM '{g}/adm{n}-points/adm{n}_points.parquet' WHERE level = {n}"
                     for n in polygons
                 ]
             ),
@@ -435,16 +450,12 @@ def write_services(keys: list[str]) -> None:
             name = service(key)
             with (MANIFESTS / f"{key}.csv").open(newline="", encoding="utf-8-sig") as f:
                 for layer, geom, rows in list(csv.reader(f))[1:]:
-                    w.writerow(
-                        [
-                            f"{name}.gdb.zip",
-                            name,
-                            f"{name}_{VERSION}",
-                            layer,
-                            geom,
-                            rows,
-                        ]
+                    names = (
+                        ("COD_Global_Metadata", "")
+                        if layer == "cod_global_metadata"
+                        else (name, f"{name}_{VERSION}")
                     )
+                    w.writerow([f"{name}.gdb.zip", *names, layer, geom, rows])
 
 
 def write_archive() -> None:
@@ -485,11 +496,7 @@ def main() -> None:
     missing = sorted(set(todo) - set(keys))
     if missing:
         sys.exit(f"no source layers for: {', '.join(missing)}")
-    stale = [
-        k
-        for k in todo
-        if args.only or not newer(OUT / f"{service(k)}.gdb.zip", location_inputs(k))
-    ]
+    stale = [k for k in todo if args.only or not exported(k)]
     print(
         f"locations: {len(todo) - len(stale)} unchanged, {len(stale)} to export",
         flush=True,
@@ -510,16 +517,22 @@ def main() -> None:
             ) as e:
                 failed.append(futures[f])
                 print(f"{futures[f]}: FAILED {e}", flush=True)
-    if args.only:
-        return
-    t0 = time.perf_counter()
-    export_global(keys)
-    print(f"global: {time.perf_counter() - t0:.0f} s", flush=True)
-    shutil.copyfile(README, OUT / "README.md")
-    write_services([k for k in keys if k not in failed])
-    write_archive()
     if failed:
         sys.exit(f"failed: {', '.join(sorted(failed))}")
+    if not args.only:
+        for old in OUT.glob("cod_ab_*.gdb.zip"):
+            if old.name.removesuffix(".gdb.zip").removeprefix("cod_ab_") not in {
+                *keys,
+                "global",
+            }:
+                print(f"{old.name}: no longer picked, removing", flush=True)
+                old.unlink()
+        t0 = time.perf_counter()
+        export_global(keys)
+        print(f"global: {time.perf_counter() - t0:.0f} s", flush=True)
+        shutil.copyfile(README, OUT / "README.md")
+        write_services(keys)
+        write_archive()
     if args.push:
         load_dotenv(".env")
         source_publish.push(OUT, f"{os.environ['PORTOLAN_REMOTE']}/arcgis")
