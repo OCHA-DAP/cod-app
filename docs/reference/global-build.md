@@ -20,7 +20,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   name in the ADM0 layer. The explorer's conformed layers MUST use the same
   names.
 - The ADM0 parts that `ADM0_CUT` lists MUST be left out before
-  edge-matching: each part covered by the listed source units.
+  edge-matching: each part with more than half its area inside the listed
+  source units.
 - The build MUST NOT write to the cod-ab catalog (`COD_AB_CATALOG`) or the
   adm0-app catalog.
 

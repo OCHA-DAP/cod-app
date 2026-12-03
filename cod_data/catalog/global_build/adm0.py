@@ -47,7 +47,7 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
             CREATE OR REPLACE TEMP TABLE kept AS
             SELECT iso3, name, ST_Area(g) AS area, g AS geometry
             FROM (SELECT iso3, name, unnest(ST_Dump(geometry)).geom AS g FROM adm0 WHERE iso3 = '{iso3_}'), cut
-            WHERE NOT ST_CoveredBy(g, cut.geometry);
+            WHERE ST_Area(ST_Intersection(g, cut.geometry)) <= ST_Area(g) / 2;
             DELETE FROM adm0 WHERE iso3 = '{iso3_}';
             INSERT INTO adm0 SELECT * FROM kept;
         """)
