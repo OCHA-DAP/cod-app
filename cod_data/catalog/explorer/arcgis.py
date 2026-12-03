@@ -55,24 +55,29 @@ def _fetch(
     out.parent.mkdir(parents=True, exist_ok=True)
     # geoparquet-io's geo block can lack geometry types and bbox, so the chokepoint rewrites it.
     served = out.with_name(f".{out.stem}.served.parquet")
-    convert_arcgis_to_geoparquet(
-        layer,
-        str(served),
-        where=where,
-        include_cols=",".join(keep) if exclude else None,
-        exclude_cols=",".join(shapes) or None,
-        skip_bbox=True,
-        overwrite=True,
-        **GPIO_OPTIONS,
-        batch_size=batch_size,
-        # Single UNHCR units reach 100 MB of GeoJSON.
-        timeout=600,
-    )
-    con = connect()
     try:
-        write_geoparquet(con, f"SELECT * FROM read_parquet('{served}')", out)
+        convert_arcgis_to_geoparquet(
+            layer,
+            str(served),
+            where=where,
+            include_cols=",".join(keep) if exclude else None,
+            exclude_cols=",".join(shapes) or None,
+            skip_bbox=True,
+            overwrite=True,
+            **GPIO_OPTIONS,
+            batch_size=batch_size,
+            # Single UNHCR units reach 100 MB of GeoJSON.
+            timeout=600,
+        )
+        con = connect()
+        try:
+            write_geoparquet(con, f"SELECT * FROM read_parquet('{served}')", out)
+        finally:
+            con.close()
+    except BaseException:
+        out.unlink(missing_ok=True)
+        raise
     finally:
-        con.close()
         served.unlink(missing_ok=True)
     check_rows(name, out, oid, info.total_count)
     return out
