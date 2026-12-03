@@ -1,4 +1,4 @@
-"""One zipped File GDB per ArcGIS service in arcgis/, from the global build."""
+"""One zipped File GDB per ArcGIS service in catalog/arcgis/, from the global build."""
 
 import argparse
 import csv
@@ -14,10 +14,8 @@ from datetime import date
 from pathlib import Path
 
 import duckdb
-from dotenv import load_dotenv
 from topo_tools.api import package
 
-from cod_data.catalog import source_publish
 from cod_data.catalog.common import CATALOG, DECISIONS, LABEL_POINT, connect
 from cod_data.catalog.global_build.config import (
     COD_AB_CATALOG,
@@ -29,7 +27,7 @@ from cod_data.catalog.global_build.merge import AREA
 from cod_data.shared import csvfile
 from cod_data.shared.geoparquet import write_geoparquet
 
-OUT = Path("arcgis")
+OUT = CATALOG / "arcgis"
 REFERENCE = CATALOG / "explorer" / "reference"
 WORK = Path("tmp/arcgis")
 MANIFESTS = WORK / "manifests"
@@ -42,6 +40,7 @@ METADATA = Path(
     )
 )
 VERSION = "v01"
+METADATA_NAME = "COD_Global_Metadata"
 WORKERS = 2
 THREADS = 2
 POINT_COLS = "name, name1, name2, name3, pcode, srcid, type"
@@ -50,7 +49,12 @@ LCO = ["--lco", "TARGET_ARCGIS_VERSION=ARCGIS_PRO_3_2_OR_LATER"]
 
 
 def service(key: str) -> str:
-    return f"cod_ab_{key}"
+    # The global name sorts apart so cod_ab_*.gdb.zip matches only locations.
+    return "global_cod_ab" if key == "global" else f"cod_ab_{key}"
+
+
+def zip_name(key: str) -> str:
+    return f"{service(key)}.gdb.zip"
 
 
 def describe(con: duckdb.DuckDBPyConnection, rel: str) -> list[tuple[str, str]]:
@@ -219,7 +223,7 @@ def newer(path: Path, inputs: list[Path]) -> bool:
 
 def exported(key: str) -> bool:
     """Whether the zip is newer than its inputs, with its manifest written after it."""
-    zipped = OUT / f"{service(key)}.gdb.zip"
+    zipped = OUT / zip_name(key)
     return newer(zipped, location_inputs(key)) and newer(
         MANIFESTS / f"{key}.csv", [zipped]
     )
@@ -308,7 +312,7 @@ def export_location(key: str) -> tuple[str, float]:
         con.close()
     gdb = work / f"{service(key)}.gdb"
     rows = write_gdb(layers, gdb)
-    zip_gdb(gdb, OUT / f"{service(key)}.gdb.zip")
+    zip_gdb(gdb, OUT / zip_name(key))
     write_manifest(key, rows)
     shutil.rmtree(work)
     return key, time.perf_counter() - t0
@@ -381,7 +385,7 @@ def metadata_sql(con: duckdb.DuckDBPyConnection, keys: list[str]) -> str:
 
 
 def export_global(keys: list[str]) -> None:
-    """Write arcgis/cod_ab_global.gdb.zip from the global layers, capitals and metadata."""
+    """Write catalog/arcgis/global_cod_ab.gdb.zip from the global layers and capitals."""
     work = WORK / "global"
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
@@ -427,20 +431,32 @@ def export_global(keys: list[str]) -> None:
                 con, f"SELECT * EXCLUDE ({', '.join(drop)}) FROM {rel}", out
             )
             layers["global_admincapitals"] = out
-        table = work / "cod_global_metadata.parquet"
-        con.execute(f"COPY ({metadata_sql(con, keys)}) TO '{table}' (FORMAT parquet)")
-        layers["cod_global_metadata"] = table
         check_valid(con, layers)
     finally:
         con.close()
     gdb = work / f"{service('global')}.gdb"
     rows = write_gdb(layers, gdb)
-    zip_gdb(gdb, OUT / f"{service('global')}.gdb.zip")
+    zip_gdb(gdb, OUT / zip_name("global"))
     write_manifest("global", rows)
     shutil.rmtree(work)
 
 
-def write_services(keys: list[str]) -> None:
+def write_metadata(keys: list[str]) -> int:
+    """COD_Global_Metadata as CSV and Parquet. Returns its row count."""
+    con = connect()
+    try:
+        con.execute(f"CREATE TABLE m AS {metadata_sql(con, keys)}")
+        con.execute(
+            f"COPY m TO '{OUT / METADATA_NAME}.parquet' (FORMAT parquet, COMPRESSION zstd)"
+        )
+        con.execute(f"COPY m TO '{OUT / METADATA_NAME}.csv' (FORMAT csv, HEADER)")
+        csvfile.prepend_bom(OUT / f"{METADATA_NAME}.csv")
+        return con.execute("SELECT count(*) FROM m").fetchall()[0][0]
+    finally:
+        con.close()
+
+
+def write_services(keys: list[str], metadata_rows: int) -> None:
     """services.csv: each GDB's layers and row counts, and the service names to publish it as."""
     with csvfile.writer(OUT / "services.csv") as w:
         w.writerow(
@@ -450,17 +466,24 @@ def write_services(keys: list[str]) -> None:
             name = service(key)
             with (MANIFESTS / f"{key}.csv").open(newline="", encoding="utf-8-sig") as f:
                 for layer, geom, rows in list(csv.reader(f))[1:]:
-                    names = (
-                        ("COD_Global_Metadata", "")
-                        if layer == "cod_global_metadata"
-                        else (name, f"{name}_{VERSION}")
+                    w.writerow(
+                        [zip_name(key), name, f"{name}_{VERSION}", layer, geom, rows]
                     )
-                    w.writerow([f"{name}.gdb.zip", *names, layer, geom, rows])
+        w.writerow(
+            [
+                f"{METADATA_NAME}.csv",
+                METADATA_NAME,
+                "",
+                METADATA_NAME,
+                "table",
+                metadata_rows,
+            ]
+        )
 
 
 def write_archive() -> None:
     """archive.csv: every service on the server today and its archived name."""
-    names = ["COD_Global_Metadata"]
+    names = [METADATA_NAME]
     for d in sorted((COD_AB_CATALOG / "original").glob("*/*/")):
         key, version = d.parent.name, d.name
         if version == "latest":
@@ -485,9 +508,6 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--only", help="Comma-separated ISO3 codes; skips the global GDB"
-    )
-    parser.add_argument(
-        "--push", action="store_true", help="Sync arcgis/ to PORTOLAN_REMOTE/arcgis/"
     )
     args = parser.parse_args()
     keys = picked()
@@ -521,18 +541,12 @@ def main() -> None:
         sys.exit(f"failed: {', '.join(sorted(failed))}")
     if not args.only:
         for old in OUT.glob("cod_ab_*.gdb.zip"):
-            if old.name.removesuffix(".gdb.zip").removeprefix("cod_ab_") not in {
-                *keys,
-                "global",
-            }:
+            if old.name.removesuffix(".gdb.zip").removeprefix("cod_ab_") not in keys:
                 print(f"{old.name}: no longer picked, removing", flush=True)
                 old.unlink()
         t0 = time.perf_counter()
         export_global(keys)
         print(f"global: {time.perf_counter() - t0:.0f} s", flush=True)
         shutil.copyfile(README, OUT / "README.md")
-        write_services(keys)
+        write_services(keys, write_metadata(keys))
         write_archive()
-    if args.push:
-        load_dotenv(".env")
-        source_publish.push(OUT, f"{os.environ['PORTOLAN_REMOTE']}/arcgis")

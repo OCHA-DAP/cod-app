@@ -1,13 +1,13 @@
 # COD-AB services for ArcGIS
 
-Each `cod_ab_<iso3>.gdb.zip` holds one location's layers for its ArcGIS service. `cod_ab_global.gdb.zip` holds the global layers and the metadata table.
+Each `cod_ab_<iso3>.gdb.zip` holds one location's layers for its ArcGIS service. `global_cod_ab.gdb.zip` holds the global layers. `COD_Global_Metadata.csv` and `COD_Global_Metadata.parquet` hold the same metadata table.
 
 ## Steps
 
 1. Rename every service in `archive.csv` to its `archived_service` name.
 2. Unzip each GDB and publish it as a hosted feature service under both names in `services.csv` (`service` and `service_versioned`).
 3. Check each service's layer names and row counts against `services.csv`.
-4. Publish the `cod_global_metadata` table from `cod_ab_global.gdb` as `COD_Global_Metadata`, the name `services.csv` gives it.
+4. Publish `COD_Global_Metadata.csv` as the hosted table `COD_Global_Metadata`. Check that the date fields publish as dates and the counts as integers. `COD_Global_Metadata.parquet` carries the field types.
 
 ## Layers
 
@@ -22,7 +22,7 @@ Each `cod_ab_<iso3>.gdb.zip` holds one location's layers for its ArcGIS service.
 | `<iso3>_admincapitals` | Capitals as served by today's service, where it has them |
 | `global_admin0` to `global_admin4` | Every location's edge-matched polygons. A location with fewer levels repeats its deepest units |
 | `global_adminpoints`, `global_adminlines`, `global_admincapitals` | The same for points, lines and capitals |
-| `cod_global_metadata` | One row per location, in the fields of `COD_Global_Metadata` |
+| `COD_Global_Metadata` | One row per location, in the fields of today's `COD_Global_Metadata` |
 
 Edge-matched layers share their borders with the neighbouring locations. Original layers keep the source's coastline and borders.
 
@@ -43,4 +43,4 @@ Edge-matched layers share their borders with the neighbouring locations. Origina
 | Lines | `right_pcod`, `left_pcod` | `a_pcode`, `b_pcode` |
 | Lines | `name` | `a_name`, `b_name` and their `name1` to `name3` |
 
-`SHAPE__Length` and `SHAPE__Area` are computed by ArcGIS on publishing. In `cod_global_metadata` the `index_*` fields are blank until the services are published.
+`SHAPE__Length` and `SHAPE__Area` are computed by ArcGIS on publishing. In `COD_Global_Metadata` the `index_*` fields are blank until the services are published.
