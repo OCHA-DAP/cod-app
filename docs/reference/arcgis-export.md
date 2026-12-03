@@ -1,0 +1,27 @@
+# ArcGIS export
+
+`uv run -m cod_data.arcgis` writes the files for the `cod_ab_<iso3>` ArcGIS services into `arcgis/`.
+
+## Inputs
+
+- The export MUST read only `catalog/iso3/`, `catalog/global/`, `catalog/source/`, `catalog/explorer/reference/`, `src/lib/explorer/decisions.csv`, the cod-ab catalog's `original/` tier (`COD_AB_CATALOG`) and the COD_Global_Metadata copy (`ARCGIS_METADATA`).
+- It MUST NOT write to any of them, and nothing in `cod_data/catalog/` MAY import it.
+
+## Outputs
+
+- One `cod_ab_<iso3>.gdb.zip` per location with source layers in `catalog/source/`.
+  - `<iso3>_admin0` to `<iso3>_admin<N>`: edge-matched polygons up to the location's deepest level. Admin 0 is the union of admin 1.
+  - `<iso3>_adminpoints` and `<iso3>_adminlines`: every level in one layer with a `level` field.
+  - The same layers with the suffix `_original`, packaged by topo-tools from `<iso3>_original.parquet`, in the edge-matched layers' fields.
+  - `<iso3>_admincapitals` as served, without `objectid` and `bbox`, where the cod-ab catalog has it.
+- `cod_ab_global.gdb.zip`: `global_admin0` to `global_admin4`, `global_adminpoints`, `global_adminlines`, `global_admincapitals` and the table `cod_global_metadata`.
+- `cod_global_metadata` MUST have COD_Global_Metadata's fields. OCHA picks keep their latest row's descriptive fields. Version, URL, levels and counts come from the export. `index_*` fields are blank.
+- `services.csv`: one row per layer with its file, both service names (`cod_ab_<iso3>`, `cod_ab_<iso3>_v01`), geometry type and rows.
+- `archive.csv`: every service in the cod-ab catalog plus `COD_Global_Metadata`, each with its `archived_` name.
+- `README.md`: import steps and field changes.
+
+## Checks and reruns
+
+- Each GDB layer MUST have its parquet's row count, and every polygon MUST be valid. A failing location is reported and left out of `services.csv`.
+- A location's zip is rewritten only when one of its inputs is newer. `--only` always rewrites and skips the global GDB and CSVs.
+- `--push` syncs `arcgis/` to `PORTOLAN_REMOTE/arcgis/`, outside the portolan catalog.

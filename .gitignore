@@ -28,6 +28,7 @@ npm-debug.log*
 .playwright-cli/
 .vitest/
 tmp/
+/arcgis/
 
 # Assets synced at build time by scripts/sync-*.mjs — see package.json prebuild
 public/duckdb/
