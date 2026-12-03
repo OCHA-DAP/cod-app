@@ -17,8 +17,10 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   local `.raw/` tier, and gov from each location's dissolved levels.
 - Each ADM0 location MUST take its M49 name ("Country or Area" of the
   explorer's `m49` table), else its name in the `improved` layer, else its
-  name in the ADM0 layer. The explorer's conformed layers MUST use the same
-  names.
+  name in the ADM0 layer. The merge and the `global` step MUST set it from
+  `parents.parquet` on `adm0_name` and on the ADM0's own rows (fill rows and
+  points whose P-code is the iso3), so a name change MUST NOT rebuild a
+  location. The explorer's conformed layers MUST use the same names.
 - The ADM0 parts that `ADM0_CUT` lists MUST be left out before
   edge-matching: each part with more than half its area inside the listed
   source units.
@@ -149,14 +151,17 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   process after the pool. A location whose fill also fails MUST count as
   unbuilt. It MUST be listed before the merge,
   and MUST make the run exit non-zero.
-- Each location's build MUST record a fingerprint of its inputs: its
-  pick, its rows in the ADM0 layer and in each of the pick's explorer
-  layers, the cod-ab extended layers (OCHA), the pick's `BOUNDARY_SOURCES` entry, the
-  code its build runs (the global build modules except the merge and
-  staging, `common.py`, `eurogeographics.py`, `gov.py` and `geoparquet.py`), and the DuckDB,
-  spatial extension and topo-tools versions. A run MUST skip a
-  built location whose fingerprint is unchanged, rewriting only its
-  `valid_from`.
+- Each location's build MUST record a fingerprint of its data: its pick,
+  its rows in the ADM0 layer without `adm0_name`, its rows in each of the
+  pick's explorer layers, the cod-ab extended layers (OCHA), the pick's
+  `BOUNDARY_SOURCES` entry and, when a unit other than the ADM0 carries the
+  ADM0 name (a source's filler), that name. A run MUST skip a built
+  location whose fingerprint is unchanged, rewriting only its `valid_from`.
+- `--release` MUST also record and compare a release fingerprint: the data
+  fingerprint plus the code the build runs (`build.py`, `conform.py`,
+  `config.py`, `extend.py`, `common.py` and `geoparquet.py`) and the
+  DuckDB, spatial extension and topo-tools versions. It MUST rebuild a
+  location without a matching release fingerprint.
 - The run MUST NOT merge while any location lacks its `admin1`, `points`,
   `lines`, `valid_from.txt`, fingerprint or build id output. It MUST list those
   locations, leave the merged layers as they are and exit non-zero.
@@ -165,8 +170,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   and merge again.
 - Each build MUST record a unique build id. The run MUST skip the merge
   when every merged layer exists and the merge code (with the build
-  settings and `geoparquet.py`) and each location's build id and
-  `valid_from` are unchanged.
+  settings and `geoparquet.py`) and each location's build id, `valid_from`
+  and ADM0 name are unchanged.
 - The merge MUST write each `adm{n}` polygon layer ordered by
   `adm{n}_pcode`, `points` by `pcode` and `lines` in Hilbert order, with
   row groups of at most 32 MB.
@@ -178,7 +183,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   MUST skip the step with a message when it has no merged build. It MUST
   fail when the merged layers don't hold every location's current build,
   when any build's fingerprint or `valid_from` differs from its current
-  inputs (so an ADM0 fill or kept build of a failed pick blocks it), or
+  inputs (so an ADM0 fill or kept build of a failed pick blocks it), when
+  a location's ADM0 name differs from the one in `parents.parquet`, or
   when the merged layers hold a location the ADM0 layer no longer has, or
   lack one it has.
   It therefore needs every build input: the adm0-app and cod-ab

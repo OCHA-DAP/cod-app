@@ -36,10 +36,41 @@ CODE = [
 AREA = "ST_Area(ST_Transform(geometry, 'OGC:CRS84', 'EPSG:8857')) / 1e6"
 
 
+def adm0_names(out: Path) -> dict[str, str]:
+    """iso3 -> ADM0 name from parents.parquet, the largest part's where parts differ."""
+    con = connect()
+    try:
+        return dict(
+            con.execute(
+                "SELECT adm0_pcode, arg_max(adm0_name, ST_Area(geometry)) "
+                f"FROM '{out / 'parents.parquet'}' GROUP BY 1"
+            ).fetchall()
+        )
+    finally:
+        con.close()
+
+
+def named(rel: str, iso3: str, name: str, prefixes: list[str]) -> str:
+    """rel with each {p}name set to name on the ADM0's own rows, those whose {p}pcode is iso3."""
+    quoted = name.replace("'", "''")
+    cases = ", ".join(
+        f"CASE WHEN {p}pcode = '{iso3}' THEN '{quoted}' ELSE {p}name END AS {p}name"
+        for p in prefixes
+    )
+    return f"(SELECT * REPLACE ({cases}) FROM {rel})"
+
+
+def located(out: Path, geom: str, iso3: str, name: str) -> str:
+    """One location's points or lines, named."""
+    prefixes = [""] if geom == "points" else ["a_", "b_"]
+    rel = f"read_parquet('{out / 'iso3' / iso3.lower() / f'{geom}.parquet'}')"
+    return named(rel, iso3, name, prefixes)
+
+
 CONSTANT = ["version", "updated", "valid_from", "valid_to", *LANG]
 
 
-def polygons_sql(work: Path, n: int) -> str:
+def polygons_sql(work: Path, n: int, name: str) -> str:
     """Level-n polygons in the schema's field order, deepest level first, with spec metadata."""
     cols = level_cols(n)
     valid_from = (work / VALID_FROM_FILE).read_text().strip()
@@ -61,7 +92,8 @@ def polygons_sql(work: Path, n: int) -> str:
                 {valid_from} AS valid_from, NULL::DATE AS valid_to,
                 CASE WHEN src_lvl IS NULL THEN 'en' ELSE lang END AS lang, {", ".join(langs)},
                 src_lvl, ST_Union_Agg(geometry) AS geometry
-            FROM read_parquet('{work}/admin{n}.parquet') GROUP BY ALL
+            FROM {named(f"read_parquet('{work}/admin{n}.parquet')", work.name.upper(), name, [f"adm{k}_" for k in range(n + 1)])}
+            GROUP BY ALL
         )
     """
 
@@ -127,14 +159,16 @@ def outputs(out: Path) -> list[Path]:
 
 
 def fingerprint(out: Path, iso3s: list[str]) -> str:
-    """Hash of the merge code and each location's build id and valid_from."""
+    """Hash of the merge code and each location's build id, valid_from and ADM0 name."""
     h = hashlib.sha256()
     for code in CODE:
         h.update(code.read_bytes())
+    names = adm0_names(out)
     for i in iso3s:
         folder = out / "iso3" / i.lower()
         for f in (BUILD_ID_FILE, VALID_FROM_FILE):
             h.update(f"{i}/{f}:{(folder / f).read_text()}\n".encode())
+        h.update(f"{i}/name:{names.get(i)}\n".encode())
     return h.hexdigest()
 
 
@@ -166,13 +200,14 @@ def current(out: Path) -> bool:
 
 
 def merge(out: Path, iso3s: list[str]) -> list[str]:
+    names = adm0_names(out)
     con = connect(threads=PROD_THREADS)
     report, staged = [], []
     for n in range(1, MAX_LVL + 1):
         dest = out / f".adm{n}_polygons.parquet"
         staged.append(dest)
         union = " UNION ALL BY NAME ".join(
-            f"({polygons_sql(out / 'iso3' / i.lower(), n)})" for i in iso3s
+            f"({polygons_sql(out / 'iso3' / i.lower(), n, names[i])})" for i in iso3s
         )
         # Dissolving, clipping and sorting in one query runs out of memory at adm3 on DuckDB 2.0.1.
         raw = out / f".adm{n}_unsorted.parquet"
@@ -189,11 +224,13 @@ def merge(out: Path, iso3s: list[str]) -> list[str]:
             raw.unlink(missing_ok=True)
         report += check(con, dest, n)
     for geom, order in (("points", "pcode"), ("lines", HILBERT)):
-        files = [str(out / "iso3" / i.lower() / f"{geom}.parquet") for i in iso3s]
+        union = " UNION ALL BY NAME ".join(
+            f"SELECT * FROM {located(out, geom, i, names[i])}" for i in iso3s
+        )
         staged.append(out / f".{geom}.parquet")
         write_geoparquet(
             con,
-            f"SELECT * FROM read_parquet({files}, union_by_name = true)",
+            union,
             staged[-1],
             order,
             GLOBAL_ROW_GROUP,

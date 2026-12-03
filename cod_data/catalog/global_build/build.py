@@ -44,8 +44,10 @@ from cod_data.catalog.global_build.config import (
     MATCH_KEY,
     MAX_LVL,
     NAME_FIELD,
+    NAMED_FILE,
     PARTS,
     PROD_THREADS,
+    RELEASE_FILE,
     THREADS,
     VALID_FROM_FILE,
     VERSION_FILE,
@@ -61,16 +63,16 @@ from cod_data.catalog.global_build.conform import (
     top,
 )
 from cod_data.catalog.global_build.extend import clean_layer, engine, extend_layer
-from cod_data.catalog.global_build.merge import merge, merged
+from cod_data.catalog.global_build.merge import adm0_names, merge, merged
 from cod_data.shared.geoparquet import write_geoparquet
 
 LEVEL_COLS = ("name", "name1", "name2", "name3", "pcode", "srcid", "type")
 FILL = {"adm0_pcode": "adm0_pcode", "adm0_name": "adm0_name"}
-# Code a location's build runs; merge.py and publish.py stay out so editing them rebuilds nothing.
+# Code a location's build runs, hashed by --release only; adm0.py's output is digested as rows.
 CODE = [
     *(
         Path(__file__).with_name(f)
-        for f in ("build.py", "conform.py", "config.py", "adm0.py", "extend.py")
+        for f in ("build.py", "conform.py", "config.py", "extend.py")
     ),
     Path(__file__).parents[1] / "common.py",
     Path(__file__).parents[2] / "shared" / "geoparquet.py",
@@ -323,7 +325,8 @@ def job(
     source: str | None,
     parents_all: Path,
     out: Path,
-    fingerprint: str,
+    fingerprints: dict[bool, str],
+    releases: dict[bool, str] | None,
     date: str,
 ) -> tuple[str, float, int]:
     """Build one location in a hidden folder, replacing its last build only on success."""
@@ -334,7 +337,12 @@ def job(
     result = _build(iso3, source, parents_all, work)
     (work / VERSION_FILE).write_text(version("topo-tools"))
     (work / VALID_FROM_FILE).write_text(date)
-    (work / FINGERPRINT_FILE).write_text(fingerprint)
+    named = adm0_named(work, iso3)
+    if named:
+        (work / NAMED_FILE).touch()
+    (work / FINGERPRINT_FILE).write_text(fingerprints[named])
+    if releases:
+        (work / RELEASE_FILE).write_text(releases[named])
     (work / BUILD_ID_FILE).write_text(uuid.uuid4().hex)
     shutil.rmtree(final, ignore_errors=True)
     work.rename(final)
@@ -409,6 +417,21 @@ def _build(
     return iso3, time.perf_counter() - t0, lvl
 
 
+def adm0_named(folder: Path, iso3: str) -> bool:
+    """Whether a unit other than the ADM0 itself carries the ADM0 name (a source's filler)."""
+    same = " OR ".join(
+        f"(adm{k}_name = adm0_name AND adm{k}_pcode <> '{iso3}')"
+        for k in range(1, MAX_LVL + 1)
+    )
+    con = connect()
+    try:
+        return con.execute(
+            f"SELECT count(*) > 0 FROM '{folder / f'admin{MAX_LVL}.parquet'}' WHERE {same}"
+        ).fetchall()[0][0]
+    finally:
+        con.close()
+
+
 def valid_from(source: str | None, iso3: str) -> str:
     """The location's source date from the explorer's source_metadata; empty when unknown or ADM0 fill."""
     if not source:
@@ -422,13 +445,16 @@ def valid_from(source: str | None, iso3: str) -> str:
     return rows[0][0].isoformat() if rows and rows[0][0] else ""
 
 
-def row_digests(con: duckdb.DuckDBPyConnection, rel: str, key: str) -> dict[str, str]:
+def row_digests(
+    con: duckdb.DuckDBPyConnection, rel: str, key: str, exclude: tuple[str, ...] = ()
+) -> dict[str, str]:
     """md5 per key value over its rows' md5s, geometry as WKB, in one pass. hover_id is
     left out since it renumbers every location after one that is added or removed."""
+    skip = ["hover_id", *exclude]
     rows = con.execute(f"""
         SELECT k, md5(string_agg(h, '' ORDER BY h)) FROM (
             SELECT {key} AS k, md5(t::VARCHAR) AS h FROM (
-                SELECT COLUMNS(lambda c: c <> 'hover_id')
+                SELECT COLUMNS(lambda c: NOT list_contains({skip}, c))
                 FROM (SELECT * REPLACE (hex(ST_AsWKB(geometry)) AS geometry) FROM {rel})
             ) t
         ) GROUP BY k
@@ -439,8 +465,11 @@ def row_digests(con: duckdb.DuckDBPyConnection, rel: str, key: str) -> dict[str,
 def digests(
     con: duckdb.DuckDBPyConnection, parents: Path, sources: set[str]
 ) -> dict[tuple[str, int], dict[str, str]]:
-    """Row digests per location of the ADM0 parents (key ("parents", 0)) and each source layer."""
-    out = {("parents", 0): row_digests(con, f"'{parents}'", "adm0_pcode")}
+    """Row digests per location of the ADM0 parents (key ("parents", 0)) and each source layer.
+    The merge sets ADM0 names, so the parents digest leaves them out."""
+    out = {
+        ("parents", 0): row_digests(con, f"'{parents}'", "adm0_pcode", ("adm0_name",))
+    }
     for s in BOUNDARY_SOURCES:
         if s.name in sources:
             for n in s.levels:
@@ -456,15 +485,19 @@ def file_hash(path: Path) -> str:
 
 
 def fingerprint(
-    iso3: str, source: str | None, rows: dict[tuple[str, int], dict[str, str]]
+    iso3: str,
+    source: str | None,
+    rows: dict[tuple[str, int], dict[str, str]],
+    release: bool = False,
+    name: str | None = None,
 ) -> str:
-    """Hash of everything a location's build reads: its rows, the build code and the engines."""
-    parts = [
-        f"source {source}",
-        engine(),
-        f"parents {rows[('parents', 0)].get(iso3)}",
-        *(f"{p.name} {file_hash(p)}" for p in CODE),
-    ]
+    """Hash of the data a location's build reads; with release, also the build code and engines.
+    name is the ADM0 name, for a build where a unit other than the ADM0 carries it."""
+    parts = [f"source {source}", f"parents {rows[('parents', 0)].get(iso3)}"]
+    if name is not None:
+        parts.append(f"adm0_name {name}")
+    if release:
+        parts += [engine(), *(f"{p.name} {file_hash(p)}" for p in CODE)]
     if source:
         entry = next(s for s in BOUNDARY_SOURCES if s.name == source)
         parts.append(repr(entry))
@@ -482,7 +515,11 @@ def same_parent(parents: Path, built: Path, iso3: str) -> bool:
     """Whether the build in built was edge-matched to the current ADM0 rows of iso3."""
     con = connect()
     try:
-        names = [r[0] for r in con.execute(f"DESCRIBE FROM '{parents}'").fetchall()]
+        names = [
+            r[0]
+            for r in con.execute(f"DESCRIBE FROM '{parents}'").fetchall()
+            if r[0] != "adm0_name"
+        ]
         cols = ", ".join(
             "ST_AsWKB(geometry)" if c == "geometry" else f'"{c}"' for c in names
         )
@@ -543,6 +580,11 @@ def main() -> None:
     parser.add_argument(
         "--merge-only", action="store_true", help="Skip the builds and merge again"
     )
+    parser.add_argument(
+        "--release",
+        action="store_true",
+        help="Also rebuild locations built by other code or engines",
+    )
     args = parser.parse_args()
     out = BUILD / args.adm0
     out.mkdir(parents=True, exist_ok=True)
@@ -556,8 +598,26 @@ def main() -> None:
     con.close()
     folder = {i: out / "iso3" / i.lower() for i in all_iso3s}
 
-    def fp(iso3: str, source: str | None) -> str:
-        return fingerprint(iso3, source, rows)
+    names = {} if args.merge_only else adm0_names(out)
+
+    def fps(iso3: str, source: str | None, release: bool) -> dict[bool, str]:
+        """Fingerprints without and with the ADM0 name, picked once the build shows which applies."""
+        return {
+            named: fingerprint(
+                iso3, source, rows, release, names[iso3] if named else None
+            )
+            for named in (False, True)
+        }
+
+    def fp(iso3: str, source: str | None) -> dict[bool, str]:
+        return fps(iso3, source, False)
+
+    def release(iso3: str, source: str | None) -> dict[bool, str] | None:
+        return fps(iso3, source, True) if args.release else None
+
+    def recorded(iso3: str, name: str) -> str | None:
+        path = folder[iso3] / name
+        return path.read_text() if path.exists() else None
 
     if args.merge_only:
         iso3s = []
@@ -570,7 +630,13 @@ def main() -> None:
             i
             for i in iso3s
             if is_built(folder[i])
-            and (folder[i] / FINGERPRINT_FILE).read_text() == fp(i, picks.get(i))
+            and recorded(i, FINGERPRINT_FILE)
+            == fp(i, picks.get(i))[(folder[i] / NAMED_FILE).exists()]
+            and (
+                not args.release
+                or recorded(i, RELEASE_FILE)
+                == release(i, picks.get(i))[(folder[i] / NAMED_FILE).exists()]
+            )
         ]
         # Dates sit outside the fingerprint, so an unchanged build still takes its current one.
         for i in current:
@@ -587,7 +653,14 @@ def main() -> None:
         with ProcessPoolExecutor(WORKERS) as pool:
             jobs = {
                 pool.submit(
-                    job, i, picks.get(i), parents, out, fp(i, picks.get(i)), dates[i]
+                    job,
+                    i,
+                    picks.get(i),
+                    parents,
+                    out,
+                    fp(i, picks.get(i)),
+                    release(i, picks.get(i)),
+                    dates[i],
                 ): i
                 for i in pending
             }
@@ -623,7 +696,15 @@ def main() -> None:
             failed[iso3] += "; kept the last build"
             continue
         try:
-            job(iso3, None, parents, out, fp(iso3, None), valid_from(None, iso3))
+            job(
+                iso3,
+                None,
+                parents,
+                out,
+                fp(iso3, None),
+                release(iso3, None),
+                valid_from(None, iso3),
+            )
             failed[iso3] += "; ADM0 fill"
         except Exception as e:  # noqa: BLE001 (report every location before exiting)
             failed[iso3] += f"; ADM0 fill also failed: {type(e).__name__}: {e}"
