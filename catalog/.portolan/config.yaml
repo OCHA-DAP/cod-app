@@ -7,6 +7,9 @@ conversion:
   vector:
     add_bbox: false
     sort: none
+  paths:
+    preserve:
+      - arcgis/*
 tabular:
   enabled: true
 partitioning:
