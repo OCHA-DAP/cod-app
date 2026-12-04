@@ -18,10 +18,12 @@ from cod_data.shared.geoparquet import write_geoparquet
 # ADM0 parts per iso3 left out: those mostly inside these (source, level, unit ids) units.
 # VNM: VNM.016.040 and VNM.023.027, GAUL 2025 admin 2 units 148141 and 147975.
 ADM0_CUT = {"VNM": (("fao", 2, ("148141", "147975")),)}
+# Parts moved to to_iso3 or dropped (empty), each found by a point inside it; no point means the whole iso3.
+ADM0_FIXES = Path(__file__).with_name("adm0_fixes.csv")
 
 
 def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
-    """Create temp table adm0 (iso3, name, area, geometry): the layer's rows less ADM0_CUT,
+    """Create temp table adm0 (iso3, name, area, geometry): the layer's rows less ADM0_CUT, with ADM0_FIXES,
     named from M49, else the improved layer, else the layer itself."""
     file, iso3, name = ADM0_LAYERS[layer]
     i_file, i_iso3, i_name = ADM0_LAYERS["improved"]
@@ -54,6 +56,56 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
             DELETE FROM adm0 WHERE iso3 = '{iso3_}';
             INSERT INTO adm0 SELECT * FROM kept;
         """)
+    apply_fixes(con, layer)
+
+
+def apply_fixes(con: duckdb.DuckDBPyConnection, layer: str) -> None:
+    """Move or drop the ADM0_FIXES parts of the layer in temp table adm0."""
+    con.execute(f"""
+        CREATE OR REPLACE TEMP TABLE fix AS
+        SELECT row_number() OVER () AS fix, iso3, lon, lat, nullif(to_iso3, '') AS to_iso3
+        FROM read_csv('{ADM0_FIXES}', all_varchar=true, quote='"')
+        WHERE layer = '{layer}';
+        CREATE OR REPLACE TEMP TABLE fix_parts AS
+        SELECT row_number() OVER () AS part, *
+        FROM (SELECT iso3, name, unnest(ST_Dump(geometry)).geom AS geometry
+              FROM adm0 WHERE iso3 IN (SELECT iso3 FROM fix));
+        CREATE OR REPLACE TEMP TABLE fix_hits AS
+        SELECT f.fix, f.iso3, f.to_iso3, p.part
+        FROM fix f LEFT JOIN fix_parts p ON p.iso3 = f.iso3
+          AND (f.lon IS NULL OR ST_Intersects(p.geometry, ST_Point(f.lon::DOUBLE, f.lat::DOUBLE)));
+    """)
+    bad = con.execute("""
+        SELECT f.iso3, f.lon, f.lat, count(h.part) FROM fix f JOIN fix_hits h USING (fix)
+        WHERE f.lon IS NOT NULL GROUP BY ALL HAVING count(h.part) <> 1
+        UNION ALL
+        SELECT iso3, NULL, NULL, 0 FROM fix_hits WHERE part IS NULL
+        UNION ALL
+        SELECT any_value(iso3), NULL, NULL, count(*) FROM fix_hits WHERE part IS NOT NULL
+        GROUP BY part HAVING count(*) > 1
+    """).fetchall()
+    if bad:
+        raise ValueError(
+            f"{layer}: ADM0 fixes not matching one part (iso3, lon, lat, parts): {bad}"
+        )
+    missing = con.execute(
+        "SELECT DISTINCT to_iso3 FROM fix WHERE to_iso3 NOT IN (SELECT iso3 FROM adm0)"
+    ).fetchall()
+    if missing:
+        raise ValueError(
+            f"{layer}: ADM0 fixes move parts to iso3s the layer lacks: {missing}"
+        )
+    con.execute("""
+        CREATE OR REPLACE TEMP TABLE fixed AS
+        SELECT coalesce(h.to_iso3, p.iso3) AS iso3,
+            CASE WHEN h.to_iso3 IS NULL THEN p.name ELSE n.name END AS name,
+            ST_Area(p.geometry) AS area, p.geometry
+        FROM fix_parts p LEFT JOIN fix_hits h USING (part)
+        LEFT JOIN (SELECT iso3, arg_max(name, area) AS name FROM adm0 GROUP BY 1) n ON n.iso3 = h.to_iso3
+        WHERE h.part IS NULL OR h.to_iso3 IS NOT NULL;
+        DELETE FROM adm0 WHERE iso3 IN (SELECT iso3 FROM fix);
+        INSERT INTO adm0 SELECT * FROM fixed;
+    """)
 
 
 def write_parents(con: duckdb.DuckDBPyConnection, layer: str, out: Path) -> None:
