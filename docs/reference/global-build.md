@@ -24,6 +24,13 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
 - The ADM0 parts that `ADM0_CUT` lists MUST be left out before
   edge-matching: each part with more than half its area inside the listed
   source units.
+- The build MUST apply the rows of `adm0_fixes.csv` whose `layer` is the
+  ADM0 layer, after `ADM0_CUT`: a row with a point acts on the one part of
+  its `iso3` that contains the point, a row without one on the whole
+  `iso3`. The part MUST move to `to_iso3` and take that location's name, or
+  be dropped when `to_iso3` is empty. The build MUST raise when a point
+  falls in no part or several, when two rows act on one part, or when
+  `to_iso3` is not already a location of the layer.
 - The build MUST NOT write to the cod-ab catalog (`COD_AB_CATALOG`) or the
   adm0-app catalog.
 
