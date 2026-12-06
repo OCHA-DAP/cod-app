@@ -178,13 +178,19 @@ def _split_extended(
     work: Path,
     seed: str | None,
 ) -> list[Path]:
-    """Extend an ADM0_SPLIT location's units as one coverage, then cut it at the pieces: a unit's
-    part in another piece joins the unit there it shares the most boundary with. A SEED unit
-    is left out of the extension and takes every part in its piece."""
-    keys = [
-        con.execute(f"SELECT any_value({MATCH_KEY}) FROM '{o}'").fetchall()[0][0]
-        for o in originals
-    ]
+    """Extend an ADM0_SPLIT location's units as one coverage, cut at the pieces (a stray part joins
+    the unit sharing the most boundary); a SEED unit takes every part in its piece."""
+    keys, rows = zip(
+        *(
+            con.execute(
+                f"SELECT any_value({MATCH_KEY}), count(*) FROM '{o}'"
+            ).fetchall()[0]
+            for o in originals
+        ),
+        strict=True,
+    )
+    if seed in keys and rows[keys.index(seed)] != 1:
+        raise ValueError(f"SEED {seed}: its piece holds {rows[keys.index(seed)]} units")
     combined = work / "split_original.parquet"
     files = ", ".join(
         f"'{o}'" for o, k in zip(originals, keys, strict=True) if k != seed
@@ -325,13 +331,19 @@ def _stage(
         tmp_dir=work,
     )
     _repeat_leaves(con, coded, lvl)
-    covered = f"list_contains({PARTS[iso3]}, adm0_srcid)" if iso3 in PARTS else "true"
-    units, keys = con.execute(
+    units = con.execute(
+        f"SELECT count(DISTINCT adm0_srcid) FROM '{parents}'"
+    ).fetchall()[0][0]
+    if units > 1 and iso3 not in PARTS:
+        raise ValueError(f"{iso3}: {units} ADM0 units, so the source needs PARTS")
+    # ADM0 layers without unit ids (improved, fieldmaps) hold each location as one unit.
+    covered = f"list_contains({PARTS[iso3]}, adm0_srcid)" if units > 1 else "true"
+    listed, keys = con.execute(
         f"SELECT count(DISTINCT adm0_srcid), list({MATCH_KEY} ORDER BY {MATCH_KEY}) "
         f"FROM '{parents}' WHERE {covered}"
     ).fetchall()[0]
-    if units > 1 and iso3 not in PARTS:
-        raise ValueError(f"{iso3}: {units} ADM0 units, so the source needs PARTS")
+    if units > 1 and listed != len(PARTS[iso3]):
+        raise ValueError(f"{iso3}: PARTS {PARTS[iso3]} match {listed} ADM0 units")
     if len(keys) == 1:
         original = work / f"{keys[0].lower()}.parquet"
         _pad(con, coded, parents, keys[0], original)

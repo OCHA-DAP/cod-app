@@ -36,33 +36,46 @@ CODE = [
 AREA = "ST_Area(ST_Transform(geometry, 'OGC:CRS84', 'EPSG:8857')) / 1e6"
 
 
+def largest_sql(
+    rel: str,
+    iso3: str = "iso3",
+    srcid: str = "srcid",
+    name: str = "name",
+    area: str = "area",
+) -> str:
+    """SQL of iso3, srcid and name of each location's largest ADM0 unit, by its summed area."""
+    return f"""
+        SELECT {iso3} AS iso3, arg_max(u, a) AS srcid, arg_max(n, a) AS name FROM (
+            SELECT {iso3}, {srcid} AS u, any_value({name}) AS n, sum({area}) AS a
+            FROM {rel} GROUP BY 1, 2
+        ) GROUP BY 1
+    """
+
+
 def adm0_names(out: Path) -> dict[str, str]:
-    """iso3 -> ADM0 name from parents.parquet, the largest part's where parts differ."""
-    con = connect()
-    try:
-        return dict(
-            con.execute(
-                "SELECT adm0_pcode, arg_max(adm0_name, ST_Area(geometry)) "
-                f"FROM '{out / 'parents.parquet'}' GROUP BY 1"
-            ).fetchall()
-        )
-    finally:
-        con.close()
+    """iso3 -> its largest ADM0 unit's name from parents.parquet."""
+    return {iso3: names[None] for iso3, names in unit_names(out).items()}
 
 
 def unit_names(out: Path) -> dict[str, dict[str | None, str]]:
     """iso3 -> its ADM0 units' names by adm0_srcid from parents.parquet; None holds the largest's."""
+    parents = f"'{out / 'parents.parquet'}'"
     con = connect()
     try:
         rows = con.execute(
-            "SELECT adm0_pcode, adm0_srcid, any_value(adm0_name), sum(ST_Area(geometry)) "
-            f"FROM '{out / 'parents.parquet'}' GROUP BY 1, 2 ORDER BY 4"
+            f"SELECT DISTINCT adm0_pcode, adm0_srcid, adm0_name FROM {parents}"
+        ).fetchall()
+        largest = con.execute(
+            largest_sql(
+                parents, "adm0_pcode", "adm0_srcid", "adm0_name", "ST_Area(geometry)"
+            )
         ).fetchall()
     finally:
         con.close()
     names: dict[str, dict[str | None, str]] = {}
-    for iso3, srcid, name, _ in rows:
+    for iso3, srcid, name in rows:
         names.setdefault(iso3, {})[srcid] = name
+    for iso3, _, name in largest:
         names[iso3][None] = name
     return names
 

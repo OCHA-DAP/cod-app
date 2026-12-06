@@ -29,6 +29,7 @@ from cod_data.catalog.global_build.config import (
     MAX_LVL,
     PROD_THREADS,
 )
+from cod_data.catalog.global_build.merge import largest_sql
 from cod_data.catalog.lock import explorer_lock
 from cod_data.shared.geoparquet import write_geoparquet
 
@@ -59,9 +60,7 @@ def adm0_names() -> dict[str, str]:
     try:
         adm0_table(con, ADM0)
         return dict(
-            con.execute(
-                "SELECT iso3, arg_max(name, area) FROM adm0 GROUP BY 1"
-            ).fetchall()
+            con.execute(f"SELECT iso3, name FROM ({largest_sql('adm0')})").fetchall()
         )
     finally:
         con.close()

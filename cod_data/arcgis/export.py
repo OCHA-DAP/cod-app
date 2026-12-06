@@ -23,7 +23,7 @@ from cod_data.catalog.global_build.config import (
     MAX_LVL,
     NAME_FIELD,
 )
-from cod_data.catalog.global_build.merge import AREA
+from cod_data.catalog.global_build.merge import AREA, largest_sql
 from cod_data.shared import csvfile
 from cod_data.shared.geoparquet import write_geoparquet
 
@@ -324,9 +324,10 @@ def metadata_sql(con: duckdb.DuckDBPyConnection, keys: list[str]) -> str:
 
     OCHA picks keep their latest row's descriptive fields; the rest come from the pick."""
     g = CATALOG / "global"
+    units = f"'{g}/adm1-polygons/adm1_polygons.parquet'"
     joins = " ".join(
         f"JOIN (SELECT adm0_pcode, count(*) FILTER (level = {n}) AS c{n}, min(level) AS m{n}, "
-        f"max(level) AS x{n}, any_value(adm0_name) AS name{n} "
+        f"max(level) AS x{n} "
         f"FROM '{g}/adm{n}-polygons/adm{n}_polygons.parquet' GROUP BY 1) s{n} "
         f"ON s{n}.adm0_pcode = k.iso3"
         for n in range(1, MAX_LVL + 1)
@@ -338,7 +339,7 @@ def metadata_sql(con: duckdb.DuckDBPyConnection, keys: list[str]) -> str:
     )
     fixed = {
         "country_iso3": "k.iso3",
-        "country_name": "name1",
+        "country_name": "u.name",
         "country_iso2": "i.iso2",
         "date_metadata": f"DATE '{date.today()}'",
         "visibility": "'public'",
@@ -375,6 +376,7 @@ def metadata_sql(con: duckdb.DuckDBPyConnection, keys: list[str]) -> str:
         FROM (SELECT v.iso3, d.selected_source AS pick FROM (VALUES {values}) v(iso3)
             JOIN {DECISIONS} d USING (iso3)) k
         {joins}
+        JOIN ({largest_sql(units, "adm0_pcode", "adm0_srcid", "adm0_name", "ST_Area(geometry)")}) u ON u.iso3 = k.iso3
         LEFT JOIN '{REFERENCE}/iso3166/iso3166.parquet' i ON i.iso3 = k.iso3
         LEFT JOIN '{REFERENCE}/source_metadata/source_metadata.parquet' sm ON sm.iso3 = k.iso3 AND sm.source = k.pick
         LEFT JOIN (

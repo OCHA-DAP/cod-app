@@ -13,6 +13,7 @@ from cod_data.catalog.global_build.config import (
     ADM0_SRCID,
     MATCH_KEY,
 )
+from cod_data.catalog.global_build.merge import largest_sql
 from cod_data.shared.geoparquet import write_geoparquet
 
 # ADM0 parts per iso3 left out: those mostly inside these (source, level, unit ids) units.
@@ -125,16 +126,14 @@ def apply_fixes(con: duckdb.DuckDBPyConnection, layer: str) -> None:
         raise ValueError(
             f"{layer}: ADM0 fixes move parts to iso3s the layer lacks: {missing}"
         )
-    con.execute("""
+    con.execute(f"""
         CREATE OR REPLACE TEMP TABLE fixed AS
         SELECT coalesce(h.to_iso3, p.iso3) AS iso3,
             CASE WHEN h.to_iso3 IS NULL OR h.whole THEN p.srcid ELSE n.srcid END AS srcid,
             CASE WHEN h.to_iso3 IS NULL OR h.whole THEN p.name ELSE n.name END AS name,
             ST_Area(p.geometry) AS area, p.geometry
         FROM fix_parts p LEFT JOIN fix_hits h USING (part)
-        LEFT JOIN (
-            SELECT iso3, arg_max(srcid, area) AS srcid, arg_max(name, area) AS name FROM adm0 GROUP BY 1
-        ) n ON n.iso3 = h.to_iso3
+        LEFT JOIN ({largest_sql("adm0")}) n ON n.iso3 = h.to_iso3
         WHERE h.part IS NULL OR h.to_iso3 IS NOT NULL;
         DELETE FROM adm0 WHERE iso3 IN (SELECT iso3 FROM fix);
         INSERT INTO adm0 SELECT * FROM fixed;
@@ -203,10 +202,8 @@ def split(con: duckdb.DuckDBPyConnection, iso3: str) -> None:
         SELECT p.id, k.k FROM pieces p JOIN ({keys}) k ON ST_Within(k.pt, p.geometry)
     """)
     found = {r[0] for r in con.execute("SELECT k FROM keyed").fetchall()}
-    if (
-        found != set(cfg["keys"])
-        or len(found) != con.execute("SELECT count(*) FROM keyed").fetchall()[0][0]
-    ):
+    pieces = con.execute("SELECT count(DISTINCT id), count(*) FROM keyed").fetchall()[0]
+    if found != set(cfg["keys"]) or pieces != (len(found), len(found)):
         raise ValueError(f"ADM0_SPLIT {iso3}: pieces found for {sorted(found)}")
     con.execute(f"""
         CREATE OR REPLACE TEMP TABLE split_rows AS

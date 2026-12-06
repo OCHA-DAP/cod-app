@@ -80,9 +80,8 @@ ADM0_LAYERS = {
 # Unit ids per layer for rows sharing their iso3's id, each found by a point inside it.
 # Ashmore and Cartier shares GAUL0_CODE 342 with Australia: its GAUL admin 1 code.
 ADM0_SRCID = {"gaul": (("AUS", 122.9687, -12.2742, "3979"),)}
-# ADM0 units split into match keys for edge-matching, each found by a point inside it. The cut is a
-# line, extended at its start past the edge, plus straight lines from its end through vertices
-# of a polygon. Both files are in ADM0_CATALOG.
+# ADM0 units split into match keys at a line (start run past the edge) and straight lines from its
+# end through vertices of a polygon (files in ADM0_CATALOG); each key found by a point inside it.
 ADM0_SPLIT = {
     "XJK": {
         # UN Geodata Line of Control, ending at NJ9842.
