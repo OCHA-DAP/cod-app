@@ -330,7 +330,11 @@ def _stage(
     _repeat_leaves(con, coded, lvl)
     matched = None
     # A current COD-AB's levels down to its deepest extended layer come from cod-ab as they are.
-    levels = tuple(m for m in MATCH.get((iso3, source), ()) if not ext or m > ext)
+    levels = tuple(
+        m for m in MATCH.get((iso3, source), ()) if m <= lvl and (not ext or m > ext)
+    )
+    if ext and levels and ext + 1 not in levels:
+        raise ValueError(f"MATCH {iso3} {source}: levels {levels} skip level {ext + 1}")
     if levels:
         if iso3 in ADM0_SPLIT:
             raise ValueError(f"{iso3}: MATCH with ADM0_SPLIT")
@@ -439,7 +443,9 @@ def _match_parents(
                 con,
                 f"""
                 SELECT e.adm{ext}_pcode AS {key},
-                    ST_Intersection({shifted(iso3, source, "e.geometry")}, p.g) AS geometry
+                    ST_CollectionExtract(
+                        ST_Intersection({shifted(iso3, source, "e.geometry")}, p.g), 3
+                    ) AS geometry
                 FROM '{cod_ab_path(iso3, ext)}' e,
                     (SELECT ST_Union_Agg(geometry) AS g FROM '{parents}') p
             """,

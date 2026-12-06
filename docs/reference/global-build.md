@@ -133,17 +133,19 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   rows have a null `src_name`) MUST then take its geometry from the cod-ab catalog's
   `extended/<iso3>/latest` layer, joined by P-code, MUST raise unless every
   unit matches exactly one extended unit with none left over, and MUST be
-  cleaned with `topo_clean` when `topo_detect` finds any defect. When its depth is below
-  its deepest extended layer, its units MUST instead be edge-matched to that layer as
-  `MATCH` describes, and the build MUST raise when an extended unit has no units.
+  cleaned with `topo_clean` when `topo_detect` finds any defect. When its depth is deeper
+  than its deepest extended layer, its units MUST instead be edge-matched to that layer
+  as `MATCH` describes, and the build MUST raise when an extended unit has no units or
+  its `MATCH` levels deeper than that layer leave out the level directly below it.
 - Any other pick, legacy COD-AB included, MUST then be extended with `edge_extend` and cleaned with
   `topo_clean` when `topo_detect` finds any defect. Extensions MUST be
   cached by input content, the DuckDB, spatial extension and topo-tools
   versions, and the extend code.
 - A pick MUST have its units at each level `MATCH` lists for it edge-matched to their
   parents at the level above, deepest level first. The parents MUST be the source's
-  units, or for a current COD-AB pick the cod-ab extended layer at the level directly
-  below it, whose levels at or above that layer MUST NOT be matched: units grouped by parent, each group
+  units, or the cod-ab extended layer clipped to the ADM0 layer for a current COD-AB pick's
+  level directly below its deepest extended layer. A current COD-AB pick's levels at or
+  above that layer, and any pick's levels deeper than its depth, MUST NOT be matched: units grouped by parent, each group
   extended with
   `edge_extend`, then `edge_mosaic` to the parents. The matched geometry
   MUST be what the next step extends (a current COD-AB pick's goes to `edge_mosaic`

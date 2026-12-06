@@ -425,9 +425,7 @@ def stage_sql(
     keep_lvl: int | None = None,
 ) -> str:
     """One row per level-lvl unit (its level-keep_lvl srcid in keep, if given) with the columns
-    of every level below skip.
-
-    Source level n becomes adm{n - skip}; the sort key sits in adm{n}_pcode.
+    of every level below skip. Source level n becomes adm{n - skip}, sorted by adm{n}_pcode.
     """
     ctes = []
     for n in range(skip + 1, lvl + 1):
