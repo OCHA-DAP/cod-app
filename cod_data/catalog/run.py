@@ -187,7 +187,7 @@ def main() -> None:
     # Global polygons keep P-code order, which PTL-DAT-006 flags in large files.
     if errors := [
         e
-        for e in check["errors"]
+        for e in check.get("errors", [])
         if not (
             e.get("type") == "PTL-DAT-006"
             and re.search(r"asset 'adm\d_polygons'", e.get("message", ""))
