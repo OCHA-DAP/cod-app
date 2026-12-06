@@ -42,6 +42,7 @@ from cod_data.catalog.global_build.config import (
     FINGERPRINT_FILE,
     GAP_WIDTH,
     LANG,
+    MATCH,
     MATCH_KEY,
     MAX_LVL,
     NAME_FIELD,
@@ -64,6 +65,7 @@ from cod_data.catalog.global_build.conform import (
     shifted,
     stage_sql,
     top,
+    units,
 )
 from cod_data.catalog.global_build.extend import clean_layer, engine, extend_layer
 from cod_data.catalog.global_build.merge import adm0_names, merge, merged
@@ -285,7 +287,7 @@ def _cod_ab_extended(
 def _stage(
     con: duckdb.DuckDBPyConnection, iso3: str, source: str, parents: Path, work: Path
 ) -> list[Path]:
-    """Write the pick's coded original per match key; return the originals."""
+    """Write the pick's coded original per match key; return each with its MATCH geometry, if any."""
     create_macros(con)
     lvl = depth(con, source, iso3)
     current = cod_ab(con, source, iso3)
@@ -315,7 +317,7 @@ def _stage(
             f"{iso3}: {bad} {source} units with a missing or second parent"
         )
     seed = work / "seed.parquet"
-    drop = ", ".join(f"_id{n}, _parents{n}" for n in range(1, lvl + 1))
+    drop = ", ".join(f"_parents{n}" for n in range(1, lvl + 1))
     write_geoparquet(con, f"SELECT * EXCLUDE ({drop}) FROM '{raw}'", seed)
     coded = work / "coded.parquet"
     code_create(
@@ -331,6 +333,11 @@ def _stage(
         tmp_dir=work,
     )
     _repeat_leaves(con, coded, lvl)
+    matched = None
+    if (levels := MATCH.get((iso3, source))) and not current:
+        if iso3 in ADM0_SPLIT:
+            raise ValueError(f"{iso3}: MATCH with ADM0_SPLIT")
+        matched = _match_parents(con, coded, iso3, source, levels, skip, lvl, work)
     units = con.execute(
         f"SELECT count(DISTINCT adm0_srcid) FROM '{parents}'"
     ).fetchall()[0][0]
@@ -347,7 +354,7 @@ def _stage(
     if len(keys) == 1:
         original = work / f"{keys[0].lower()}.parquet"
         _pad(con, coded, parents, keys[0], original)
-        return [original]
+        return [(original, _matched(con, matched, parents, keys[0], original))]
     # Unit to covered part by interior point; points off them (coastal slivers) by overlap, else nearest.
     con.execute(f"""
         CREATE OR REPLACE TEMP TABLE unit_part AS
@@ -375,8 +382,108 @@ def _stage(
             f"adm{lvl}_pcode IN (SELECT pcode FROM unit_part WHERE part = '{part}')"
         )
         _pad(con, coded, parents, part, original, inside)
-        originals.append(original)
+        originals.append(
+            (original, _matched(con, matched, parents, part, original, inside))
+        )
     return originals
+
+
+def _matched(
+    con: duckdb.DuckDBPyConnection,
+    matched: Path | None,
+    parents: Path,
+    key: str,
+    original: Path,
+    where: str = "true",
+) -> Path | None:
+    """The MATCH geometry of original's units, padded like original, if the pick has any."""
+    if matched is None:
+        return None
+    out = original.with_name(f"{original.stem}_matched.parquet")
+    _pad(con, matched, parents, key, out, where)
+    return out
+
+
+def _match_parents(
+    con: duckdb.DuckDBPyConnection,
+    coded: Path,
+    iso3: str,
+    source: str,
+    levels: tuple[int, ...],
+    skip: int,
+    lvl: int,
+    work: Path,
+) -> Path:
+    """coded with its units edge-matched to their source parents at each MATCH level, deepest
+    first; each parent's units are extended as one group (enclaves leave holes in a group)."""
+    path = clean_layer(
+        con,
+        _punch(con, coded, work),
+        work,
+        "kind IN ('overlap', 'gap')",
+        GAP_WIDTH.get(iso3),
+    )
+    code = f"adm{lvl}_pcode"
+    units_n = con.execute(f"SELECT count(DISTINCT {code}) FROM '{path}'").fetchall()[0][
+        0
+    ]
+    for m in sorted(levels, reverse=True):
+        if m - 1 - skip < 1:
+            raise ValueError(f"MATCH {iso3} {source}: level {m}'s parents are left out")
+        key = f"_id{m - 1 - skip}"
+        overlay = work / f"match{m}_overlay.parquet"
+        write_geoparquet(
+            con,
+            f"SELECT id AS {key}, ST_Union_Agg(geometry) AS geometry "
+            f"FROM ({units(source, m - 1, iso3)}) WHERE NOT filler GROUP BY id",
+            overlay,
+        )
+        overlay = clean_layer(con, overlay, work)
+        groups = con.execute(f"""
+            SELECT DISTINCT u.{key}, o.{key} IS NULL
+            FROM '{path}' u LEFT JOIN '{overlay}' o USING ({key}) ORDER BY 1
+        """).fetchall()
+        if orphans := [g for g, missing in groups if missing]:
+            raise ValueError(
+                f"MATCH {iso3} {source}: no level {m - 1} parent for {orphans}"
+            )
+        inputs = []
+        for i, (g, _) in enumerate(groups):
+            group = work / f"match{m}_{i}.parquet"
+            value = g.replace("'", "''")
+            write_geoparquet(
+                con, f"SELECT * FROM '{path}' WHERE {key} = '{value}'", group
+            )
+            inputs.append(extend_layer(con, group, work))
+        out = work / f"match{m}.parquet"
+        edge_mosaic(
+            input_paths=inputs,
+            overlay_path=overlay,
+            output_path=out,
+            issues_path=work / f"match{m}_issues.parquet",
+            match_column=key,
+            threads=THREADS,
+            tmp_dir=work,
+        )
+        got, empty = con.execute(
+            f"SELECT count(DISTINCT {code}), count(*) FILTER ({code} IS NULL) FROM '{out}'"
+        ).fetchall()[0]
+        if got != units_n or empty:
+            raise ValueError(
+                f"MATCH {iso3} {source}: level {m} kept {got} of {units_n} units, {empty} unfilled"
+            )
+        joined = work / f"match{m}_joined.parquet"
+        write_geoparquet(
+            con,
+            f"""
+            SELECT u.* REPLACE (o.geometry AS geometry) FROM '{path}' u JOIN (
+                SELECT {code}, ST_Union_Agg(geometry) AS geometry FROM '{out}' GROUP BY 1
+            ) o USING ({code})
+        """,
+            joined,
+        )
+        path = joined
+    return path
 
 
 def _seed(
@@ -518,6 +625,7 @@ def _build(
     lvl = 0
     if source:
         # Partner sources can overlap or leave gaps, which edge_extend rejects.
+        staged = _stage(con, iso3, source, parents, work)
         originals = [
             clean_layer(
                 con,
@@ -526,8 +634,9 @@ def _build(
                 "kind IN ('overlap', 'gap')",
                 GAP_WIDTH.get(iso3),
             )
-            for o in _stage(con, iso3, source, parents, work)
+            for o, _ in staged
         ]
+        shapes = [m or o for o, (_, m) in zip(originals, staged, strict=True)]
         files = ", ".join(f"'{o}'" for o in originals)
         lvl = con.execute(
             f"SELECT max(src_lvl) FROM read_parquet([{files}])"
@@ -539,7 +648,7 @@ def _build(
                 con, originals, parents, work, (SEED.get((iso3, source)) or (None,))[0]
             )
             if iso3 in ADM0_SPLIT
-            else [extend_layer(con, o, work) for o in originals]
+            else [extend_layer(con, s, work) for s in shapes]
         )
         for tier, paths in (("original", originals), ("extended", inputs)):
             _source_layer(con, paths, lvl, work / f"source_{tier}.parquet")
@@ -554,8 +663,8 @@ def _build(
             overlay_include=[MATCH_KEY],
             input_exclude=[MATCH_KEY],
             fill=FILL,
-            # Groups clipped to ADM0_SPLIT pieces meet at different vertices along the cut.
-            clean=iso3 in ADM0_SPLIT,
+            # Groups clipped to ADM0_SPLIT pieces or MATCH parents meet at different vertices.
+            clean=iso3 in ADM0_SPLIT or (iso3, source) in MATCH,
             fill_schema=True,
             name_field=NAME_FIELD,
             code_field=CODE_FIELD,

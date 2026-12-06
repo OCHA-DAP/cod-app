@@ -30,26 +30,39 @@ THREADS = max(1, PROD_THREADS // WORKERS)
 NAME_FIELD = "adm{n}_name"
 CODE_FIELD = "adm{n}_pcode"
 MATCH_KEY = "match_key"
-# Share of the level-1 area a level must cover to count as the source's depth.
+# Share of an area (level 1 for a whole level, a parent for its children) that counts as covered.
 FULL_COVER = 0.99
-# Depth per (iso3, source) where the deeper level leaves out only a lake or salt flat,
-# filled by the cod-ab extended layer (OCHA) or edge-extend (others), or units in LEAF.
-DEPTH = {
-    ("ARM", "ocha"): 2,
-    ("BOL", "ocha"): 3,
-    ("KGZ", "ocha"): 2,
-    ("MWI", "ocha"): 3,
-    ("RWA", "wfp"): 3,
-    ("SLV", "ocha"): 3,
-    ("XJK", "wfp"): 4,
+# Levels per (iso3, source) whose units are edge-matched to their source parents, so a parent
+# they leave partly uncovered (water, unassigned land) counts as covered.
+MATCH = {
+    ("ARM", "ocha"): (2,),
+    ("BOL", "ocha"): (3,),
+    ("BOL", "wfp"): (2,),
+    ("COG", "wfp"): (2, 3),
+    ("KGZ", "ocha"): (2,),
+    ("MDV", "ocha"): (2,),
+    ("MWI", "ocha"): (3,),
+    ("MWI", "wfp"): (2, 3),
+    ("RWA", "wfp"): (2,),
+    ("SLV", "ocha"): (2,),
+    ("TON", "wfp"): (3,),
 }
-# Units per (iso3, source) and level that have no children there, copied down as their own child.
-COPY_DOWN = {("KGZ", "ocha"): {2: ("KG11000000000", "KG21000000000")}}
-# Units per (iso3, source) and level that have no units below, by the source's own unit ids:
-# their fields repeat at each deeper level, which keeps their own level.
-LEAF = {("XJK", "wfp"): {1: ("904164",)}}
+# Units per (iso3, source) and level, by the source's own unit ids, whose area their children
+# leave uncovered (all of it without children) becomes a child with their fields.
+REMAINDER = {
+    ("KGZ", "ocha"): {
+        2: ("KG11000000000", "KG21000000000"),
+        3: (
+            "KG02410000010",
+            "KG02420000010",
+            "KG03420000010",
+            "KG03430000010",
+            "KG05420000010",
+        ),
+    }
+}
 # Units per (iso3, source) and level dropped, by the source's own unit ids: water that neighbours
-# fill, or a copy of a LEAF unit.
+# fill, or a copy of its parent.
 DROP = {
     ("SLV", "ocha"): {
         2: ("SV03999", "SV10899", "SV12998", "SV12999"),

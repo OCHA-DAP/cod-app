@@ -60,8 +60,9 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   per source, location and level, numbered as the build numbers them, and
   the explorer MUST NOT apply filler or level rules of its own.
 - The explorer MUST keep each level with more units than the level above,
-  without the `FULL_COVER` test, and MUST take that rule and the leading
-  levels it leaves out from the same code as the build.
+  without the `FULL_COVER` test, and each level down to the build's depth.
+  It MUST take these rules and the leading levels it leaves out from the
+  same code as the build.
 
 ## Staging
 
@@ -73,17 +74,23 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
 - Units with no name MUST be kept, and counted in the run report.
 - A location's depth MUST be its deepest level with more units than the
   level above and at least 99% of level 1's area (`FULL_COVER`), counting
-  only units that aren't filler, unless
-  `DEPTH` sets it for that location and source. For a
+  only units that aren't filler, and below it each next level that
+  subdivides by parent: its units outnumber the parents that have any,
+  and each parent that isn't filler has none or units covering at least
+  `FULL_COVER` of its area. A parent counts as covered at a level listed
+  for its location and source in `MATCH`, or when `REMAINDER` lists it.
+  Units copied from a parent don't count as its units. For a
   current COD-AB pick it MUST NOT exceed the deepest level that has a cod-ab extended
   layer, and only units in that layer MUST be kept. Above the depth, the
   leading levels with a single unit MUST be left out, so a partner pick's
   ADM1 is its first level with more than one unit.
-- Each unit that `COPY_DOWN` lists for a location, source and level MUST
-  be copied from the level above as its own child at that level. Each unit
-  that `DROP` lists MUST be left out, so its area is filled from its
-  neighbours or by a `LEAF` unit. Each unit that `LEAF` lists MUST keep
-  its level as its `level`, with its fields repeated at each deeper level.
+- A unit that isn't filler and has no units below MUST be copied down to
+  each deeper level, keeping its own level as its `level`, with its fields
+  repeated at each deeper level. A unit that `REMAINDER` lists for a
+  location, source and level MUST get a child at that level with its fields
+  and the part of its area its units leave uncovered (all of it when it has
+  none). Each unit that `DROP` lists MUST be left out, so its area is
+  filled from its neighbours or its parent is copied down.
 - A location and source in `SEED` MUST have the given `ADM0_SPLIT` piece
   cut out of its units and added as one unit with the given `srcid` and
   name, coded with its siblings, with its fields repeated below level 1.
@@ -121,7 +128,7 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   (identical units excepted), and MUST be cleaned with `topo_clean` when
   `topo_detect` finds overlaps or gaps (with the `GAP_WIDTH` entry for the
   location, if any).
-- A current COD-AB pick (an OCHA pick in neither `COPY_DOWN` nor `DROP` whose `ocha_adm1`
+- A current COD-AB pick (an OCHA pick in neither `REMAINDER` nor `DROP` whose `ocha_adm1`
   rows have a null `src_name`) MUST then take its geometry from the cod-ab catalog's
   `extended/<iso3>/latest` layer, joined by P-code, MUST raise unless every
   unit matches exactly one extended unit with none left over, and MUST be
@@ -130,6 +137,15 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   `topo_clean` when `topo_detect` finds any defect. Extensions MUST be
   cached by input content, the DuckDB, spatial extension and topo-tools
   versions, and the extend code.
+- A pick that isn't a current COD-AB pick MUST have its units at each
+  level `MATCH` lists for it edge-matched to their source parents at the
+  level above, deepest level first: units grouped by parent, each group
+  extended with
+  `edge_extend`, then `edge_mosaic` to the parents. The matched geometry
+  MUST be what the next step extends, and the build MUST raise when a
+  unit has no parent, when the match loses a unit, when a parent is left
+  out above the location's first level, or when the location is in
+  `ADM0_SPLIT`.
 - For locations in `PARTS` or `ADM0_SPLIT`, each unit MUST go to the
   covered piece (the listed ADM0 units, or every split piece) holding its
   maximum inscribed circle center, else its largest overlap among them,
@@ -144,7 +160,7 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   piece. The build MUST raise on a part that touches no unit of its piece,
   and when the `SEED` unit's piece holds any other unit.
 - Units MUST be edge-matched to the ADM0 layer with `edge_mosaic`, with
-  its final coverage clean only for `ADM0_SPLIT` locations. ADM0
+  its final coverage clean only for `ADM0_SPLIT` locations and `MATCH` picks. ADM0
   area no unit covers MUST become one admin 0 unit per ADM0 unit with
   `level` 0, and a unit wholly outside the ADM0
   layer MUST be dropped and listed as `clip-empty` in the location's
