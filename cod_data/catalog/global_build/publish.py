@@ -11,6 +11,7 @@ from pathlib import Path
 
 import duckdb
 
+from cod_data.catalog import source_publish
 from cod_data.catalog.common import (
     CATALOG,
     DECISIONS,
@@ -117,13 +118,19 @@ def write(
 def tile(con: duckdb.DuckDBPyConnection, parquet: Path, layer: str) -> None:
     """Tile parquet when its tiles are missing or older, tiles moving in only once whole."""
     pmtiles = parquet.with_suffix(".pmtiles")
-    if newer(pmtiles, parquet):
+    if not parquet.exists() or newer(pmtiles, parquet):
         return
     rows = con.execute(
         f"SELECT num_rows FROM parquet_file_metadata('{parquet}')"
     ).fetchall()[0][0]
     if not rows:
-        pmtiles.unlink(missing_ok=True)
+        # An empty layer isn't published: it carries no data and fails portolan's PTL-DAT-007.
+        for f in (parquet, pmtiles):
+            if f.exists():
+                f.unlink()
+                source_publish.run(
+                    CATALOG, "rm", "--keep", str(f.relative_to(CATALOG)), strict=False
+                )
         return
     tmp = pmtiles.with_name(f".{pmtiles.name}")
     tile_parquet(parquet, tmp, layer)
@@ -304,7 +311,8 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
             + ADM0_BUNDLES.read_bytes()
         ).hexdigest()
         parquets = {(n, g): folder / f"{name(n, g)}.parquet" for n, g in LAYERS}
-        if staged.get(iso3) != digest or not all(p.exists() for p in parquets.values()):
+        kept = [p for (_, g), p in parquets.items() if g != "lines"]
+        if staged.get(iso3) != digest or not all(p.exists() for p in kept):
             restaged += 1
             for (n, geom), parquet in parquets.items():
                 source = src / f"adm{n}_polygons.parquet"
