@@ -103,8 +103,9 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   MUST have its names cased by topo-tools' `name_title` macro. A unit
   listed in `RENAME` by its location, source, level and the source's own
   unit id MUST take the name given there. A unit listed in `PARENT` MUST
-  nest under the unit given there. A unit listed in `MERGE` MUST
-  join the unit it maps to. A unit listed in `SPLIT_PARTS` MUST keep only
+  nest under the unit given there. A chain source gives that unit as its
+  id path, and its listed units MUST be leaves outside `MERGE`. A unit
+  listed in `MERGE` MUST join the unit it maps to. A unit listed in `SPLIT_PARTS` MUST keep only
   its largest part, and its other parts MUST form the new unit given there.
   A location and source listed in `SHIFT` MUST have every unit moved by
   the given east and north offsets in metres in the given projected CRS,

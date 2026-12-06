@@ -13,6 +13,7 @@ dependencies = [
     "tenacity>=9.2.1",
     "topo-tools>=0.26.4",
     "truststore>=0.10.5",
+    # 0.9 refuses rows over 64 MiB (geoparquet-io/tylertoo#955).
     "tylertoo>=0.8.0,<0.9",
 ]
 
