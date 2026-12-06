@@ -224,9 +224,11 @@ def units(source: str, n: int, iso3: str) -> str:
     )
     parent = f"{_sql(c.parent, n)}::VARCHAR" if n > 1 else "NULL::VARCHAR"
     uid = f"{_sql(c.id, n)}::VARCHAR"
-    if moves := PARENT.get((iso3, source), {}).get(n):
-        whens = " ".join(f"WHEN '{k}' THEN '{v}'" for k, v in moves.items())
-        parent = f"CASE {uid} {whens} ELSE {parent} END"
+    own = uid
+    moves = PARENT.get((iso3, source), {}).get(n, {})
+    moved = " ".join(f"WHEN '{k}' THEN '{v}'" for k, v in moves.items())
+    if moves:
+        parent = f"CASE {own} {moved} ELSE {parent} END"
     if merges := MERGE.get((iso3, source), {}).get(n):
         whens = " ".join(f"WHEN '{k}' THEN '{v}'" for k, v in merges.items())
         uid = f"CASE {uid} {whens} ELSE {uid} END"
@@ -234,6 +236,11 @@ def units(source: str, n: int, iso3: str) -> str:
         path = [f"{_sql(c.id, k)}::VARCHAR" for k in range(1, n)] + [uid]
         uid = f"concat_ws('/', {', '.join(path)})"
         parent = f"concat_ws('/', {', '.join(path[:-1])})" if n > 1 else parent
+        if moves:
+            # A chain source's PARENT value is the new parent's id path.
+            parent = f"CASE {own} {moved} ELSE {parent} END"
+            keys = ", ".join(f"'{k}'" for k in moves)
+            uid = f"CASE WHEN {own} IN ({keys}) THEN concat_ws('/', {parent}, {own}) ELSE {uid} END"
     sql = f"""
         SELECT {uid} AS id, {parent} AS parent,
             {name} AS name, {", ".join(alts)},

@@ -208,8 +208,30 @@ RENAME = {
         },
     },
 }
-# Parents per (iso3, source) and level, keyed by the source's own unit ids, for units it nests under the wrong unit.
-PARENT = {("KOR", "unhcr"): {2: {"20KOR047720": "20KOR027"}}}
+# Parents per (iso3, source) and level, keyed by the source's own unit ids, for units it nests under the wrong unit
+# (a chain source gives the parent's id path).
+PARENT = {
+    # Takeo's Samraong communes (source_id 2107xx), served under Oddar Meanchey's Samraong.
+    ("KHM", "wfp"): {
+        3: {
+            i: "904034/1047522"
+            for i in (
+                "129188",
+                "129204",
+                "129182",
+                "129148",
+                "129147",
+                "129240",
+                "129135",
+                "129178",
+                "129199",
+                "129159",
+                "129217",
+            )
+        }
+    },
+    ("KOR", "unhcr"): {2: {"20KOR047720": "20KOR027"}},
+}
 # Units per (iso3, source) and level merged into another unit there, by the source's own unit ids.
 MERGE = {("BLZ", "wfp"): {2: {"1048764": "1048771"}}}
 # Units per (iso3, source) and level whose parts other than the largest form a new unit (id, name).
