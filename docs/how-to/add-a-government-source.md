@@ -157,7 +157,7 @@ uv run -m cod_data.catalog.explorer.gov_browser BHR
 The page's Download button fetches every layer the config reads and hands it
 to the command. The command stores each layer, checks it holds the server's
 count of rows with one per object id and a geometry each, and builds the
-location. It then rewrites `source_metadata` and `source_stats`, as `--only` does. Later runs build from the stored copy and never contact the server.
+location. It then updates the explorer tables, as `--only` does. Later runs build from the stored copy and never contact the server.
 Run it again when the agency updates the layer.
 
 A `fetch: browser` layer that is not an ArcGIS REST layer is a file, read
@@ -187,10 +187,10 @@ layers.
 
 With `--only`, the step writes each location's dissolved levels and its
 conformed levels, the global build's schema and level numbering, then tiles
-them for that location alone. It then rebuilds `source_metadata` and the gov
-rows of `source_stats` from every location's conformed levels, so a failed or
-partial run cannot drop another location's rows. Only one gov run, browser
-import, `stats` or `source_metadata` run goes at a time. A second one waits.
+them for that location alone. It then updates `source_metadata`, and
+`source_stats` and `source_match` for each location whose conformed rows or
+pick changed, then `source_comparison`. Only one gov run, browser import or
+table update goes at a time. A second one waits.
 The step finishes in seconds and leaves the global `gov_adm1..4` layers
 stale. In dev, Compare sources draws a selected location from its own tiles.
 All locations draws the global tiles.
@@ -199,6 +199,6 @@ All locations draws the global tiles.
 uv run -m cod_data.catalog.explorer.gov  # global layers and tiles
 ```
 
-It rebuilds only the locations and levels whose inputs changed. Compare the
-counts with the agency's own published figures. Then run `match` and
-`comparison`.
+It rebuilds only the locations and levels whose inputs changed, then updates
+the explorer tables the same way. Compare the counts with the agency's own
+published figures.

@@ -7,7 +7,6 @@ import hashlib
 import inspect
 import json
 import os
-import runpy
 import shutil
 import sys
 import textwrap
@@ -548,11 +547,10 @@ def all_levels(sources: list[tuple[str, int, str, str]]) -> None:
 
 
 def refresh_tables() -> None:
-    """Rewrite source_metadata and the gov rows of source_stats from the conformed layers."""
-    for module, argv in (("source_metadata", []), ("stats", ["--source", "gov"])):
-        name = f"cod_data.catalog.explorer.{module}"
-        sys.argv = [name, *argv]
-        runpy.run_module(name, run_name="__main__", alter_sys=True)
+    """Bring the explorer tables up to date with the conformed layers."""
+    from cod_data.catalog.explorer import refresh
+
+    refresh.tables()
 
 
 def merge() -> None:
@@ -617,7 +615,6 @@ def run() -> None:
         refresh_locations(only - failed.keys())
     else:
         merge()
-        refresh_tables()
     if failed:
         sys.exit(f"gov: {len(failed)} locations failed: {failed}")
 

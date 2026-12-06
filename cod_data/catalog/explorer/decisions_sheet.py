@@ -84,6 +84,10 @@ def main() -> None:
     write_rows(DECISIONS_CSV, rows)
     changed = sorted(k for k in old.keys() | rows.keys() if old.get(k) != rows.get(k))
     print(f"Wrote {len(rows)} rows to {DECISIONS_CSV}, changed: {changed or 'none'}")
+    if changed:
+        from cod_data.catalog.explorer import refresh
+
+        refresh.tables()
 
 
 if __name__ == "__main__":
