@@ -2,11 +2,13 @@
 Run after the conformed step."""
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
 
 from cod_data.catalog.common import BOUNDARY_SOURCES, connect, path_of
+from cod_data.catalog.explorer import unit_stats
 from cod_data.catalog.explorer.conformed import (
     CONFORMED,
     location_digests,
@@ -26,9 +28,11 @@ INPUTS = Path("tmp/catalog/stats_inputs.json")
 def update(sources: list[str] | None = None) -> None:
     """Recompute the rows of the locations whose conformed rows changed since the last run."""
     names = sources or [s.name for s in BOUNDARY_SOURCES]
-    recorded = (
-        json.loads(INPUTS.read_text()) if OUT.exists() and INPUTS.exists() else {}
-    )
+    code = hashlib.sha256(
+        b"".join(p.read_bytes() for p in (Path(__file__), Path(unit_stats.__file__)))
+    ).hexdigest()
+    record = json.loads(INPUTS.read_text()) if OUT.exists() and INPUTS.exists() else {}
+    recorded = record.get("rows", {}) if record.get("code") == code else {}
     current = dict(recorded)
     for name in names:
         for key in [k for k in current if k.startswith(f"{name}/")]:
@@ -77,7 +81,7 @@ def update(sources: list[str] | None = None) -> None:
     con.execute(f"COPY stats TO '{OUT}' {TABLE_OPTIONS}")
     con.close()
     STATS_DB.unlink(missing_ok=True)
-    INPUTS.write_text(json.dumps(current))
+    INPUTS.write_text(json.dumps({"code": code, "rows": current}))
     print(f"Wrote source comparison stats -> {OUT}")
 
 

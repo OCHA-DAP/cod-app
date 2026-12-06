@@ -150,9 +150,14 @@ def main() -> None:
     args = parser.parse_args()
 
     steps = [] if args.skip_build else args.step or STEPS
-    for step in EXPLORER_STEPS:
-        if step in steps:
-            run_explorer_step(step)
+    from cod_data.catalog.explorer import refresh
+
+    with refresh.deferred():
+        for step in EXPLORER_STEPS:
+            if step in steps:
+                run_explorer_step(step)
+    if set(steps) & set(EXPLORER_STEPS):
+        refresh.tables()
     if "tools" in steps:
         build_tools(refetch=args.refetch, detect=args.detect)
     if "global" in steps:

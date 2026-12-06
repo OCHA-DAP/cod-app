@@ -9,6 +9,7 @@ import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from functools import cache
+from importlib.metadata import version
 from pathlib import Path
 
 import duckdb
@@ -210,9 +211,19 @@ def dev_tiles(iso3: str) -> None:
         tile_labels(f, out / f"{f.stem}_labels.pmtiles", f"{f.stem}_labels")
 
 
+@cache
+def tiling_digest() -> str:
+    """The code and tiler version a published layer and its tiles come from."""
+    common = Path(__file__).parents[1] / "common.py"
+    return hashlib.sha256(
+        common.read_bytes() + version("tylertoo").encode()
+    ).hexdigest()
+
+
 def stamp_of(files: list[Path]) -> str:
     return json.dumps(
-        [
+        [tiling_digest()]
+        + [
             [str(f), location_digests(f.parent.parent.name, f.parent.name)[f.name]]
             for f in files
         ]
@@ -243,7 +254,11 @@ def adopt_stamps(sources: list[str]) -> None:
             if not stamp.exists():
                 continue
             listed = json.loads(stamp.read_text())
-            if not listed or not isinstance(listed[0][1], float):
+            if (
+                not listed
+                or not isinstance(listed[0], list)
+                or not isinstance(listed[0][1], float)
+            ):
                 continue
             files = location_files(source, m)
             if listed == [[str(f), f.stat().st_mtime] for f in files]:

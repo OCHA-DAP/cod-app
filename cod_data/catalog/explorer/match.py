@@ -2,6 +2,7 @@
 conformed layers (run the conformed step first)."""
 
 import argparse
+import hashlib
 import json
 import sys
 import tempfile
@@ -15,6 +16,7 @@ from cod_data.catalog.explorer.conformed import (
     location_digests,
     location_files,
 )
+from cod_data.catalog.lock import explorer_lock
 from cod_data.shared.geoparquet import TABLE_OPTIONS
 
 MATCH_DB = Path("tmp/catalog/match.duckdb")
@@ -150,7 +152,8 @@ def write_output(
         "CREATE TABLE new_rows (source VARCHAR, level INTEGER, iso3 VARCHAR, "
         "preferred_source VARCHAR, matched_count BIGINT, unmatched_codes VARCHAR[])"
     )
-    con.executemany("INSERT INTO new_rows VALUES (?, ?, ?, ?, ?, ?)", rows)
+    if rows:
+        con.executemany("INSERT INTO new_rows VALUES (?, ?, ?, ?, ?, ?)", rows)
 
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(
@@ -182,13 +185,16 @@ def match(
     threshold: float,
     output: Path,
     partial: bool,
-) -> None:
-    """Write the match rows of decisions' locations, keeping other locations' rows when partial."""
+) -> set[str]:
+    """Write the match rows of decisions' locations, keeping other locations' rows when
+    partial. Returns the locations whose query failed at some level."""
     wanted = {iso3 for iso3, _ in decisions}
+    failures: set[str] = set()
     # One level at a time, each written when done: each loads every source's polygons for that level.
     for level in levels:
         rows, failed = run_level(level, threshold, decisions)
-        if not rows:
+        failures |= failed
+        if not rows and not partial:
             print(
                 f"[level {level}] no match-rate rows computed, leaving its rows untouched.",
                 file=sys.stderr,
@@ -201,15 +207,19 @@ def match(
         keep += [f"iso3 = '{iso3}'" for iso3 in sorted(failed)]
         write_output(rows, output, " OR ".join(keep))
         print(f"Wrote {len(rows)} source match-rate rows for level {level} -> {output}")
+    return failures
 
 
 def update() -> None:
-    """Match the locations whose pick or any source's conformed rows changed since the last run."""
+    """Match the locations whose pick or any source's conformed rows changed since the last
+    run, and drop the rows of locations without a pick."""
     output = path_of("source_match")
     decisions = read_decisions()
-    recorded = (
+    code = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    record = (
         json.loads(INPUTS.read_text()) if output.exists() and INPUTS.exists() else {}
     )
+    recorded = record.get("rows", {}) if record.get("code") == code else {}
     current = {
         iso3: json.dumps(
             [
@@ -225,12 +235,17 @@ def update() -> None:
         for iso3, pick in decisions
     }
     stale = [d for d in decisions if current[d[0]] != recorded.get(d[0])]
-    if not stale:
+    if output.exists() and (
+        gone := sorted(record.get("rows", {}).keys() - current.keys())
+    ):
+        write_output([], output, f"iso3 NOT IN ({', '.join(repr(i) for i in gone)})")
+    if stale:
+        print(f"match: {len(stale)} locations to match", file=sys.stderr)
+        for iso3 in match(stale, [1, 2, 3, 4], 0.9, output, partial=bool(recorded)):
+            current.pop(iso3)
+    else:
         print("match: no pick or conformed changes")
-        return
-    print(f"match: {len(stale)} locations to match", file=sys.stderr)
-    match(stale, [1, 2, 3, 4], 0.9, output, partial=bool(recorded))
-    INPUTS.write_text(json.dumps(current))
+    INPUTS.write_text(json.dumps({"code": code, "rows": current}))
 
 
 def main() -> None:
@@ -242,7 +257,8 @@ def main() -> None:
     args = parser.parse_args()
     # Without arguments, only the locations whose inputs changed.
     if len(sys.argv) == 1:
-        update()
+        with explorer_lock():
+            update()
         return
     decisions = read_decisions()
     if args.iso3:

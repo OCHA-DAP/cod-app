@@ -2,13 +2,30 @@
 
 import runpy
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from cod_data.catalog.lock import explorer_lock
+
+_deferred = False
+
+
+@contextmanager
+def deferred() -> Iterator[None]:
+    """Skip tables() inside, for a caller that runs the table steps itself afterwards."""
+    global _deferred
+    _deferred = True
+    try:
+        yield
+    finally:
+        _deferred = False
 
 
 def tables() -> None:
     """source_metadata, then stats and match for the locations whose inputs changed, then
     comparison over all three."""
+    if _deferred:
+        return
     from cod_data.catalog.explorer import comparison, match, stats
 
     with explorer_lock():
