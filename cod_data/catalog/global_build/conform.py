@@ -8,6 +8,7 @@ import duckdb
 
 from cod_data.catalog.common import BOUNDARY_SOURCES, raw_path, real_unit
 from cod_data.catalog.global_build.config import (
+    COD_AB_CATALOG,
     DROP,
     FULL_COVER,
     MATCH,
@@ -239,7 +240,7 @@ def units(source: str, n: int, iso3: str) -> str:
             {f"NOT ({junk})" if junk else "false"} AS filler, {c.part}::VARCHAR AS part,
             nullif(trim({_sql(c.srcid, n)}::VARCHAR), '') AS srcid,
             nullif(trim({_sql(c.type, n)}::VARCHAR), '') AS type, {lang},
-            {n} AS leaf, {shifted(iso3, source)} AS geometry
+            {n} AS leaf, false AS copy, {shifted(iso3, source)} AS geometry
         FROM {layer(source, n, iso3)} {where}
     """
     if split := SPLIT_PARTS.get((iso3, source), {}).get(n):
@@ -259,16 +260,19 @@ def units(source: str, n: int, iso3: str) -> str:
         """
     if n == 1:
         return sql
-    # A parent without children here stops at its own level; a REMAINDER parent gets its rest.
+    # A parent without children here is copied down (keeping its leaf level); a REMAINDER parent
+    # gets its rest. Copies take id@level so they can't meet a unit's own id.
     rest = _remainder(iso3, source, n)
     return f"""
         WITH real AS ({sql}), up AS ({units(source, n - 1, iso3)}),
         kids AS (SELECT parent, ST_Union_Agg(geometry) AS g FROM real GROUP BY 1)
         SELECT * FROM real
-        UNION ALL SELECT * REPLACE (id AS parent) FROM up
+        UNION ALL SELECT * REPLACE (
+            id AS parent, regexp_replace(id, '@[0-9]+$', '') || '@' || leaf AS id, true AS copy)
+        FROM up
         WHERE NOT filler AND NOT list_contains({rest}, id)
             AND id NOT IN (SELECT parent FROM real WHERE parent IS NOT NULL)
-        UNION ALL SELECT up.* REPLACE (up.id AS parent, {n} AS leaf,
+        UNION ALL SELECT up.* REPLACE (up.id AS parent, up.id || '@{n}' AS id, {n} AS leaf, true AS copy,
             coalesce(ST_Difference(up.geometry, kids.g), up.geometry) AS geometry)
         FROM up LEFT JOIN kids ON kids.parent = up.id
         WHERE list_contains({rest}, up.id) AND NOT ST_IsEmpty(coalesce(ST_Difference(up.geometry, kids.g), up.geometry))
@@ -284,7 +288,7 @@ def _level_stats(
     stats = {
         n: con.execute(
             f"SELECT count(DISTINCT id), count(DISTINCT id){kept}, coalesce(sum(ST_Area(geometry)), 0) "
-            f"FROM ({units(source, n, iso3)}) WHERE leaf = {n} AND id IS DISTINCT FROM parent"
+            f"FROM ({units(source, n, iso3)}) WHERE NOT copy"
         ).fetchall()[0]
         for n in source_levels(source, iso3)
     }
@@ -328,7 +332,7 @@ def _by_parent(con: duckdb.DuckDBPyConnection, source: str, iso3: str, n: int) -
         ), c AS (
             SELECT parent, count(DISTINCT id) AS k, sum(ST_Area(geometry)) AS a
             FROM ({units(source, n, iso3)})
-            WHERE NOT filler AND leaf = {n} AND id IS DISTINCT FROM parent GROUP BY parent
+            WHERE NOT filler AND NOT copy GROUP BY parent
         )
         SELECT count(*) FILTER ({partly} AND NOT list_contains({rest}, p.id)), coalesce(sum(c.k), 0), count(c.parent)
         FROM p LEFT JOIN c ON c.parent = p.id
@@ -337,10 +341,8 @@ def _by_parent(con: duckdb.DuckDBPyConnection, source: str, iso3: str, n: int) -
 
 
 def depth(con: duckdb.DuckDBPyConnection, source: str, iso3: str) -> int:
-    """Deepest level with more units than the one above and FULL_COVER of level 1's area, or
-    below it each level whose parents are covered (_by_parent).
-
-    Filler units don't count, so a level of filler alone never counts."""
+    """Deepest level with more units than the one above and FULL_COVER of level 1's area (filler
+    not counted), then each next level whose parents are covered (_by_parent)."""
     stats = _level_stats(con, source, iso3)
     lvl = _deepest(stats, cover=True)
     while stats.get(lvl + 1, (0, 0, 0))[1] and _by_parent(con, source, iso3, lvl + 1):
@@ -366,11 +368,25 @@ def cod_ab(con: duckdb.DuckDBPyConnection, source: str | None, iso3: str) -> boo
     return not legacy
 
 
+def cod_ab_path(iso3: str, lvl: int) -> Path:
+    key = iso3.lower()
+    name = f"{key}_admin{lvl}"
+    return COD_AB_CATALOG / "extended" / key / "latest" / name / f"{name}.parquet"
+
+
+def build_depth(con: duckdb.DuckDBPyConnection, source: str, iso3: str) -> int:
+    """depth, capped for a current COD-AB at its deepest cod-ab extended layer."""
+    lvl = depth(con, source, iso3)
+    if cod_ab(con, source, iso3):
+        lvl = max(n for n in range(1, lvl + 1) if cod_ab_path(iso3, n).exists())
+    return lvl
+
+
 def levels(con: duckdb.DuckDBPyConnection, source: str, iso3: str) -> range:
     """The source's levels the explorer shows: below the leading levels the build leaves out,
-    down to the deepest with more units than the one above, whatever its area, or the depth."""
+    down to the deepest with more units than the one above, whatever its area, or the build's."""
     stats = _level_stats(con, source, iso3)
-    lvl = max(_deepest(stats, cover=False), depth(con, source, iso3))
+    lvl = max(_deepest(stats, cover=False), build_depth(con, source, iso3))
     skip = 0 if cod_ab(con, source, iso3) else _top(stats, lvl)
     return range(skip + 1, lvl + 1)
 
@@ -425,6 +441,7 @@ def stage_sql(
                 "lang3",
                 "filler",
                 "leaf",
+                "copy",
             )
         )
         ctes.append(
@@ -461,6 +478,7 @@ def stage_sql(
     cols += [f"u{lvl}.lang", *(f"{langs[i]} AS lang{i}" for i in (1, 2, 3))]
     return f"""
         WITH {", ".join(ctes)}
-        SELECT {", ".join(cols)}, u{lvl}.leaf - {skip} AS src_lvl, u{lvl}.geometry
+        SELECT {", ".join(cols)}, u{lvl}.leaf - {skip} AS src_lvl, u{lvl}.copy AS _copy,
+            u{lvl}.geometry
         FROM u{lvl} {joins} {f"WHERE u{lvl}.srcid IN ({keep})" if keep else ""}
     """

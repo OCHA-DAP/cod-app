@@ -37,7 +37,6 @@ from cod_data.catalog.global_build.config import (
     ADM0_SPLIT,
     BUILD,
     BUILD_ID_FILE,
-    COD_AB_CATALOG,
     CODE_FIELD,
     FINGERPRINT_FILE,
     GAP_WIDTH,
@@ -59,8 +58,9 @@ from cod_data.catalog.global_build.config import (
 from cod_data.catalog.global_build.conform import (
     COLUMNS,
     _key,
+    build_depth,
     cod_ab,
-    depth,
+    cod_ab_path,
     every_layer,
     shifted,
     stage_sql,
@@ -167,12 +167,6 @@ def _punch(con: duckdb.DuckDBPyConnection, path: Path, work: Path) -> Path:
     return out
 
 
-def _cod_ab_path(iso3: str, lvl: int) -> Path:
-    key = iso3.lower()
-    name = f"{key}_admin{lvl}"
-    return COD_AB_CATALOG / "extended" / key / "latest" / name / f"{name}.parquet"
-
-
 def _split_extended(
     con: duckdb.DuckDBPyConnection,
     originals: list[Path],
@@ -252,7 +246,7 @@ def _cod_ab_extended(
     work: Path,
 ) -> list[Path]:
     """Each original with the cod-ab catalog's extended geometry, joined 1:1 by OCHA P-code."""
-    src = _cod_ab_path(iso3, lvl)
+    src = cod_ab_path(iso3, lvl)
     rows, codes = con.execute(
         f"SELECT count(*), count(DISTINCT adm{lvl}_pcode) FROM '{src}'"
     ).fetchall()[0]
@@ -286,14 +280,11 @@ def _cod_ab_extended(
 
 def _stage(
     con: duckdb.DuckDBPyConnection, iso3: str, source: str, parents: Path, work: Path
-) -> list[Path]:
+) -> list[tuple[Path, Path | None]]:
     """Write the pick's coded original per match key; return each with its MATCH geometry, if any."""
     create_macros(con)
-    lvl = depth(con, source, iso3)
+    lvl = build_depth(con, source, iso3)
     current = cod_ab(con, source, iso3)
-    if current:
-        # The cod-ab catalog extends only the levels clean enough to use.
-        lvl = max(n for n in range(1, lvl + 1) if _cod_ab_path(iso3, n).exists())
     name = con.execute(
         f"SELECT arg_max(adm0_name, ST_Area(geometry)) FROM '{parents}'"
     ).fetchall()[0][0]
@@ -301,7 +292,7 @@ def _stage(
     keep = None
     if current:
         # Units the cod-ab catalog leaves out of its extended layer (e.g. Abyei) are dropped.
-        keep = f"SELECT adm{lvl}_pcode FROM '{_cod_ab_path(iso3, lvl)}'"
+        keep = f"SELECT adm{lvl}_pcode FROM '{cod_ab_path(iso3, lvl)}'"
     # The cod-ab extended layers keep their own levels.
     skip = 0 if current else top(con, source, iso3, lvl)
     write_geoparquet(con, stage_sql(source, iso3, lvl, name, keep, skip), raw)
@@ -664,7 +655,8 @@ def _build(
             input_exclude=[MATCH_KEY],
             fill=FILL,
             # Groups clipped to ADM0_SPLIT pieces or MATCH parents meet at different vertices.
-            clean=iso3 in ADM0_SPLIT or (iso3, source) in MATCH,
+            clean=iso3 in ADM0_SPLIT
+            or ((iso3, source) in MATCH and not cod_ab(con, source, iso3)),
             fill_schema=True,
             name_field=NAME_FIELD,
             code_field=CODE_FIELD,
@@ -779,7 +771,7 @@ def fingerprint(
         parts += [
             f"cod-ab adm{n} {file_hash(p)}"
             for n in range(1, MAX_LVL + 1)
-            if (p := _cod_ab_path(iso3, n)).exists()
+            if (p := cod_ab_path(iso3, n)).exists()
         ]
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()
 

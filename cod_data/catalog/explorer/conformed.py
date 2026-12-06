@@ -156,9 +156,9 @@ def conform_location(
             )
             write_geoparquet(
                 con,
-                f"SELECT '{iso3}' AS iso3, * EXCLUDE ({', '.join(internal)}, src_lvl, geometry), "
+                f"SELECT '{iso3}' AS iso3, * EXCLUDE ({', '.join(internal)}, src_lvl, _copy, geometry), "
                 f"{hover_id} AS hover_id, geometry "
-                f"FROM ({conform.stage_sql(source, iso3, n, name, skip=skip)})",
+                f"FROM ({conform.stage_sql(source, iso3, n, name, skip=skip)}) WHERE NOT _copy",
                 work / f"{source}_adm{m}.parquet",
             )
     except Exception as e:  # noqa: BLE001
