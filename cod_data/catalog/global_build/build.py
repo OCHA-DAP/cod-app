@@ -34,6 +34,7 @@ from cod_data.catalog.global_build.adm0 import write_parents
 from cod_data.catalog.global_build.config import (
     ADM0,
     ADM0_LAYERS,
+    ADM0_SPLIT,
     BUILD,
     BUILD_ID_FILE,
     COD_AB_CATALOG,
@@ -48,6 +49,7 @@ from cod_data.catalog.global_build.config import (
     PARTS,
     PROD_THREADS,
     RELEASE_FILE,
+    SEED,
     THREADS,
     VALID_FROM_FILE,
     VERSION_FILE,
@@ -55,6 +57,7 @@ from cod_data.catalog.global_build.config import (
 )
 from cod_data.catalog.global_build.conform import (
     COLUMNS,
+    _key,
     cod_ab,
     depth,
     every_layer,
@@ -67,7 +70,11 @@ from cod_data.catalog.global_build.merge import adm0_names, merge, merged
 from cod_data.shared.geoparquet import write_geoparquet
 
 LEVEL_COLS = ("name", "name1", "name2", "name3", "pcode", "srcid", "type")
-FILL = {"adm0_pcode": "adm0_pcode", "adm0_name": "adm0_name"}
+FILL = {
+    "adm0_pcode": "adm0_pcode",
+    "adm0_name": "adm0_name",
+    "adm0_srcid": "adm0_srcid",
+}
 # Code a location's build runs, hashed by --release only; adm0.py's output is digested as rows.
 CODE = [
     *(
@@ -86,12 +93,23 @@ def staged_columns() -> list[str]:
 
 
 def _pad(
-    con: duckdb.DuckDBPyConnection, src: Path, key: str, out: Path, where: str = "true"
+    con: duckdb.DuckDBPyConnection,
+    src: Path,
+    parents: Path,
+    key: str,
+    out: Path,
+    where: str = "true",
 ) -> None:
+    """Write src in the staged columns, keyed to parent key and carrying its ADM0 unit id."""
     have = {r[0] for r in con.execute(f"DESCRIBE FROM '{src}'").fetchall()}
+    srcid = (
+        f"(SELECT any_value(adm0_srcid) FROM '{parents}' WHERE {MATCH_KEY} = '{key}')"
+    )
     cols = [
         f"'{key}' AS {c}"
         if c == MATCH_KEY
+        else f"{srcid} AS {c}"
+        if c == "adm0_srcid"
         else c
         if c in have
         else f"NULL::VARCHAR AS {c}"
@@ -151,6 +169,71 @@ def _cod_ab_path(iso3: str, lvl: int) -> Path:
     key = iso3.lower()
     name = f"{key}_admin{lvl}"
     return COD_AB_CATALOG / "extended" / key / "latest" / name / f"{name}.parquet"
+
+
+def _split_extended(
+    con: duckdb.DuckDBPyConnection,
+    originals: list[Path],
+    parents: Path,
+    work: Path,
+    seed: str | None,
+) -> list[Path]:
+    """Extend an ADM0_SPLIT location's units as one coverage, then cut it at the pieces: a unit's
+    part in another piece joins the unit there it shares the most boundary with. A SEED unit
+    is left out of the extension and takes every part in its piece."""
+    keys = [
+        con.execute(f"SELECT any_value({MATCH_KEY}) FROM '{o}'").fetchall()[0][0]
+        for o in originals
+    ]
+    combined = work / "split_original.parquet"
+    files = ", ".join(
+        f"'{o}'" for o, k in zip(originals, keys, strict=True) if k != seed
+    )
+    write_geoparquet(con, f"SELECT * FROM read_parquet([{files}])", combined)
+    extended = extend_layer(con, combined, work)
+    con.execute(f"""
+        CREATE OR REPLACE TEMP TABLE e AS
+        SELECT row_number() OVER () AS rid, * FROM '{extended}';
+        -- Parts under 1 m² are float slivers along the cut.
+        CREATE OR REPLACE TEMP TABLE part AS
+        SELECT rid, own, piece, ST_Union_Agg(d.geom) AS g FROM (
+            SELECT e.rid, e.{MATCH_KEY} AS own, p.{MATCH_KEY} AS piece,
+                unnest(ST_Dump(ST_CollectionExtract(ST_Intersection(e.geometry, p.geometry), 3))) AS d
+            FROM e JOIN '{parents}' p ON ST_Intersects(e.geometry, p.geometry)
+        ) WHERE ST_Area_Spheroid(d.geom) >= 1 GROUP BY ALL;
+        CREATE OR REPLACE TEMP TABLE moved AS
+        SELECT f.rid AS from_rid, f.g, arg_max(h.rid, ST_Length(ST_Intersection(f.g, h.g))) AS rid
+        FROM part f JOIN part h ON h.piece = f.piece AND h.own = h.piece AND ST_Intersects(f.g, h.g)
+        WHERE f.own <> f.piece GROUP BY f.rid, f.g;
+    """)
+    stray = con.execute(
+        f"SELECT count(*) FROM part WHERE own <> piece AND piece IS DISTINCT FROM {f"'{seed}'" if seed else 'NULL'} "
+        "AND (rid, g::BLOB) NOT IN (SELECT (from_rid, g::BLOB) FROM moved)"
+    ).fetchall()[0][0]
+    if stray:
+        raise ValueError(f"{work.name}: {stray} parts touch no unit of their piece")
+    out = []
+    for o, key in zip(originals, keys, strict=True):
+        path = work / f"{key.lower()}_split.parquet"
+        query = (
+            f"""
+            SELECT o.* REPLACE (u.geometry AS geometry) FROM '{o}' o,
+                (SELECT ST_Union_Agg(g) AS geometry FROM part WHERE piece = '{key}') u
+        """
+            if key == seed
+            else f"""
+            SELECT e.* EXCLUDE (rid) REPLACE (u.geometry AS geometry)
+            FROM e JOIN (
+                SELECT rid, ST_Union_Agg(g) AS geometry FROM (
+                    SELECT rid, g FROM part WHERE own = piece AND piece = '{key}'
+                    UNION ALL SELECT rid, g FROM moved WHERE rid IN (SELECT rid FROM e WHERE {MATCH_KEY} = '{key}')
+                ) GROUP BY rid
+            ) u USING (rid)
+        """
+        )
+        write_geoparquet(con, query, path)
+        out.append(path)
+    return out
 
 
 def _cod_ab_extended(
@@ -215,6 +298,8 @@ def _stage(
     skip = 0 if current else top(con, source, iso3, lvl)
     write_geoparquet(con, stage_sql(source, iso3, lvl, name, keep, skip), raw)
     lvl -= skip
+    if seed := SEED.get((iso3, source)):
+        _seed(con, raw, parents, lvl, skip, seed)
     checks = " OR ".join(
         f"_id{n} IS NULL OR _parents{n} > 1" for n in range(1, lvl + 1)
     )
@@ -239,20 +324,29 @@ def _stage(
         threads=THREADS,
         tmp_dir=work,
     )
-    if iso3 not in PARTS:
-        original = work / f"{iso3.lower()}.parquet"
-        _pad(con, coded, iso3, original)
+    _repeat_leaves(con, coded, lvl)
+    covered = f"list_contains({PARTS[iso3]}, adm0_srcid)" if iso3 in PARTS else "true"
+    units, keys = con.execute(
+        f"SELECT count(DISTINCT adm0_srcid), list({MATCH_KEY} ORDER BY {MATCH_KEY}) "
+        f"FROM '{parents}' WHERE {covered}"
+    ).fetchall()[0]
+    if units > 1 and iso3 not in PARTS:
+        raise ValueError(f"{iso3}: {units} ADM0 units, so the source needs PARTS")
+    if len(keys) == 1:
+        original = work / f"{keys[0].lower()}.parquet"
+        _pad(con, coded, parents, keys[0], original)
         return [original]
-    # Unit to part by interior point; points off every part (coastal slivers) by overlap, else nearest.
+    # Unit to covered part by interior point; points off them (coastal slivers) by overlap, else nearest.
     con.execute(f"""
         CREATE OR REPLACE TEMP TABLE unit_part AS
-        WITH u AS (
+        WITH p AS (SELECT * FROM '{parents}' WHERE {covered}),
+        u AS (
             SELECT adm{lvl}_pcode AS pcode, geometry,
                 (ST_MaximumInscribedCircle(geometry, 1e-6)).center AS pt
             FROM '{coded}'
         ), hit AS (
             SELECT u.pcode, any_value(p.{MATCH_KEY}) AS part
-            FROM u JOIN '{parents}' p ON ST_Within(u.pt, p.geometry) GROUP BY 1
+            FROM u JOIN p ON ST_Within(u.pt, p.geometry) GROUP BY 1
         )
         SELECT * FROM hit
         UNION ALL
@@ -260,36 +354,84 @@ def _stage(
             arg_max(p.{MATCH_KEY}, ST_Area(ST_Intersection(u.geometry, p.geometry)))
                 FILTER (ST_Intersects(u.geometry, p.geometry)),
             arg_min(p.{MATCH_KEY}, ST_Distance(u.geometry, p.geometry)))
-        FROM u, '{parents}' p WHERE u.pcode NOT IN (SELECT pcode FROM hit) GROUP BY 1
+        FROM u, p WHERE u.pcode NOT IN (SELECT pcode FROM hit) GROUP BY 1
     """)
-    stray = con.execute(
-        f"SELECT part, count(*) FROM unit_part WHERE NOT list_contains({PARTS[iso3]}, part) "
-        "GROUP BY 1"
-    ).fetchall()
-    if stray:
-        raise ValueError(f"{iso3}: units in parts outside {PARTS[iso3]}: {stray}")
     originals = []
-    for part in PARTS[iso3]:
+    for part in keys:
         original = work / f"{part.lower()}.parquet"
         inside = (
             f"adm{lvl}_pcode IN (SELECT pcode FROM unit_part WHERE part = '{part}')"
         )
-        _pad(con, coded, part, original, inside)
+        _pad(con, coded, parents, part, original, inside)
         originals.append(original)
     return originals
+
+
+def _seed(
+    con: duckdb.DuckDBPyConnection,
+    raw: Path,
+    parents: Path,
+    lvl: int,
+    skip: int,
+    seed: tuple[str, str, str],
+) -> None:
+    """Cut a SEED piece out of raw's units and add it as one unit at every level."""
+    key, srcid, name = seed
+    if skip:
+        raise ValueError(f"SEED {key}: the source's top levels are skipped")
+    piece = f"(SELECT geometry FROM '{parents}' WHERE {MATCH_KEY} = '{key}')"
+    if not con.execute(f"SELECT count(*) FROM {piece}").fetchall()[0][0]:
+        raise ValueError(f"SEED {key}: no such parent")
+    unit = f"(SELECT '{srcid}' AS srcid, '{name}' AS name, NULL AS name1, NULL AS name2, NULL AS name3, 'seed' AS id) s"
+    cols = ", ".join(
+        f"'{name}' AS adm{m}_name, {_key('s')} AS adm{m}_pcode, '{srcid}' AS adm{m}_srcid, "
+        f"'seed' AS _id{m}, 1 AS _parents{m}"
+        for m in range(1, lvl + 1)
+    )
+    cut = raw.with_name("raw_cut.parquet")
+    write_geoparquet(
+        con,
+        f"""
+        SELECT * REPLACE (ST_Difference(geometry, {piece}) AS geometry) FROM '{raw}'
+        WHERE NOT ST_IsEmpty(ST_Difference(geometry, {piece}))
+        UNION ALL BY NAME
+        SELECT r.adm0_name, {cols}, r.lang, 1 AS src_lvl, p.geometry
+        FROM (SELECT any_value(adm0_name) AS adm0_name, any_value(lang) AS lang FROM '{raw}') r,
+            {piece} p, {unit}
+    """,
+        cut,
+    )
+    cut.replace(raw)
+
+
+def _repeat_leaves(con: duckdb.DuckDBPyConnection, coded: Path, lvl: int) -> None:
+    """Repeat the fields of units that stop above lvl (src_lvl) at each deeper level."""
+    if not con.execute(
+        f"SELECT count(*) FROM '{coded}' WHERE src_lvl < {lvl}"
+    ).fetchall()[0][0]:
+        return
+    cols = ", ".join(
+        f"CASE {' '.join(f'WHEN src_lvl = {k} THEN adm{k}_{c}' for k in range(1, n))} "
+        f"ELSE adm{n}_{c} END AS adm{n}_{c}"
+        for n in range(2, lvl + 1)
+        for c in LEVEL_COLS
+    )
+    out = coded.with_name("coded_leaves.parquet")
+    write_geoparquet(con, f"SELECT * REPLACE ({cols}) FROM '{coded}'", out)
+    out.replace(coded)
 
 
 def _copy_adm0(con: duckdb.DuckDBPyConnection, parents: Path, work: Path) -> None:
     """Write package's outputs for a location with no subnational units: every level is its ADM0."""
     adm0 = f"""
-        SELECT min({MATCH_KEY}) AS {MATCH_KEY}, adm0_pcode, adm0_name,
+        SELECT min({MATCH_KEY}) AS {MATCH_KEY}, adm0_pcode, adm0_name, adm0_srcid,
             ST_Union_Agg(geometry) AS geometry
-        FROM '{parents}' GROUP BY adm0_pcode, adm0_name
+        FROM '{parents}' GROUP BY adm0_pcode, adm0_name, adm0_srcid
     """
     for n in range(1, MAX_LVL + 1):
         cols = [
             f"adm0_{c} AS adm{k}_{c}"
-            if c in ("name", "pcode")
+            if c in ("name", "pcode", "srcid")
             else f"NULL::VARCHAR AS adm{k}_{c}"
             for k in range(n + 1)
             for c in LEVEL_COLS
@@ -300,7 +442,9 @@ def _copy_adm0(con: duckdb.DuckDBPyConnection, parents: Path, work: Path) -> Non
             con, f"SELECT {', '.join(select)} FROM ({adm0})", work / f"admin{n}.parquet"
         )
     point = [
-        f"adm0_{c} AS {c}" if c in ("name", "pcode") else f"NULL::VARCHAR AS {c}"
+        f"adm0_{c} AS {c}"
+        if c in ("name", "pcode", "srcid")
+        else f"NULL::VARCHAR AS {c}"
         for c in LEVEL_COLS
     ]
     write_geoparquet(
@@ -372,10 +516,17 @@ def _build(
             )
             for o in _stage(con, iso3, source, parents, work)
         ]
-        lvl = con.execute(f"SELECT max(src_lvl) FROM '{originals[0]}'").fetchall()[0][0]
+        files = ", ".join(f"'{o}'" for o in originals)
+        lvl = con.execute(
+            f"SELECT max(src_lvl) FROM read_parquet([{files}])"
+        ).fetchall()[0][0]
         inputs = (
             _cod_ab_extended(con, iso3, originals, lvl, work)
             if cod_ab(con, source, iso3)
+            else _split_extended(
+                con, originals, parents, work, (SEED.get((iso3, source)) or (None,))[0]
+            )
+            if iso3 in ADM0_SPLIT
             else [extend_layer(con, o, work) for o in originals]
         )
         for tier, paths in (("original", originals), ("extended", inputs)):
@@ -391,7 +542,8 @@ def _build(
             overlay_include=[MATCH_KEY],
             input_exclude=[MATCH_KEY],
             fill=FILL,
-            clean=False,
+            # Groups clipped to ADM0_SPLIT pieces meet at different vertices along the cut.
+            clean=iso3 in ADM0_SPLIT,
             fill_schema=True,
             name_field=NAME_FIELD,
             code_field=CODE_FIELD,

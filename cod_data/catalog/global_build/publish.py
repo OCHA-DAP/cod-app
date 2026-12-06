@@ -1,6 +1,7 @@
 """Stage the global build: adm{n}-{geom} collections in catalog/global/, one collection per location in
 catalog/iso3/<iso3>/, and each picked location's source layers in catalog/source/<iso3>/."""
 
+import csv
 import hashlib
 import json
 import shutil
@@ -32,6 +33,7 @@ from cod_data.catalog.global_build.build import (
 from cod_data.catalog.global_build.build import inputs as picks_and_iso3s
 from cod_data.catalog.global_build.config import (
     ADM0,
+    ADM0_BUNDLES,
     BUILD,
     BUILD_ID_FILE,
     FINGERPRINT_FILE,
@@ -96,7 +98,8 @@ def layer_sql(n: int, geom: str, polygons: str, points: str, lines: str) -> str:
     return {
         "polygons": f"SELECT * FROM {polygons}",
         "points": f"""SELECT p.* EXCLUDE (adm_lvl), g.level FROM {points} p
-            JOIN (SELECT adm{n}_pcode, level FROM {polygons}) g ON p.pcode = g.adm{n}_pcode
+            JOIN (SELECT adm{n}_pcode, adm{n}_srcid, level FROM {polygons}) g
+              ON p.pcode = g.adm{n}_pcode AND p.srcid IS NOT DISTINCT FROM g.adm{n}_srcid
             WHERE p.adm_lvl = {n}""",
         "lines": f"SELECT * EXCLUDE (adm_lvl), adm_lvl AS level FROM {lines} WHERE adm_lvl <= {n}",
     }[geom]
@@ -251,6 +254,20 @@ def source_labels(
     }
 
 
+def bundles(iso3s: set[str]) -> dict[str, list[str]]:
+    """Location -> the disputed areas its package also holds, from ADM0_BUNDLES."""
+    with ADM0_BUNDLES.open(encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f))
+    out: dict[str, list[str]] = {}
+    for r in rows:
+        for iso3 in r["bundle_with"].split(";"):
+            out.setdefault(iso3, []).append(r["adm0_pcode"])
+    unknown = sorted({*out, *(r["adm0_pcode"] for r in rows)} - iso3s)
+    if unknown:
+        raise ValueError(f"{ADM0_BUNDLES.name}: not in the build: {unknown}")
+    return out
+
+
 def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
     src = BUILD / ADM0
     work = src / "iso3"
@@ -259,11 +276,14 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
         con.execute(f"SELECT iso3, selected_source FROM {DECISIONS}").fetchall()
     )
     labels = source_labels(con, picks)
-    names = dict(
-        con.execute(
-            f"SELECT adm0_pcode, any_value(adm0_name) FROM '{src}/adm1_polygons.parquet' GROUP BY 1"
+    units = merge.unit_names(src)
+    names = {
+        i: units[i][None]
+        for (i,) in con.execute(
+            f"SELECT DISTINCT adm0_pcode FROM '{src}/adm1_polygons.parquet'"
         ).fetchall()
-    )
+    }
+    bundled = bundles(set(names))
     for old in sorted(
         p for p in ISO3.glob("*/") if p.is_dir() and not p.name.startswith(".")
     ):
@@ -275,16 +295,30 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
     for iso3, adm0_name in sorted(names.items()):
         folder = ISO3 / iso3.lower()
         folder.mkdir(parents=True, exist_ok=True)
-        digest = staged_digest(work / iso3.lower(), adm0_name)
+        members = [iso3, *bundled.get(iso3, [])]
+        digest = hashlib.sha256(
+            "".join(
+                staged_digest(work / m.lower(), repr(sorted(units[m].items(), key=str)))
+                for m in members
+            ).encode()
+            + ADM0_BUNDLES.read_bytes()
+        ).hexdigest()
         parquets = {(n, g): folder / f"{name(n, g)}.parquet" for n, g in LAYERS}
         if staged.get(iso3) != digest or not all(p.exists() for p in parquets.values()):
             restaged += 1
             for (n, geom), parquet in parquets.items():
                 source = src / f"adm{n}_polygons.parquet"
                 points, lines = (
-                    merge.located(src, g, iso3, adm0_name) for g in GEOMS[1:]
+                    "("
+                    + " UNION ALL BY NAME ".join(
+                        f"SELECT * FROM {merge.located(src, g, m, units[m])}"
+                        for m in members
+                    )
+                    + ")"
+                    for g in GEOMS[1:]
                 )
-                polygons = f"(SELECT * FROM '{source}' WHERE adm0_pcode = '{iso3}')"
+                codes = ", ".join(f"'{m}'" for m in members)
+                polygons = f"(SELECT * FROM '{source}' WHERE adm0_pcode IN ({codes}))"
                 query = layer_sql(n, geom, polygons, points, lines)
                 order = LOCAL_HILBERT if geom == "lines" else ORDER[geom].format(n=n)
                 write(con, query, parquet, order, ISO3_ROW_GROUP)
@@ -297,11 +331,17 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
         pick = picks.get(iso3)
         label = labels.get(iso3)
         source = f" Source: {label}." if label else ""
+        extra = sorted({n for m in members[1:] for k, n in units[m].items() if k})
+        also = (
+            f" Also includes {', '.join(extra)} as their own admin 0 units."
+            if extra
+            else ""
+        )
         write_yaml(
             folder / ".portolan" / "metadata.yaml",
             {
                 "title": f"{adm0_name} ({iso3}) COD-AB layers",
-                "description": f"Admin levels 1 to {MAX_LVL}, each with polygons, label points and boundary lines, edge-matched to the global layers.{source} Parts no source covers repeat their admin 0 area at every level.",
+                "description": f"Admin levels 1 to {MAX_LVL}, each with polygons, label points and boundary lines, edge-matched to the global layers.{source}{also} Parts no source covers repeat their admin 0 area at every level.",
                 "providers": [PROVIDER],
                 "processing_notes": notes,
                 "keywords": [iso3, *([pick] if pick else [])],
@@ -315,7 +355,7 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
 def stage_source(con: duckdb.DuckDBPyConnection, notes: str) -> None:
     """Write each picked location's source layers, ADM0 named, into source/<iso3>/."""
     work = BUILD / ADM0 / "iso3"
-    names = merge.adm0_names(BUILD / ADM0)
+    names = merge.unit_names(BUILD / ADM0)
     staged = json.loads(STAGED.read_text()) if STAGED.exists() else {}
     picks = dict(
         con.execute(f"SELECT iso3, selected_source FROM {DECISIONS}").fetchall()
@@ -339,7 +379,7 @@ def stage_source(con: duckdb.DuckDBPyConnection, notes: str) -> None:
         folder = SOURCE / key
         folder.mkdir(parents=True, exist_ok=True)
         name = names[iso3]
-        digest = staged_digest(work / key, name)
+        digest = staged_digest(work / key, repr(sorted(name.items(), key=str)))
         layers = {t: folder / f"{key}_{t}.parquet" for t in TIERS}
         if staged.get(f"source/{iso3}") != digest or not all(
             p.exists() for p in layers.values()
@@ -377,8 +417,8 @@ def stale(adm0: str) -> list[str]:
             write_parents(con, adm0, parents)
             picks, iso3s = picks_and_iso3s(con, parents)
             rows = digests(con, parents, set(picks.values()))
-            names = merge.adm0_names(Path(tmp))
-        built_names = merge.adm0_names(out)
+            names = merge.unit_names(Path(tmp))
+        built_names = merge.unit_names(out)
         merged_iso3s = {
             r[0]
             for r in con.execute(
@@ -397,7 +437,7 @@ def stale(adm0: str) -> list[str]:
             i,
             picks.get(i),
             rows,
-            name=names[i] if (folders[i] / NAMED_FILE).exists() else None,
+            name=names[i][None] if (folders[i] / NAMED_FILE).exists() else None,
         )
         or built_names.get(i) != names[i]
         or (folders[i] / VALID_FROM_FILE).read_text() != valid_from(picks.get(i), i)

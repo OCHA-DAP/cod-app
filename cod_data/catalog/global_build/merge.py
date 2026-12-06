@@ -50,32 +50,63 @@ def adm0_names(out: Path) -> dict[str, str]:
         con.close()
 
 
-def named(rel: str, iso3: str, name: str, prefixes: list[str]) -> str:
-    """rel with each {p}name set to name on the ADM0's own rows, those whose {p}pcode is iso3."""
-    quoted = name.replace("'", "''")
+def unit_names(out: Path) -> dict[str, dict[str | None, str]]:
+    """iso3 -> its ADM0 units' names by adm0_srcid from parents.parquet; None holds the largest's."""
+    con = connect()
+    try:
+        rows = con.execute(
+            "SELECT adm0_pcode, adm0_srcid, any_value(adm0_name), sum(ST_Area(geometry)) "
+            f"FROM '{out / 'parents.parquet'}' GROUP BY 1, 2 ORDER BY 4"
+        ).fetchall()
+    finally:
+        con.close()
+    names: dict[str, dict[str | None, str]] = {}
+    for iso3, srcid, name, _ in rows:
+        names.setdefault(iso3, {})[srcid] = name
+        names[iso3][None] = name
+    return names
+
+
+def named(
+    rel: str, iso3: str, names: dict[str | None, str], prefixes: list[str]
+) -> str:
+    """rel with each {p}name set to its unit's name on the ADM0's own rows, those whose {p}pcode
+    is iso3, matched on {p}srcid."""
+
+    def q(v: str) -> str:
+        return "'" + v.replace("'", "''") + "'"
+
+    def unit(p: str) -> str:
+        whens = " ".join(f"WHEN {q(k)} THEN {q(v)}" for k, v in names.items() if k)
+        return (
+            f"CASE {p}srcid {whens} ELSE {q(names[None])} END"
+            if whens
+            else q(names[None])
+        )
+
     cases = ", ".join(
-        f"CASE WHEN {p}pcode = '{iso3}' THEN '{quoted}' ELSE {p}name END AS {p}name"
+        f"CASE WHEN {p}pcode = '{iso3}' THEN {unit(p)} ELSE {p}name END AS {p}name"
         for p in prefixes
     )
     return f"(SELECT * REPLACE ({cases}) FROM {rel})"
 
 
-def located(out: Path, geom: str, iso3: str, name: str) -> str:
+def located(out: Path, geom: str, iso3: str, names: dict[str | None, str]) -> str:
     """One location's points or lines, named."""
     prefixes = [""] if geom == "points" else ["a_", "b_"]
     rel = f"read_parquet('{out / 'iso3' / iso3.lower() / f'{geom}.parquet'}')"
-    return named(rel, iso3, name, prefixes)
+    return named(rel, iso3, names, prefixes)
 
 
 CONSTANT = ["version", "updated", "valid_from", "valid_to", *LANG]
 
 
-def polygons_sql(work: Path, n: int, name: str) -> str:
+def polygons_sql(work: Path, n: int, names: dict[str | None, str]) -> str:
     """Level-n polygons in the schema's field order, deepest level first, with spec metadata."""
     cols = level_cols(n)
     valid_from = (work / VALID_FROM_FILE).read_text().strip()
     valid_from = f"DATE '{valid_from}'" if valid_from else "NULL::DATE"
-    # Fill parts of one iso3 (AUS's islands) share a code, so they merge into one row.
+    # Fill parts of one ADM0 unit share a code and srcid, so they merge into one row.
     # Fill rows carry the ADM0 layer's English names. A location's lang{i} is set on all its
     # rows when any of its units has a name{i}.
     langs = [
@@ -92,7 +123,7 @@ def polygons_sql(work: Path, n: int, name: str) -> str:
                 {valid_from} AS valid_from, NULL::DATE AS valid_to,
                 CASE WHEN src_lvl IS NULL THEN 'en' ELSE lang END AS lang, {", ".join(langs)},
                 src_lvl, ST_Union_Agg(geometry) AS geometry
-            FROM {named(f"read_parquet('{work}/admin{n}.parquet')", work.name.upper(), name, [f"adm{k}_" for k in range(n + 1)])}
+            FROM {named(f"read_parquet('{work}/admin{n}.parquet')", work.name.upper(), names, [f"adm{k}_" for k in range(n + 1)])}
             GROUP BY ALL
         )
     """
@@ -102,7 +133,8 @@ def check(con: duckdb.DuckDBPyConnection, path: Path, n: int) -> list[str]:
     """Raise on spec code violations; return report lines for softer gaps."""
     t = f"read_parquet('{path}')"
     hard = {
-        "duplicate or null pcode": f"SELECT count(*) - count(DISTINCT adm{n}_pcode) + count(*) FILTER (adm{n}_pcode IS NULL) FROM {t}",
+        # Level-0 rows of one iso3's several ADM0 units share the iso3 as code; their srcid tells them apart.
+        "duplicate or null pcode": f"SELECT count(*) - count(DISTINCT (adm{n}_pcode, CASE WHEN level = 0 THEN adm0_srcid END)) + count(*) FILTER (adm{n}_pcode IS NULL) FROM {t}",
         "pcode not under parent": " + ".join(
             f"(SELECT count(*) FROM {t} WHERE NOT coalesce(starts_with(adm{k}_pcode, adm{k - 1}_pcode || '.')"
             f" OR (level < {k} AND adm{k}_pcode = adm{k - 1}_pcode), false))"
@@ -163,12 +195,12 @@ def fingerprint(out: Path, iso3s: list[str]) -> str:
     h = hashlib.sha256()
     for code in CODE:
         h.update(code.read_bytes())
-    names = adm0_names(out)
+    names = unit_names(out)
     for i in iso3s:
         folder = out / "iso3" / i.lower()
         for f in (BUILD_ID_FILE, VALID_FROM_FILE):
             h.update(f"{i}/{f}:{(folder / f).read_text()}\n".encode())
-        h.update(f"{i}/name:{names.get(i)}\n".encode())
+        h.update(f"{i}/name:{sorted(names.get(i, {}).items(), key=str)}\n".encode())
     return h.hexdigest()
 
 
@@ -200,7 +232,7 @@ def current(out: Path) -> bool:
 
 
 def merge(out: Path, iso3s: list[str]) -> list[str]:
-    names = adm0_names(out)
+    names = unit_names(out)
     con = connect(threads=PROD_THREADS)
     report, staged = [], []
     for n in range(1, MAX_LVL + 1):

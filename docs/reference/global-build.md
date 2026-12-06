@@ -15,22 +15,42 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   default, `improved` or `fieldmaps`) from the adm0-app catalog
   (`ADM0_CATALOG`), source layers as downloaded from the explorer catalog's
   local `.raw/` tier, and gov from each location's dissolved levels.
-- Each ADM0 location MUST take its M49 name ("Country or Area" of the
-  explorer's `m49` table), else its name in the `improved` layer, else its
-  name in the ADM0 layer. The merge and the `global` step MUST set it from
-  `parents.parquet` on `adm0_name` and on the ADM0's own rows (fill rows and
-  points whose P-code is the iso3), so a name change MUST NOT rebuild a
-  location. The explorer's conformed layers MUST use the same names.
+- Each row of the ADM0 layer MUST be its own ADM0 unit, with the iso3 as
+  `adm0_pcode` and the layer's unit id as `adm0_srcid` (`GAUL0_CODE` as
+  served for `gaul`). `ADM0_SRCID` MUST set the id of a row sharing its
+  iso3's id, found by a point inside it, and the build MUST raise when the
+  point falls in no row or several, or when two rows of one iso3 share an
+  id.
+- A location with one ADM0 unit MUST take its M49 name ("Country or Area"
+  of the explorer's `m49` table), else its name in the `improved` layer,
+  else its name in the ADM0 layer. With several units, its largest MUST
+  take the M49 name where M49 lists the iso3, and each other unit its name
+  in the ADM0 layer. The merge and the `global` step MUST set each unit's
+  name from `parents.parquet` on `adm0_name` and on the unit's own rows
+  (fill rows and points whose P-code is the iso3, matched on `srcid`), so
+  a name change MUST NOT rebuild a location. The explorer's conformed
+  layers MUST use the largest unit's name.
 - The ADM0 parts that `ADM0_CUT` lists MUST be left out before
   edge-matching: each part with more than half its area inside the listed
   source units.
 - The build MUST apply the rows of `adm0_fixes.csv` whose `layer` is the
   ADM0 layer, after `ADM0_CUT`: a row with a point acts on the one part of
   its `iso3` that contains the point, a row without one on the whole
-  `iso3`. The part MUST move to `to_iso3` and take that location's name, or
-  be dropped when `to_iso3` is empty. The build MUST raise when a point
+  `iso3`. A part found by a point MUST move to the largest unit of
+  `to_iso3`, taking its name and id, and a whole `iso3` MUST move as its
+  own units. Either MUST be dropped when `to_iso3` is empty. The build MUST raise when a point
   falls in no part or several, when two rows act on one part, or when
   `to_iso3` is not already a location of the layer.
+- Each ADM0 unit in `ADM0_SPLIT` MUST be split into pieces for
+  edge-matching, each keyed by the point given for it: the unit's edge,
+  the given line (its start run 0.1 degrees on past the edge) and straight
+  lines from the line's end through the given vertices of the given
+  polygon, each stopping at the edge. A sliver MUST join the piece it
+  shares the most boundary with. The build MUST raise when the unit isn't
+  the iso3's only one, when the line isn't one line, when a given point
+  isn't a vertex of the polygon, or when a key's point falls in no piece.
+  The pieces MUST keep the unit's `adm0_pcode`, `adm0_name` and
+  `adm0_srcid`, so every output holds one ADM0 unit.
 - The build MUST NOT write to the cod-ab catalog (`COD_AB_CATALOG`) or the
   adm0-app catalog.
 
@@ -62,7 +82,11 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
 - Each unit that `COPY_DOWN` lists for a location, source and level MUST
   be copied from the level above as its own child at that level. Each unit
   that `DROP` lists MUST be left out, so its area is filled from its
-  neighbours.
+  neighbours or by a `LEAF` unit. Each unit that `LEAF` lists MUST keep
+  its level as its `level`, with its fields repeated at each deeper level.
+- A location and source in `SEED` MUST have the given `ADM0_SPLIT` piece
+  cut out of its units and added as one unit with the given `srcid` and
+  name, coded with its siblings, with its fields repeated below level 1.
 - `lang` MUST come from the source for OCHA and EuroGeographics, and MUST
   be `en` for every other source and for fill rows. An Overture unit's
   name MUST be its English name, else its primary name.
@@ -79,6 +103,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   in both its original and its cod-ab extended geometry.
 - `adm{n}_type` MUST come from the source for UNICEF and government
   picks, and MUST be null for every other source.
+- A WFP unit's `iso3` MUST match the location in any case (WFP serves
+  disputed areas in lowercase, e.g. `xJK`).
 - A WHO unit MUST be keyed by its `GUID`, with its `ADM1_GUID` as parent
   and its `ADM{n}_CODE` as `srcid`.
 - A geoBoundaries unit's parent MUST be the unit one level up in the same
@@ -104,10 +130,18 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   `topo_clean` when `topo_detect` finds any defect. Extensions MUST be
   cached by input content, the DuckDB, spatial extension and topo-tools
   versions, and the extend code.
-- For locations in `PARTS`, each unit MUST go to the ADM0 part holding its
-  maximum inscribed circle center, else its largest overlap, else the
-  nearest part. The build MUST raise if a unit lands in a part not listed.
-- Units MUST be edge-matched to the ADM0 layer with `edge_mosaic`. ADM0
+- For locations in `PARTS` or `ADM0_SPLIT`, each unit MUST go to the
+  covered piece (the listed ADM0 units, or every split piece) holding its
+  maximum inscribed circle center, else its largest overlap among them,
+  else the nearest. The build MUST raise when a location with several ADM0
+  units has a source but no `PARTS` entry.
+- An `ADM0_SPLIT` location's units, less its `SEED` unit, MUST be extended
+  as one layer and then cut at the pieces. A unit's part in another piece
+  MUST join the unit there it shares the most boundary with, parts under
+  1 m² MUST be dropped, and the `SEED` unit MUST take every part in its
+  piece. The build MUST raise on a part that touches no unit of its piece.
+- Units MUST be edge-matched to the ADM0 layer with `edge_mosaic`, with
+  its final coverage clean only for `ADM0_SPLIT` locations. ADM0
   area no unit covers MUST become one admin 0 unit per location with
   `level` 0, and a unit wholly outside the ADM0
   layer MUST be dropped and listed as `clip-empty` in the location's
@@ -140,7 +174,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   there is no date, and when the location is ADM0 fill.
 - `lang1` to `lang3` MUST be constant within a location: the source's tag
   wherever any of its units has that `name{i}`, and null otherwise.
-- The merge MUST raise on duplicate or null P-codes, fields not matching
+- The merge MUST raise on duplicate or null P-codes (level-0 rows
+  counted per `adm0_srcid`), fields not matching
   their JSON Schema `pattern`, P-codes not under their parent, a `name{i}`
   without its `lang{i}`, fields out of the JSON Schema's order, a location with more than one value,
   or a mix of null and non-null, in `version`, `updated`, `valid_from`,
@@ -205,7 +240,12 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
 - It MUST write the same twelve layers for each merged location to
   `catalog/iso3/<iso3>/`, polygons cut from the merged layer by
   `adm0_pcode` and points and lines from the location's build, and MUST
-  remove the folder of a location the merge no longer has.
+  remove the folder of a location the merge no longer has. Each disputed
+  area that `adm0_bundles.csv` bundles with the location MUST be in its
+  layers too, as its own ADM0 units, and named in its description. A
+  change to a bundled area's build or name, or to `adm0_bundles.csv`, MUST
+  restage the location. Staging MUST raise when `adm0_bundles.csv` names
+  an `adm0_pcode` or `bundle_with` location the merge lacks.
 - Each location built from a source MUST write `source_original.parquet`
   (the cleaned and coded parts) and `source_extended.parquet` (the same
   units extended, before edge-matching) to its build folder, with the

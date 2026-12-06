@@ -11,7 +11,7 @@
 ## Outputs
 
 - One `cod_ab_<iso3>.gdb.zip` per location with source layers in `catalog/source/`.
-  - `<iso3>_admin0` to `<iso3>_admin<N>`: edge-matched polygons up to the location's deepest level. Admin 0 is the union of admin 1.
+  - `<iso3>_admin0` to `<iso3>_admin<N>`: edge-matched polygons up to the location's deepest level. Admin 0 is the union of admin 1 per `adm0_pcode` and `adm0_srcid`.
   - `<iso3>_adminpoints`: one point per unit of every level, with a `level` field. `<iso3>_adminlines`: every level's lines in one layer, with levels from 1.
   - The same layers with the suffix `_original`, packaged by topo-tools from `<iso3>_original.parquet`, in the edge-matched layers' fields.
   - `<iso3>_admincapitals` as served, without `objectid` and `bbox`, where the cod-ab catalog has it.

@@ -1,4 +1,4 @@
-"""ADM0 parent rows for edge-mosaic from one adm0-app layer: one row per iso3, or per PARTS part."""
+"""ADM0 parent rows for edge-mosaic from one adm0-app layer: one row per ADM0 unit."""
 
 from pathlib import Path
 
@@ -9,9 +9,9 @@ from cod_data.catalog.global_build import conform
 from cod_data.catalog.global_build.config import (
     ADM0_CATALOG,
     ADM0_LAYERS,
+    ADM0_SPLIT,
+    ADM0_SRCID,
     MATCH_KEY,
-    PARTS,
-    PARTS_LAYER,
 )
 from cod_data.shared.geoparquet import write_geoparquet
 
@@ -23,10 +23,44 @@ ADM0_FIXES = Path(__file__).with_name("adm0_fixes.csv")
 
 
 def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
-    """Create temp table adm0 (iso3, name, area, geometry): the layer's rows less ADM0_CUT, with ADM0_FIXES,
-    named from M49, else the improved layer, else the layer itself."""
-    file, iso3, name = ADM0_LAYERS[layer]
-    i_file, i_iso3, i_name = ADM0_LAYERS["improved"]
+    """Create temp table adm0 (iso3, srcid, name, area, geometry), one unit per (iso3, srcid):
+    the layer's rows less ADM0_CUT, with ADM0_SRCID and ADM0_FIXES, named per unit."""
+    file, iso3, name, srcid = ADM0_LAYERS[layer]
+    i_file, i_iso3, i_name, _ = ADM0_LAYERS["improved"]
+    con.execute(f"""
+        CREATE OR REPLACE TEMP TABLE adm0 AS
+        SELECT {iso3} AS iso3, {srcid} AS srcid, {name} AS name, ST_Area(geometry) AS area, geometry
+        FROM read_parquet('{ADM0_CATALOG / file}')
+    """)
+    for iso3_, lon, lat, id_ in ADM0_SRCID.get(layer, ()):
+        hit = f"iso3 = '{iso3_}' AND ST_Intersects(geometry, ST_Point({lon}, {lat}))"
+        n = con.execute(f"SELECT count(*) FROM adm0 WHERE {hit}").fetchall()[0][0]
+        if n != 1:
+            raise ValueError(
+                f"{layer}: ADM0_SRCID {iso3_} {lon} {lat} matches {n} rows"
+            )
+        con.execute(f"UPDATE adm0 SET srcid = '{id_}' WHERE {hit}")
+    shared = con.execute(
+        "SELECT iso3, srcid FROM adm0 WHERE srcid IS NOT NULL GROUP BY ALL HAVING count(*) > 1"
+    ).fetchall()
+    if shared:
+        raise ValueError(f"{layer}: rows sharing an iso3 and unit id: {shared}")
+    for iso3_, cuts in ADM0_CUT.items():
+        units = " UNION ALL ".join(
+            f"SELECT geometry FROM {conform.layer(source, n, iso3_)} "
+            f"WHERE {conform.COLUMNS[source].id.format(n=n)}::VARCHAR IN ({', '.join(f"'{i}'" for i in ids)})"
+            for source, n, ids in cuts
+        )
+        con.execute(f"""
+            CREATE OR REPLACE TEMP TABLE cut AS SELECT ST_Union_Agg(geometry) AS geometry FROM ({units});
+            CREATE OR REPLACE TEMP TABLE kept AS
+            SELECT iso3, srcid, name, ST_Area(g) AS area, g AS geometry
+            FROM (SELECT iso3, srcid, name, unnest(ST_Dump(geometry)).geom AS g FROM adm0 WHERE iso3 = '{iso3_}'), cut
+            WHERE ST_Area(ST_Intersection(g, cut.geometry)) <= ST_Area(g) / 2;
+            DELETE FROM adm0 WHERE iso3 = '{iso3_}';
+            INSERT INTO adm0 SELECT * FROM kept;
+        """)
+    apply_fixes(con, layer)
     con.execute(f"""
         CREATE OR REPLACE TEMP TABLE adm0 AS
         WITH m49 AS (
@@ -37,30 +71,26 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
             SELECT {i_iso3} AS iso3, arg_max({i_name}, ST_Area(geometry)) AS name
             FROM read_parquet('{ADM0_CATALOG / i_file}') GROUP BY 1
         ),
-        src AS (SELECT {iso3} AS iso3, {name} AS name, geometry FROM read_parquet('{ADM0_CATALOG / file}'))
-        SELECT s.iso3, coalesce(m.name, i.name, s.name) AS name, ST_Area(s.geometry) AS area, s.geometry
-        FROM src s LEFT JOIN m49 m USING (iso3) LEFT JOIN improved i USING (iso3)
-    """)
-    for iso3_, cuts in ADM0_CUT.items():
-        units = " UNION ALL ".join(
-            f"SELECT geometry FROM {conform.layer(source, n, iso3_)} "
-            f"WHERE {conform.COLUMNS[source].id.format(n=n)}::VARCHAR IN ({', '.join(f"'{i}'" for i in ids)})"
-            for source, n, ids in cuts
+        unit AS (
+            SELECT iso3, srcid, arg_max(name, area) AS name, sum(area) AS area
+            FROM adm0 GROUP BY ALL
+        ),
+        named AS (
+            SELECT u.iso3, u.srcid, CASE
+                WHEN count(*) OVER w = 1 THEN coalesce(m.name, i.name, u.name)
+                WHEN u.area = max(u.area) OVER w THEN coalesce(m.name, u.name)
+                ELSE u.name END AS name
+            FROM unit u LEFT JOIN m49 m USING (iso3) LEFT JOIN improved i USING (iso3)
+            WINDOW w AS (PARTITION BY u.iso3)
         )
-        con.execute(f"""
-            CREATE OR REPLACE TEMP TABLE cut AS SELECT ST_Union_Agg(geometry) AS geometry FROM ({units});
-            CREATE OR REPLACE TEMP TABLE kept AS
-            SELECT iso3, name, ST_Area(g) AS area, g AS geometry
-            FROM (SELECT iso3, name, unnest(ST_Dump(geometry)).geom AS g FROM adm0 WHERE iso3 = '{iso3_}'), cut
-            WHERE ST_Area(ST_Intersection(g, cut.geometry)) <= ST_Area(g) / 2;
-            DELETE FROM adm0 WHERE iso3 = '{iso3_}';
-            INSERT INTO adm0 SELECT * FROM kept;
-        """)
-    apply_fixes(con, layer)
+        SELECT a.iso3, a.srcid, n.name, a.area, a.geometry
+        FROM adm0 a JOIN named n ON n.iso3 = a.iso3 AND n.srcid IS NOT DISTINCT FROM a.srcid
+    """)
 
 
 def apply_fixes(con: duckdb.DuckDBPyConnection, layer: str) -> None:
-    """Move or drop the ADM0_FIXES parts of the layer in temp table adm0."""
+    """Move or drop the ADM0_FIXES parts of the layer in temp table adm0. A part found by a point
+    joins the largest unit of its new iso3; a whole row keeps its own unit."""
     con.execute(f"""
         CREATE OR REPLACE TEMP TABLE fix AS
         SELECT row_number() OVER () AS fix, iso3, lon, lat, nullif(to_iso3, '') AS to_iso3
@@ -68,10 +98,10 @@ def apply_fixes(con: duckdb.DuckDBPyConnection, layer: str) -> None:
         WHERE layer = '{layer}';
         CREATE OR REPLACE TEMP TABLE fix_parts AS
         SELECT row_number() OVER () AS part, *
-        FROM (SELECT iso3, name, unnest(ST_Dump(geometry)).geom AS geometry
+        FROM (SELECT iso3, srcid, name, unnest(ST_Dump(geometry)).geom AS geometry
               FROM adm0 WHERE iso3 IN (SELECT iso3 FROM fix));
         CREATE OR REPLACE TEMP TABLE fix_hits AS
-        SELECT f.fix, f.iso3, f.to_iso3, p.part
+        SELECT f.fix, f.iso3, f.to_iso3, f.lon IS NULL AS whole, p.part
         FROM fix f LEFT JOIN fix_parts p ON p.iso3 = f.iso3
           AND (f.lon IS NULL OR ST_Intersects(p.geometry, ST_Point(f.lon::DOUBLE, f.lat::DOUBLE)));
     """)
@@ -98,68 +128,120 @@ def apply_fixes(con: duckdb.DuckDBPyConnection, layer: str) -> None:
     con.execute("""
         CREATE OR REPLACE TEMP TABLE fixed AS
         SELECT coalesce(h.to_iso3, p.iso3) AS iso3,
-            CASE WHEN h.to_iso3 IS NULL THEN p.name ELSE n.name END AS name,
+            CASE WHEN h.to_iso3 IS NULL OR h.whole THEN p.srcid ELSE n.srcid END AS srcid,
+            CASE WHEN h.to_iso3 IS NULL OR h.whole THEN p.name ELSE n.name END AS name,
             ST_Area(p.geometry) AS area, p.geometry
         FROM fix_parts p LEFT JOIN fix_hits h USING (part)
-        LEFT JOIN (SELECT iso3, arg_max(name, area) AS name FROM adm0 GROUP BY 1) n ON n.iso3 = h.to_iso3
+        LEFT JOIN (
+            SELECT iso3, arg_max(srcid, area) AS srcid, arg_max(name, area) AS name FROM adm0 GROUP BY 1
+        ) n ON n.iso3 = h.to_iso3
         WHERE h.part IS NULL OR h.to_iso3 IS NOT NULL;
         DELETE FROM adm0 WHERE iso3 IN (SELECT iso3 FROM fix);
         INSERT INTO adm0 SELECT * FROM fixed;
     """)
 
 
-def write_parents(con: duckdb.DuckDBPyConnection, layer: str, out: Path) -> None:
-    """Write MATCH_KEY, adm0_pcode, adm0_name and geometry."""
-    parts = ADM0_CATALOG / PARTS_LAYER
-    split = str(list(PARTS))
-    adm0_table(con, layer)
-    con.execute(
-        f"""
-        CREATE OR REPLACE TEMP TABLE pieces AS
-        SELECT row_number() OVER () AS piece, *
-        FROM (SELECT a.iso3, a.name, unnest(ST_Dump(a.geometry)).geom AS geometry
-              FROM adm0 a WHERE list_contains({split}, a.iso3));
-        CREATE OR REPLACE TEMP TABLE fm AS
-        SELECT iso_3 AS iso3, adm0_src AS part, geometry FROM read_parquet('{parts}')
-        WHERE list_contains({split}, iso_3);
-        CREATE OR REPLACE TEMP TABLE hits AS
-        SELECT p.piece, list(f.part) AS parts
-        FROM pieces p LEFT JOIN fm f
-          ON f.iso3 = p.iso3 AND ST_Intersects(f.geometry, p.geometry)
-        GROUP BY p.piece;
-        CREATE OR REPLACE TEMP TABLE piece_parts AS
-        SELECT p.*, h.parts[1] AS part, 0.0 AS dist FROM pieces p JOIN hits h USING (piece)
-        WHERE len(h.parts) = 1 AND h.parts[1] IS NOT NULL
-        UNION ALL
-        SELECT p.*, arg_max(f.part, ST_Area(ST_Intersection(f.geometry, p.geometry))), 0.0
-        FROM pieces p JOIN hits h USING (piece) JOIN fm f ON list_contains(h.parts, f.part)
-        WHERE len(h.parts) > 1 GROUP BY ALL
-        UNION ALL
-        SELECT p.*, arg_min(f.part, ST_Distance(f.geometry, p.geometry)),
-            min(ST_Distance(f.geometry, p.geometry))
-        FROM pieces p JOIN hits h USING (piece) JOIN fm f ON f.iso3 = p.iso3
-        WHERE h.parts[1] IS NULL GROUP BY ALL
-    """
+def split(con: duckdb.DuckDBPyConnection, iso3: str) -> None:
+    """Replace iso3's row in temp table unit with its ADM0_SPLIT pieces, each keyed by the point
+    inside it; slivers join the piece they share the most boundary with."""
+    cfg = ADM0_SPLIT[iso3]
+    (line_file, line_where), (poly_file, poly_where, corners) = (
+        cfg["line"],
+        cfg["through"],
     )
-    # Pieces the FieldMaps parts don't touch go to the nearest part: report how far.
-    for row in con.execute(
-        "SELECT iso3, part, count(*), round(max(dist), 3) FROM piece_parts WHERE dist > 0 "
-        "GROUP BY ALL ORDER BY ALL"
-    ).fetchall():
-        print(
-            f"{layer}: {row[0]} {row[2]} pieces outside FieldMaps to {row[1]}, up to {row[3]} degrees"
+    if (
+        con.execute(f"SELECT count(*) FROM unit WHERE iso3 = '{iso3}'").fetchall()[0][0]
+        != 1
+    ):
+        raise ValueError(f"ADM0_SPLIT {iso3}: needs exactly one ADM0 unit")
+    con.execute(f"""
+        CREATE OR REPLACE TEMP TABLE s AS
+        SELECT u.geometry AS unit, ST_LineMerge(l.g) AS line, p.g AS poly
+        FROM unit u,
+            (SELECT ST_Union_Agg(geometry) AS g FROM '{ADM0_CATALOG / line_file}' WHERE {line_where}) l,
+            (SELECT ST_Union_Agg(geometry) AS g FROM '{ADM0_CATALOG / poly_file}' WHERE {poly_where}) p
+        WHERE u.iso3 = '{iso3}'
+    """)
+    kind, missing = con.execute(
+        "SELECT ST_GeometryType(line), [c FOR c IN $1 IF NOT list_contains("
+        "[ST_Equals(v.geom, ST_Point(c[1], c[2])) FOR v IN ST_Dump(ST_Points(poly))], true)] FROM s",
+        [[list(c) for c in corners]],
+    ).fetchall()[0]
+    if kind != "LINESTRING" or missing:
+        raise ValueError(
+            f"ADM0_SPLIT {iso3}: line is {kind}, corners not vertices: {missing}"
         )
+    # The line's start runs 0.1 degrees on past the edge; each straight line stops at the edge.
+    rays = ", ".join(
+        f"""(SELECT d.geom FROM (SELECT unnest(ST_Dump(ST_Intersection(unit,
+            ST_MakeLine(ST_EndPoint(line), ST_Point({x} + 10 * ({x} - ST_X(ST_EndPoint(line))),
+                {y} + 10 * ({y} - ST_Y(ST_EndPoint(line)))))))) AS d)
+            WHERE ST_Intersects(d.geom, ST_EndPoint(line)))"""
+        for x, y in corners
+    )
+    con.execute(f"""
+        CREATE OR REPLACE TEMP TABLE pieces AS
+        WITH a AS (SELECT *, ST_PointN(line, 1) AS p0, ST_PointN(line, 2) AS p1 FROM s),
+        cut AS (
+            SELECT unit, ST_Union_Agg(c) AS g FROM (
+                SELECT unit, unnest([
+                    ST_MakeLine(ST_Point(ST_X(p0) + 0.1 * (ST_X(p0) - ST_X(p1)) / ST_Distance(p0, p1),
+                        ST_Y(p0) + 0.1 * (ST_Y(p0) - ST_Y(p1)) / ST_Distance(p0, p1)), p0),
+                    line, {rays}]) AS c FROM a)
+            GROUP BY unit
+        )
+        SELECT row_number() OVER () AS id, d.geom AS geometry
+        FROM (SELECT unit, unnest(ST_Dump(ST_Polygonize([ST_Union(ST_Boundary(unit), g)]))) AS d FROM cut)
+        WHERE ST_Within((ST_MaximumInscribedCircle(d.geom)).center, unit)
+    """)
+    keys = " UNION ALL ".join(
+        f"SELECT '{k}' AS k, ST_Point({x}, {y}) AS pt"
+        for k, (x, y) in cfg["keys"].items()
+    )
+    con.execute(f"""
+        CREATE OR REPLACE TEMP TABLE keyed AS
+        SELECT p.id, k.k FROM pieces p JOIN ({keys}) k ON ST_Within(k.pt, p.geometry)
+    """)
+    found = {r[0] for r in con.execute("SELECT k FROM keyed").fetchall()}
+    if (
+        found != set(cfg["keys"])
+        or len(found) != con.execute("SELECT count(*) FROM keyed").fetchall()[0][0]
+    ):
+        raise ValueError(f"ADM0_SPLIT {iso3}: pieces found for {sorted(found)}")
+    con.execute(f"""
+        CREATE OR REPLACE TEMP TABLE split_rows AS
+        SELECT coalesce(any_value(k.k), arg_max(kk.k, ST_Length(ST_Intersection(ST_Boundary(p.geometry), ST_Boundary(q.geometry)))))
+            AS {MATCH_KEY}, any_value(p.geometry) AS geometry
+        FROM pieces p LEFT JOIN keyed k USING (id), keyed kk JOIN pieces q ON q.id = kk.id
+        GROUP BY p.id;
+        INSERT INTO unit
+        SELECT r.{MATCH_KEY}, u.iso3, u.srcid, u.name, ST_Union_Agg(r.geometry)
+        FROM split_rows r, (SELECT * FROM unit WHERE iso3 = '{iso3}') u GROUP BY ALL;
+        DELETE FROM unit WHERE iso3 = '{iso3}' AND {MATCH_KEY} = iso3;
+    """)
+
+
+def write_parents(con: duckdb.DuckDBPyConnection, layer: str, out: Path) -> None:
+    """Write MATCH_KEY, adm0_pcode, adm0_name, adm0_srcid and geometry, a row per ADM0 unit or
+    ADM0_SPLIT piece. MATCH_KEY is the iso3 for a location's only unit, else iso3_srcid."""
+    adm0_table(con, layer)
+    con.execute(f"""
+        CREATE OR REPLACE TEMP TABLE unit AS
+        SELECT CASE WHEN count(*) OVER (PARTITION BY iso3) = 1 THEN iso3 ELSE iso3 || '_' || srcid END
+                AS {MATCH_KEY},
+            iso3, srcid, name, geometry
+        FROM (
+            SELECT iso3, srcid, any_value(name) AS name, ST_Union_Agg(geometry) AS geometry
+            FROM adm0 GROUP BY iso3, srcid
+        )
+    """)
+    for iso3 in ADM0_SPLIT:
+        split(con, iso3)
     write_geoparquet(
         con,
         f"""
-        WITH names AS (SELECT iso3, arg_max(name, area) AS name FROM adm0 GROUP BY 1)
-        SELECT iso3 AS {MATCH_KEY}, iso3 AS adm0_pcode, any_value(n.name) AS adm0_name,
-            ST_Union_Agg(geometry) AS geometry
-        FROM adm0 JOIN names n USING (iso3) WHERE NOT list_contains({split}, iso3)
-        GROUP BY iso3
-        UNION ALL
-        SELECT part, iso3, any_value(n.name), ST_Union_Agg(geometry)
-        FROM piece_parts JOIN names n USING (iso3) GROUP BY part, iso3
+        SELECT {MATCH_KEY}, iso3 AS adm0_pcode, name AS adm0_name, srcid AS adm0_srcid, geometry
+        FROM unit
     """,
         out,
         MATCH_KEY,

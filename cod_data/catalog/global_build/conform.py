@@ -12,6 +12,7 @@ from cod_data.catalog.global_build.config import (
     DEPTH,
     DROP,
     FULL_COVER,
+    LEAF,
     MERGE,
     PARENT,
     PRIMARY_NAME1,
@@ -57,7 +58,7 @@ COLUMNS = {
     "ocha": Columns(**{**_ADM.__dict__, "langs": _LANGS, "country": "adm0_name"}),
     "gov": Columns(**{**_ADM.__dict__, "langs": _LANGS, "type": "adm{n}_type"}),
     "wfp": Columns(
-        "iso3",
+        "upper(iso3)",
         "adm{n}_id",
         "adm{p}_id",
         "adm{n}_name",
@@ -251,7 +252,11 @@ def units(source: str, n: int, iso3: str) -> str:
                 NULL::VARCHAR AS name1, NULL::VARCHAR AS name2, NULL::VARCHAR AS name3, NULL::VARCHAR AS srcid)
             FROM r WHERE rk > 1
         """
-    if copies := COPY_DOWN.get((iso3, source), {}).get(n):
+    copies = list(COPY_DOWN.get((iso3, source), {}).get(n, ()))
+    copies += [
+        i for k, ids in LEAF.get((iso3, source), {}).items() if k < n for i in ids
+    ]
+    if copies:
         ids = ", ".join(f"'{i}'" for i in copies)
         sql = f"""
             {sql} UNION ALL SELECT * REPLACE (id AS parent)
@@ -418,8 +423,13 @@ def stage_sql(
             f"u{n}.parents AS _parents{m}",
         ]
     cols += [f"u{lvl}.lang", *(f"{langs[i]} AS lang{i}" for i in (1, 2, 3))]
+    leaves = " ".join(
+        f"WHEN u{lvl}.id IN ({', '.join(f"'{i}'" for i in ids)}) THEN {k - skip}"
+        for k, ids in LEAF.get((iso3, source), {}).items()
+    )
+    src_lvl = f"CASE {leaves} ELSE {lvl - skip} END" if leaves else str(lvl - skip)
     return f"""
         WITH {", ".join(ctes)}
-        SELECT {", ".join(cols)}, {lvl - skip} AS src_lvl, u{lvl}.geometry
+        SELECT {", ".join(cols)}, {src_lvl} AS src_lvl, u{lvl}.geometry
         FROM u{lvl} {joins} {f"WHERE u{lvl}.srcid IN ({keep})" if keep else ""}
     """

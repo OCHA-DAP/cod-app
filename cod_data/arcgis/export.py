@@ -77,13 +77,14 @@ def capitals_sql(con: duckdb.DuckDBPyConnection, path: Path) -> str:
 
 
 def admin0_sql(adm1: str, level_type: str) -> str:
-    """Admin 0 units dissolved from the admin 1 coverage, in the polygon layers' field order."""
+    """Admin 0 units, one per adm0_pcode and adm0_srcid, dissolved from the admin 1 coverage,
+    in the polygon layers' field order."""
     return f"""
         WITH d AS (
             SELECT adm0_pcode, any_value(COLUMNS(lambda c: c LIKE 'adm0\\_%' ESCAPE '\\' AND c <> 'adm0_pcode')),
                 any_value(COLUMNS(lambda c: NOT starts_with(c, 'adm') AND c NOT IN ('area_sqkm', 'level', 'geometry'))),
                 ST_Union_Agg(geometry) AS geometry
-            FROM {adm1} GROUP BY adm0_pcode
+            FROM {adm1} GROUP BY adm0_pcode, adm0_srcid
         )
         SELECT * EXCLUDE (geometry), {AREA} AS area_sqkm, 0::{level_type} AS level, geometry FROM d
     """
