@@ -8,7 +8,15 @@
   import type { Map as MaplibreMap } from "maplibre-gl";
   import { onMount } from "svelte";
   import "$lib/explorer/tooltip.css";
-  import { codAbOnHdx, LEVELS, polygonsUrl, unitCounts, type CodMetadata, type Level } from "./metadata";
+  import {
+    codAbOnHdx,
+    LEVELS,
+    polygonsUrl,
+    unitCounts,
+    type CodMetadata,
+    type Level,
+    type UnitCount,
+  } from "./metadata";
   import Details from "./Details.svelte";
   import Panel from "./Panel.svelte";
   import Viewer from "./Viewer.svelte";
@@ -16,7 +24,7 @@
   let level = $state<Level>(1);
   let map = $state.raw<MaplibreMap | undefined>();
   let hasResult = $state(false);
-  let counts = $state<Record<Level, number> | null>(null);
+  let counts = $state<Record<Level, UnitCount> | null>(null);
   let meta = $state<CodMetadata | null>(null);
   // The location whose level is resolved; until then the map keeps the previous location's units.
   let resolved = $state<string | null>(null);

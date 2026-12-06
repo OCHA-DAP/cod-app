@@ -4,7 +4,7 @@
   import BasemapToggle from "$lib/explorer/components/BasemapToggle.svelte";
   import { dismiss } from "$lib/utils/dismiss";
   import { hdxDatasetUrl, hdxDownloads, type HdxDownload } from "$lib/utils/hdx";
-  import { LEVELS, type CodMetadata, type Level } from "./metadata";
+  import { LEVELS, type CodMetadata, type Level, type UnitCount } from "./metadata";
 
   let {
     iso3,
@@ -15,7 +15,7 @@
   }: {
     iso3: string;
     level: Level;
-    counts: Record<Level, number> | null;
+    counts: Record<Level, UnitCount> | null;
     meta: CodMetadata | null;
     missing: boolean;
   } = $props();
@@ -45,10 +45,10 @@
       <SegmentedControl
         bind:value={level}
         label="Admin level"
-        options={LEVELS.filter((n) => !iso3 || (counts && counts[n] > 0)).map((n) => ({
+        options={LEVELS.filter((n) => !iso3 || (counts && counts[n].own > 0)).map((n) => ({
           value: n,
           label: levelLabel(n),
-          count: counts?.[n].toLocaleString("en"),
+          count: counts?.[n].all.toLocaleString("en"),
         }))}
       />
     {/if}

@@ -58,10 +58,16 @@ async function readLevels(url: string): Promise<number[]> {
   });
 }
 
-// Units per admin level in the location's current boundaries; a level a location lacks counts 0.
-export async function unitCounts(iso3: string): Promise<Record<Level, number>> {
+export type UnitCount = { own: number; all: number };
+
+// Polygons per admin level in the location's current boundaries, and how many are units of that
+// level rather than a parent carried down; a level a location lacks counts 0.
+export async function unitCounts(iso3: string): Promise<Record<Level, UnitCount>> {
   const counts = await Promise.all(
-    LEVELS.map(async (n) => (await readLevels(polygonsUrl(iso3, n))).filter((l) => l === n).length),
+    LEVELS.map(async (n) => {
+      const levels = await readLevels(polygonsUrl(iso3, n));
+      return { own: levels.filter((l) => l === n).length, all: levels.length };
+    }),
   );
-  return Object.fromEntries(LEVELS.map((n, i) => [n, counts[i]])) as Record<Level, number>;
+  return Object.fromEntries(LEVELS.map((n, i) => [n, counts[i]])) as Record<Level, UnitCount>;
 }
