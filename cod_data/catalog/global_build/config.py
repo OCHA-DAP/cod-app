@@ -51,18 +51,7 @@ MATCH = {
 }
 # Units per (iso3, source) and level, by the source's own unit ids, whose area their children
 # leave uncovered (all of it without children) becomes a child with their fields.
-REMAINDER = {
-    ("KGZ", "ocha"): {
-        2: ("KG11000000000", "KG21000000000"),
-        3: (
-            "KG02410000010",
-            "KG02420000010",
-            "KG03420000010",
-            "KG03430000010",
-            "KG05420000010",
-        ),
-    }
-}
+REMAINDER = {("KGZ", "ocha"): {2: ("KG11000000000", "KG21000000000")}}
 # Units per (iso3, source) and level dropped, by the source's own unit ids: water that neighbours
 # fill, or a copy of its parent.
 DROP = {
