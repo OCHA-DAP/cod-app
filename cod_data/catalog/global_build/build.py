@@ -62,6 +62,7 @@ from cod_data.catalog.global_build.conform import (
     cod_ab,
     cod_ab_path,
     every_layer,
+    extended_depth,
     shifted,
     stage_sql,
     top,
@@ -289,13 +290,16 @@ def _stage(
         f"SELECT arg_max(adm0_name, ST_Area(geometry)) FROM '{parents}'"
     ).fetchall()[0][0]
     raw = work / "raw.parquet"
-    keep = None
+    keep, ext = None, None
     if current:
+        ext = extended_depth(iso3, lvl)
         # Units the cod-ab catalog leaves out of its extended layer (e.g. Abyei) are dropped.
-        keep = f"SELECT adm{lvl}_pcode FROM '{cod_ab_path(iso3, lvl)}'"
+        keep = f"SELECT adm{ext}_pcode FROM '{cod_ab_path(iso3, ext)}'"
     # The cod-ab extended layers keep their own levels.
     skip = 0 if current else top(con, source, iso3, lvl)
-    write_geoparquet(con, stage_sql(source, iso3, lvl, name, keep, skip), raw)
+    write_geoparquet(
+        con, stage_sql(source, iso3, lvl, name, keep, skip, keep_lvl=ext), raw
+    )
     lvl -= skip
     if seed := SEED.get((iso3, source)):
         _seed(con, raw, parents, lvl, skip, seed)
@@ -325,10 +329,14 @@ def _stage(
     )
     _repeat_leaves(con, coded, lvl)
     matched = None
-    if (levels := MATCH.get((iso3, source))) and not current:
+    # A current COD-AB's levels down to its deepest extended layer come from cod-ab as they are.
+    levels = tuple(m for m in MATCH.get((iso3, source), ()) if not ext or m > ext)
+    if levels:
         if iso3 in ADM0_SPLIT:
             raise ValueError(f"{iso3}: MATCH with ADM0_SPLIT")
-        matched = _match_parents(con, coded, iso3, source, levels, skip, lvl, work)
+        matched = _match_parents(
+            con, coded, iso3, source, levels, skip, lvl, work, ext, parents
+        )
     units = con.execute(
         f"SELECT count(DISTINCT adm0_srcid) FROM '{parents}'"
     ).fetchall()[0][0]
@@ -404,9 +412,11 @@ def _match_parents(
     skip: int,
     lvl: int,
     work: Path,
+    ext: int | None = None,
+    parents: Path | None = None,
 ) -> Path:
     """coded with its units edge-matched to their source parents at each MATCH level, deepest
-    first; each parent's units are extended as one group (enclaves leave holes in a group)."""
+    first, or at level ext + 1 to the cod-ab extended level ext; one extended group per parent."""
     path = clean_layer(
         con,
         _punch(con, coded, work),
@@ -421,14 +431,28 @@ def _match_parents(
     for m in sorted(levels, reverse=True):
         if m - 1 - skip < 1:
             raise ValueError(f"MATCH {iso3} {source}: level {m}'s parents are left out")
-        key = f"_id{m - 1 - skip}"
         overlay = work / f"match{m}_overlay.parquet"
-        write_geoparquet(
-            con,
-            f"SELECT id AS {key}, ST_Union_Agg(geometry) AS geometry "
-            f"FROM ({units(source, m - 1, iso3)}) WHERE NOT filler GROUP BY id",
-            overlay,
-        )
+        if m - 1 == ext:
+            key = f"adm{ext}_srcid"
+            # cod-ab extends far past the location, beyond what its units' groups extend to.
+            write_geoparquet(
+                con,
+                f"""
+                SELECT e.adm{ext}_pcode AS {key},
+                    ST_Intersection({shifted(iso3, source, "e.geometry")}, p.g) AS geometry
+                FROM '{cod_ab_path(iso3, ext)}' e,
+                    (SELECT ST_Union_Agg(geometry) AS g FROM '{parents}') p
+            """,
+                overlay,
+            )
+        else:
+            key = f"_id{m - 1 - skip}"
+            write_geoparquet(
+                con,
+                f"SELECT id AS {key}, ST_Union_Agg(geometry) AS geometry "
+                f"FROM ({units(source, m - 1, iso3)}) WHERE NOT filler GROUP BY id",
+                overlay,
+            )
         overlay = clean_layer(con, overlay, work)
         groups = con.execute(f"""
             SELECT DISTINCT u.{key}, o.{key} IS NULL
@@ -437,6 +461,11 @@ def _match_parents(
         if orphans := [g for g, missing in groups if missing]:
             raise ValueError(
                 f"MATCH {iso3} {source}: no level {m - 1} parent for {orphans}"
+            )
+        parents_n = con.execute(f"SELECT count(*) FROM '{overlay}'").fetchall()[0][0]
+        if m - 1 == ext and parents_n != len(groups):
+            raise ValueError(
+                f"MATCH {iso3} {source}: {parents_n - len(groups)} extended units without units"
             )
         inputs = []
         for i, (g, _) in enumerate(groups):
@@ -632,9 +661,13 @@ def _build(
         lvl = con.execute(
             f"SELECT max(src_lvl) FROM read_parquet([{files}])"
         ).fetchall()[0][0]
+        matched = any(m for _, m in staged)
+        current = cod_ab(con, source, iso3)
         inputs = (
-            _cod_ab_extended(con, iso3, originals, lvl, work)
-            if cod_ab(con, source, iso3)
+            [clean_layer(con, s, work) for s in shapes]
+            if current and matched
+            else _cod_ab_extended(con, iso3, originals, lvl, work)
+            if current
             else _split_extended(
                 con, originals, parents, work, (SEED.get((iso3, source)) or (None,))[0]
             )
@@ -655,8 +688,7 @@ def _build(
             input_exclude=[MATCH_KEY],
             fill=FILL,
             # Groups clipped to ADM0_SPLIT pieces or MATCH parents meet at different vertices.
-            clean=iso3 in ADM0_SPLIT
-            or ((iso3, source) in MATCH and not cod_ab(con, source, iso3)),
+            clean=iso3 in ADM0_SPLIT or matched,
             fill_schema=True,
             name_field=NAME_FIELD,
             code_field=CODE_FIELD,

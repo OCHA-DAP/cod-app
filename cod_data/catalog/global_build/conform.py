@@ -374,11 +374,16 @@ def cod_ab_path(iso3: str, lvl: int) -> Path:
     return COD_AB_CATALOG / "extended" / key / "latest" / name / f"{name}.parquet"
 
 
+def extended_depth(iso3: str, lvl: int) -> int:
+    """Deepest cod-ab extended layer of iso3 at or above lvl."""
+    return max(n for n in range(1, lvl + 1) if cod_ab_path(iso3, n).exists())
+
+
 def build_depth(con: duckdb.DuckDBPyConnection, source: str, iso3: str) -> int:
-    """depth, capped for a current COD-AB at its deepest cod-ab extended layer."""
+    """depth, capped for a current COD-AB at its deepest cod-ab extended layer or MATCH level."""
     lvl = depth(con, source, iso3)
     if cod_ab(con, source, iso3):
-        lvl = max(n for n in range(1, lvl + 1) if cod_ab_path(iso3, n).exists())
+        lvl = min(lvl, max([extended_depth(iso3, lvl), *MATCH.get((iso3, source), ())]))
     return lvl
 
 
@@ -417,8 +422,10 @@ def stage_sql(
     adm0_name: str | None,
     keep: str | None = None,
     skip: int = 0,
+    keep_lvl: int | None = None,
 ) -> str:
-    """One row per level-lvl unit (srcid in keep, if given) with the columns of every level below skip.
+    """One row per level-lvl unit (its level-keep_lvl srcid in keep, if given) with the columns
+    of every level below skip.
 
     Source level n becomes adm{n - skip}; the sort key sits in adm{n}_pcode.
     """
@@ -480,5 +487,5 @@ def stage_sql(
         WITH {", ".join(ctes)}
         SELECT {", ".join(cols)}, u{lvl}.leaf - {skip} AS src_lvl, u{lvl}.copy AS _copy,
             u{lvl}.geometry
-        FROM u{lvl} {joins} {f"WHERE u{lvl}.srcid IN ({keep})" if keep else ""}
+        FROM u{lvl} {joins} {f"WHERE u{keep_lvl or lvl}.srcid IN ({keep})" if keep else ""}
     """

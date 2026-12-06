@@ -34,6 +34,7 @@ MATCH_KEY = "match_key"
 FULL_COVER = 0.99
 # Levels per (iso3, source) whose units are edge-matched to their source parents, so a parent
 # they leave partly uncovered (water, unassigned land) counts as covered.
+# A current COD-AB goes below its deepest cod-ab extended layer only at these levels.
 MATCH = {
     ("ARM", "ocha"): (2,),
     ("BOL", "ocha"): (3,),
@@ -43,6 +44,7 @@ MATCH = {
     ("MDV", "ocha"): (2,),
     ("MWI", "ocha"): (3,),
     ("MWI", "wfp"): (2, 3),
+    ("NGA", "ocha"): (3,),
     ("RWA", "wfp"): (2,),
     ("SLV", "ocha"): (2,),
     ("TON", "wfp"): (3,),

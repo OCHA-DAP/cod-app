@@ -80,8 +80,9 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   `FULL_COVER` of its area. A parent counts as covered at a level listed
   for its location and source in `MATCH`, or when `REMAINDER` lists it.
   Units copied from a parent don't count as its units. For a
-  current COD-AB pick it MUST NOT exceed the deepest level that has a cod-ab extended
-  layer, and only units in that layer MUST be kept. Above the depth, the
+  current COD-AB pick it MUST NOT exceed the deeper of the deepest level that has a cod-ab
+  extended layer and the deepest level `MATCH` lists for it, and only units under that
+  extended layer's units MUST be kept. Above the depth, the
   leading levels with a single unit MUST be left out, so a partner pick's
   ADM1 is its first level with more than one unit.
 - A unit that isn't filler and has no units below MUST be copied down to
@@ -132,17 +133,21 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   rows have a null `src_name`) MUST then take its geometry from the cod-ab catalog's
   `extended/<iso3>/latest` layer, joined by P-code, MUST raise unless every
   unit matches exactly one extended unit with none left over, and MUST be
-  cleaned with `topo_clean` when `topo_detect` finds any defect.
+  cleaned with `topo_clean` when `topo_detect` finds any defect. When its depth is below
+  its deepest extended layer, its units MUST instead be edge-matched to that layer as
+  `MATCH` describes, and the build MUST raise when an extended unit has no units.
 - Any other pick, legacy COD-AB included, MUST then be extended with `edge_extend` and cleaned with
   `topo_clean` when `topo_detect` finds any defect. Extensions MUST be
   cached by input content, the DuckDB, spatial extension and topo-tools
   versions, and the extend code.
-- A pick that isn't a current COD-AB pick MUST have its units at each
-  level `MATCH` lists for it edge-matched to their source parents at the
-  level above, deepest level first: units grouped by parent, each group
+- A pick MUST have its units at each level `MATCH` lists for it edge-matched to their
+  parents at the level above, deepest level first. The parents MUST be the source's
+  units, or for a current COD-AB pick the cod-ab extended layer at the level directly
+  below it, whose levels at or above that layer MUST NOT be matched: units grouped by parent, each group
   extended with
   `edge_extend`, then `edge_mosaic` to the parents. The matched geometry
-  MUST be what the next step extends, and the build MUST raise when a
+  MUST be what the next step extends (a current COD-AB pick's goes to `edge_mosaic`
+  as it is), and the build MUST raise when a
   unit has no parent, when the match loses a unit, when a parent is left
   out above the location's first level, or when the location is in
   `ADM0_SPLIT`.
@@ -160,7 +165,7 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   piece. The build MUST raise on a part that touches no unit of its piece,
   and when the `SEED` unit's piece holds any other unit.
 - Units MUST be edge-matched to the ADM0 layer with `edge_mosaic`, with
-  its final coverage clean only for `ADM0_SPLIT` locations and `MATCH` picks. ADM0
+  its final coverage clean only for `ADM0_SPLIT` locations and picks with matched geometry. ADM0
   area no unit covers MUST become one admin 0 unit per ADM0 unit with
   `level` 0, and a unit wholly outside the ADM0
   layer MUST be dropped and listed as `clip-empty` in the location's
