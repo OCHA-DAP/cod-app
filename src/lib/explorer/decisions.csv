@@ -248,3 +248,4 @@ VIR,ocha,false,OCHA's data is used because humanitarian data is joined on its P-
 WLF,none,false,"No release source has the 3 circonscriptions of Uvea, Alo and Sigave, which the census reports separately. WFP, UNICEF and FAO have Wallis and Futuna as a single unit."
 ESH,ocha,false,OCHA's data is used because humanitarian data is joined on its P-codes. WFP and UNICEF have the same 4 units on similar lines. FAO has the territory as a single unit.
 TWN,none,false,No release source has named subdivisions.
+XJK,wfp,false,"WFP's data from its Pakistan country office is used because it has the same divisions as the Pakistan pick, plus 24 districts and 56 tehsils for Azad Kashmir and Gilgit Baltistan, and a unit for Jammu and Kashmir. UNHCR has the same 24 districts from WFP, and UNICEF stops at 6 divisions. FAO has one unit for the whole area, and OCHA has no data for it."

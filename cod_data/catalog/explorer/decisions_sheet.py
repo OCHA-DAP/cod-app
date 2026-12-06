@@ -9,7 +9,8 @@ from pathlib import Path
 
 import duckdb
 
-from cod_data.catalog.common import BOUNDARY_SOURCES, CATALOG, DECISIONS_CSV
+from cod_data.catalog.common import BOUNDARY_SOURCES, DECISIONS_CSV
+from cod_data.catalog.global_build.config import ADM0, ADM0_CATALOG, ADM0_LAYERS
 from cod_data.shared import csvfile
 from cod_data.shared.http import get
 
@@ -17,16 +18,15 @@ COLUMNS = ["iso3", "selected_source", "accepted", "rationale"]
 # Any explorer source; the global build raises on a pick it can't take.
 KNOWN_SOURCES = {s.name for s in BOUNDARY_SOURCES} | {"none"}
 ACCEPTED = {"true": "true", "false": "false", "": "false"}
-M49 = CATALOG / "explorer/reference/m49/m49.parquet"
-# Locations the explorer covers that M49 leaves out.
-EXTRA_ISO3 = {"TWN"}
 
 
 def known_iso3() -> set[str]:
+    """The locations of the global build's ADM0 layer."""
+    file, iso3, _, _ = ADM0_LAYERS[ADM0]
     rows = duckdb.sql(
-        f"""SELECT "ISO-alpha3 Code" FROM read_parquet('{M49}')"""
+        f"SELECT DISTINCT {iso3} FROM read_parquet('{ADM0_CATALOG / file}')"
     ).fetchall()
-    return {r[0] for r in rows} | EXTRA_ISO3
+    return {r[0] for r in rows}
 
 
 def read_rows(path: Path) -> dict[str, list[str]]:
@@ -46,8 +46,9 @@ def main() -> None:
     url = os.environ.get("DECISIONS_SHEET_URL")
     if not url:
         sys.exit("Set DECISIONS_SHEET_URL in .env to the sheet's CSV export URL.")
-    if not M49.exists():
-        sys.exit(f"{M49} is missing; sync the catalog down from source.coop first.")
+    adm0 = ADM0_CATALOG / ADM0_LAYERS[ADM0][0]
+    if not adm0.exists():
+        sys.exit(f"{adm0} is missing; check out the adm0-app catalog first.")
     iso3_codes = known_iso3()
     reader = csv.DictReader(io.StringIO(get(url).content.decode("utf-8")), restval="")
     header = reader.fieldnames or []
