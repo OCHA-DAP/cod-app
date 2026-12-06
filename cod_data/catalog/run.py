@@ -181,9 +181,9 @@ def main() -> None:
     annotate_catalog(TOOLS.resolve(), CACHE)
     apply_titles(CATALOG)
     source_publish.run(CATALOG, "readme")
-    check = source_publish.run(
-        CATALOG, "check", "--fix", "--data-scope", "local", strict=False
-    )
+    # --fix reports failure while an unfixable warning remains, so the plain check decides.
+    source_publish.run(CATALOG, "check", "--fix", "--data-scope", "local", strict=False)
+    check = source_publish.run(CATALOG, "check", "--data-scope", "local", strict=False)
     # Global polygons keep P-code order, which PTL-DAT-006 flags in large files.
     if errors := [
         e
