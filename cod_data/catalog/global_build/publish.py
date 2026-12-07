@@ -118,19 +118,26 @@ def write(
 def tile(con: duckdb.DuckDBPyConnection, parquet: Path, layer: str) -> None:
     """Tile parquet when its tiles are missing or older, tiles moving in only once whole."""
     pmtiles = parquet.with_suffix(".pmtiles")
-    if not parquet.exists() or newer(pmtiles, parquet):
+    if parquet.exists() and newer(pmtiles, parquet):
         return
-    rows = con.execute(
-        f"SELECT num_rows FROM parquet_file_metadata('{parquet}')"
-    ).fetchall()[0][0]
+    rows = (
+        parquet.exists()
+        and con.execute(
+            f"SELECT num_rows FROM parquet_file_metadata('{parquet}')"
+        ).fetchall()[0][0]
+    )
     if not rows:
         # An empty layer isn't published: it carries no data and fails portolan's PTL-DAT-007.
         for f in (parquet, pmtiles):
             if f.exists():
                 f.unlink()
-                source_publish.run(
+                rm = source_publish.run(
                     CATALOG, "rm", "--keep", str(f.relative_to(CATALOG)), strict=False
                 )
+                if not rm["success"]:
+                    print(
+                        f"{f.relative_to(CATALOG)}: portolan rm failed: {rm.get('errors')}"
+                    )
         return
     tmp = pmtiles.with_name(f".{pmtiles.name}")
     tile_parquet(parquet, tmp, layer)
@@ -349,7 +356,7 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
             folder / ".portolan" / "metadata.yaml",
             {
                 "title": f"{adm0_name} ({iso3}) COD-AB layers",
-                "description": f"Admin levels 1 to {MAX_LVL}, each with polygons, label points and boundary lines, edge-matched to the global layers.{source}{also} Parts no source covers repeat their admin 0 area at every level.",
+                "description": f"Admin levels 1 to {MAX_LVL}, each with polygons and label points, edge-matched to the global layers.{source}{also} Boundary lines come with each level that has inner boundaries. Parts no source covers repeat their admin 0 area at every level.",
                 "providers": [PROVIDER],
                 "processing_notes": notes,
                 "keywords": [iso3, *([pick] if pick else [])],

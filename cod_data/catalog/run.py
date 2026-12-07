@@ -182,7 +182,11 @@ def main() -> None:
     apply_titles(CATALOG)
     source_publish.run(CATALOG, "readme")
     # --fix reports failure while an unfixable warning remains, so the plain check decides.
-    source_publish.run(CATALOG, "check", "--fix", "--data-scope", "local", strict=False)
+    fix = source_publish.run(
+        CATALOG, "check", "--fix", "--data-scope", "local", strict=False
+    )
+    if not fix["success"]:
+        print(f"portolan check --fix: {fix.get('errors')}")
     check = source_publish.run(CATALOG, "check", "--data-scope", "local", strict=False)
     # Global polygons keep P-code order, which PTL-DAT-006 flags in large files.
     if errors := [
