@@ -59,11 +59,12 @@
     codAbOnHdx()
       .then((m) => i === $selectedIso3 && (meta = m.get(i) ?? null))
       .catch(() => {});
-    const resolve = (c: Record<Level, number> | null) => {
+    const resolve = (c: Record<Level, UnitCount> | null) => {
       if (i !== $selectedIso3) return;
       counts = c;
-      missing = !c || LEVELS.every((n) => c[n] === 0);
-      if (c && !missing) level = LEVELS.includes(want) && c[want] > 0 ? want : levelWithMostUnits(LEVELS, (n) => c[n]);
+      missing = !c || LEVELS.every((n) => c[n].own === 0);
+      if (c && !missing)
+        level = LEVELS.includes(want) && c[want].own > 0 ? want : levelWithMostUnits(LEVELS, (n) => c[n].own);
       resolved = i;
     };
     unitCounts(i).then(resolve, () => resolve(null));
