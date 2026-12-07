@@ -4,89 +4,94 @@ summary: How decisions about COD-AB are made, and by whom.
 order: 3
 ---
 
-## Purpose
+## 1. Purpose
 
-This appendix describes the COD-AB Working Group (COD-AB-WG): its mandate, membership, decision authority, and relationship to OCHA operations.
+The Common Operational Dataset for Administrative Boundaries Working Group (COD-AB-WG) is an inter-agency technical coordination body established to support the development, maintenance, and long-term sustainability of Common Operational Datasets for Administrative Boundaries (COD-AB).
 
-The COD-AB Working Group provides an inter-agency forum for coordinating administrative boundary standards and datasets used across humanitarian operations. The Working Group promotes consistency, interoperability, transparency, and long-term sustainability of the COD-AB process. It serves as the primary technical body responsible for maintaining and improving the COD-AB framework while OCHA retains operational responsibility for implementation.
+The Working Group promotes a common and coordinated approach to the management of administrative boundary datasets used in humanitarian and development operations, ensuring consistency, transparency, interoperability, and fitness for operational use.
 
-This appendix should be read alongside the SOP overview which describes the partner model and engagement tracks.
+The Working Group complements existing geospatial and data coordination mechanisms by focusing specifically on geospatial administrative boundary datasets and associated coding systems.
 
-## Scope
+The Working Group operates under strategic sponsorship arrangements and its mandate is limited to geospatial administrative boundary datasets and associated coding systems. It does not extend to broader data governance matters or other Core Data domains.
 
-The scope of the COD-AB-WG is limited to administrative boundary datasets, associated coding schemes, and related operational standards required to support humanitarian coordination and analysis. Broader geospatial governance issues remain within existing inter-agency coordination mechanisms.
+## 2. Scope
 
-## Mandate
+- Administrative boundary geometries at all recognized administrative levels;
+- Administrative coding systems, including p-codes and other identifiers linked to administrative units;
+- Data specifications, schemas, metadata, and quality standards required for the maintenance and publication of COD-AB datasets;
+- Procedures governing the review, validation, versioning, and publication of administrative boundary datasets;
+- Technical coordination of administrative boundary updates across participating organizations.
 
-The COD-AB-WG is responsible for:
+The Working Group does not oversee population statistics, gazetteers, place naming conventions, geospatial infrastructure, or broader geospatial data governance matters, except where these directly support the maintenance and use of COD-AB datasets.
 
-- Approving the COD-AB SOP and any substantive revision to it, including its numbered appendices
-- Developing and maintaining common technical standards: p-code policy, geometry requirements, schema definitions, versioning rules, and data source selection criteria
-- Reviewing and approving the biannual work plan before OCHA ISS opens work orders for the cycle
-- Resolving escalations that OCHA cannot settle at the operational level concerning administrative boundary datasets and their representation, including conflicting data sources, discrepancies between candidate datasets, and cases where no authoritative data exists
-- Approving changes to the platform hosting COD-AB documentation and to the COD-AB-WG’s own structure and membership
-- Coordinating with other UN entities and external partners on administrative boundary standards, data sharing and alignment, to promote wider adoption and harmonization of COD-AB
+## 3. Objectives
 
-The COD-AB-WG does not determine the legal status of any territory or boundary. Questions involving international boundaries or disputed areas are handled in line with UN Geospatial Section guidance, and COD-AB-WG decisions in such cases are limited to data handling, representation and disclaimer practice for operational use.
+1. Maintain common technical standards for administrative boundary datasets and associated coding systems.
+2. Support the review, validation, versioning, and publication of COD-AB datasets.
+3. Promote consistency and interoperability of administrative boundary datasets across participating organizations.
+4. Facilitate coordination on administrative boundary changes and updates affecting COD-AB datasets.
+5. Ensure institutional continuity and long-term sustainability of the COD-AB process.
+6. Recommend improvements to standards, specifications, procedures, and governance arrangements directly related to COD-AB datasets.
 
-## Membership
+## 4. Membership
 
-Each member organization appoints relevant delegates to attend the COD-AB-WG, allowing for having at least one representative per member organization at all meetings. The delegate must hold sufficient delegated authority to commit their organization to technical and process decisions made at COD-AB-WG meetings.
+Membership is open to organizations that contribute to the production, maintenance, validation and operational use of administrative boundary datasets.
 
-The Chair is selected by consensus of member organizations from among the primary delegates and serves a one-year term. The chairmanship rotates among member organizations. No organization may hold the Chair for more than two consecutive terms.
+Each member organization may appoint one or more representatives to participate in the Working Group, according to its needs and available resources.
 
-The Chair convenes meetings, sets the agenda, and holds the casting vote when consensus cannot be reached. The Secretariat (OCHA) manages the COD-AB-WG calendar, prepares decision papers, maintains the decision log, and publishes approved decisions to the documentation platform.
+Organizations are encouraged, where feasible, to designate a primary focal point to facilitate communication and coordination; however, neither a primary focal point nor an alternate representative is required for participation.
 
-Additional observers may attend without vote: UN Secretariat geospatial units (UN Geodata, UN Maps), SALB program representatives, and members of the UN Geospatial Network when agenda items are relevant to their mandates.
+Representatives should possess relevant expertise in geospatial information management, administrative boundaries, geospatial standards, information management, or related fields.
 
-### Membership changes
+Additional organizations may be admitted by consensus of the Working Group and endorsed through the strategic sponsorship mechanism.
 
-A member organization may designate a new delegate at any time by notifying the Secretariat by email. The incoming delegate should be confirmed in the Partner Contact Register (Appendix 1.2). A change of delegate does not require COD-AB-WG approval.
+## 5. Roles and Responsibilities
 
-Changes to the COD-AB-WG’s member organizations (additions, removals, or changes in status) require unanimous agreement from existing members and are documented as a formal COD-AB-WG decision.
+- Develop and maintain administrative boundary standards and supporting documentation.
+- Review and recommend updates to COD-AB datasets.
+- Monitor implementation of agreed standards and procedures.
+- Identify emerging issues, risks, and opportunities affecting COD-AB datasets.
+- Coordinate technical collaboration among participating organizations.
+- Provide recommendations on matters requiring strategic support or institutional engagement.
 
-Membership should be linked to organizations which produce boundary or population statistic data (COD-AB / COD-PS) and have the ability to contribute to the process. The scope of the COD-AB-WG is global and focuses on humanitarian operations.
+Operational implementation of the COD-AB process remains the responsibility of the designated lead agency, currently OCHA.
 
-## Steering Committee
+## 6. Executive Sponsorship and Strategic Oversight
 
-The COD-AB Steering Committee provides strategic oversight and executive sponsorship for the COD-AB process.
+Strategic sponsorship, institutional support, and high-level oversight of the COD-AB-WG shall, where possible, be provided through existing inter-agency governance mechanisms, including the UN80 Core Data Group or any successor body identified by participating organizations.
 
-Each member organization designates a senior manager or director-level representative to serve on the Steering Committee.
+The oversight mechanism serves as the focal point for organizational commitment, institutional continuity, and strategic guidance. It does not participate in routine technical decision-making, which remains the responsibility of the Working Group.
 
-The Steering Committee is responsible for:
+- Endorse these Terms of Reference and substantive amendments.
+- Support participation of member organizations in the Working Group.
+- Provide strategic guidance on sustainability, institutional positioning, and cross-organizational adoption of COD-AB standards.
+- Review periodic progress reports submitted by the Working Group.
+- Provide executive-level support where inter-agency coordination challenges cannot be resolved through normal Working Group processes.
 
-- Endorsing these Terms of Reference and subsequent amendments.
-- Confirming the appointment of member delegates to the COD-AB Working Group.
-- Providing strategic direction and institutional support.
-- Reviewing annual progress reports submitted by the Working Group.
+## 7. Leadership
 
-The Steering Committee does not participate in day-to-day technical decision-making and normally meets only as required, but no less than once per year.
+The Working Group shall elect a Chair from among its members for a two-year term. OCHA shall provide Secretariat support, including meeting coordination, documentation, and follow-up of agreed actions.
 
-## Decision Authority
+## 8. Decision-Making
 
-COD-AB-WG decisions require consensus among member organizations. Where consensus cannot be reached, the Chair may call a vote; a simple majority carries, with the Chair holding the casting vote in a tie. All decisions are recorded in the COD-AB-WG decision log and published to the documentation platform within 10 business days.
+The Working Group is the principal technical body responsible for developing, maintaining, and recommending standards, procedures, and practices relating to COD-AB datasets.
 
-A quorum is reached when at least 66% member organizations are represented by a delegate or alternate. A member organization unable to attend may cast its vote by email to the Secretariat before the meeting closes, or within five business days for decisions marked as such on the agenda. Email votes count toward both quorum and the vote tally.
+The Working Group shall strive to reach decisions through consensus among member organizations.
 
-## Meeting Cadence
+Where consensus cannot be reached, decisions may be taken through a vote. Each member organization shall have one vote, regardless of the number of representatives participating in the Working Group.
 
-The COD-AB-WG meets on a standing biannual schedule, timed to precede the May and October survey windows so that the approved work plan is in place before work orders open.
+Organizations represented by multiple participants shall determine internally how their position is conveyed during discussions and voting.
 
-| Meeting                 | Agenda focus                                                                    |
-| :---------------------- | :------------------------------------------------------------------------------ |
-| First half of the year  | Review prior cycle; approve May work plan; consider any outstanding escalations |
-| Second half of the year | Review prior cycle; approve October work plan; annual portfolio review          |
+## 9. Meetings
 
-Extraordinary meetings may be called by the Chair or by any two member organizations when an issue requires a decision before the next standing meeting. The Secretariat circulates an agenda at least five business days in advance for standing meetings and two business days in advance for extraordinary meetings.
+The Working Group shall meet at least twice annually. Additional meetings may be convened by the Chair or at the request of two or more member organizations.
 
-Between meetings, minor decisions (clarifications, corrections to documentation that do not change policy) may be resolved by the Chair in consultation with member delegates over email, with the outcome recorded in the decision log.
+## 10. Reporting and Review
 
-## Institutional Continuity
+The Working Group shall submit an annual report summarizing activities, achievements, significant decisions, risks, and recommendations for future work.
 
-The COD-AB-WG is designed to function independently of any single project cycle, reform initiative, or individual staff member. Continuity mechanisms include:
+These Terms of Reference shall be reviewed periodically and updated as required.
 
-- **Rotating delegates with documented alternates:** each seat has a named alternate so that the departure of one person does not remove an agency from governance.
-- **Published decision log:** all COD-AB-WG decisions are on record and publicly accessible on the documentation platform, so institutional memory does not depend on individual recall.
-- **Secretariat as standing function:** OCHA holds the Secretariat role.
-- **Periodic self-review:** the annual portfolio review includes a standing agenda item on the COD-AB-WG’s own functioning: meeting attendance, decision log currency, and whether the mandate and membership remain fit for purpose.
-- The Working Group submits an annual report to the Steering Committee summarizing activities, major decisions, achievements, issues requiring management attention, and recommendations for future improvements.
+## 11. Duration
+
+The COD-AB Working Group is established as a standing inter-agency mechanism and shall remain in operation until participating organizations determine otherwise.
