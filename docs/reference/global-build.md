@@ -184,8 +184,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
 ## Outputs
 
 - The build MUST write `adm0_polygons` to `adm4_polygons`, `points` and
-  `lines` GeoParquet to `tmp/global/<adm0>/`, `points` and `lines` with
-  every level from 0, with the fields of the
+  `lines` GeoParquet to `tmp/global/<adm0>/`, `adm0_polygons` one row per
+  ADM0 unit and `lines` with every level from 0, with the fields of the
   Specification's JSON Schema, `src/lib/standards/schema.json`. A location shallower than a layer MUST repeat its deepest
   units there with their own `level`, copying their fields down.
 - Polygon fields MUST run from the layer's level down to adm0, each level's
@@ -233,7 +233,7 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   `config.py`, `extend.py`, `common.py` and `geoparquet.py`) and the
   DuckDB, spatial extension and topo-tools versions. It MUST rebuild a
   location without a matching release fingerprint.
-- The run MUST NOT merge while any location lacks its `admin0`, `points`,
+- The run MUST NOT merge while any location lacks its `admin1`, `points`,
   `lines`, `valid_from.txt`, fingerprint or build id output. It MUST list those
   locations, leave the merged layers as they are and exit non-zero.
 - `--only` MUST rebuild the listed locations even when unchanged, then

@@ -574,7 +574,7 @@ def _copy_adm0(con: duckdb.DuckDBPyConnection, parents: Path, work: Path) -> Non
             ST_Union_Agg(geometry) AS geometry
         FROM '{parents}' GROUP BY adm0_pcode, adm0_name, adm0_srcid
     """
-    for n in range(MAX_LVL + 1):
+    for n in range(1, MAX_LVL + 1):
         cols = [
             f"adm0_{c} AS adm{k}_{c}"
             if c in ("name", "pcode", "srcid")
@@ -599,7 +599,7 @@ def _copy_adm0(con: duckdb.DuckDBPyConnection, parents: Path, work: Path) -> Non
             SELECT *, (ST_MaximumInscribedCircle(geometry)).center AS center FROM ({adm0})
         )
         SELECT center AS geometry, {", ".join(point)}, n::INTEGER AS adm_lvl
-        FROM p, range({MAX_LVL + 1}) AS r(n)""",
+        FROM p, range(1, {MAX_LVL + 1}) AS r(n)""",
         work / "points.parquet",
     )
     sides = [
@@ -714,7 +714,7 @@ def _build(
 
 
 def package_location(work: Path) -> None:
-    """Write admin0 to admin4, points and lines from the filled coverage, or the ADM0 alone."""
+    """Write admin1 to admin4, points and lines from the filled coverage, or the ADM0 alone."""
     filled = work / "filled.parquet"
     if not filled.exists():
         con = connect(threads=THREADS)
@@ -845,7 +845,7 @@ def same_parent(parents: Path, built: Path, iso3: str) -> bool:
 
 
 BUILT_FILES = (
-    *(f"admin{n}.parquet" for n in range(MAX_LVL + 1)),
+    *(f"admin{n}.parquet" for n in range(1, MAX_LVL + 1)),
     "points.parquet",
     "lines.parquet",
     VALID_FROM_FILE,
@@ -854,10 +854,8 @@ BUILT_FILES = (
 )
 
 
-def is_built(folder: Path, first: int = 0) -> bool:
-    """Whether folder holds a whole build; first skips admin levels below it."""
-    skip = {f"admin{n}.parquet" for n in range(first)}
-    return all((folder / f).exists() for f in BUILT_FILES if f not in skip)
+def is_built(folder: Path) -> bool:
+    return all((folder / f).exists() for f in BUILT_FILES)
 
 
 def inputs(
@@ -937,7 +935,7 @@ def main() -> None:
 
     if args.repackage:
         only = set(args.only.upper().split(",")) if args.only else set(all_iso3s)
-        built = [folder[i] for i in all_iso3s if i in only and is_built(folder[i], 1)]
+        built = [folder[i] for i in all_iso3s if i in only and is_built(folder[i])]
         with ProcessPoolExecutor(WORKERS) as pool:
             for n, (iso3, secs) in enumerate(pool.map(repackage, built), 1):
                 print(f"{iso3} repackaged {secs:.0f}s ({n}/{len(built)})", flush=True)

@@ -16,6 +16,7 @@ from cod_data.catalog.common import (
     CATALOG,
     DECISIONS,
     HOST,
+    LABEL_POINT,
     PARTNERS,
     TILE_MAX_ZOOM,
     connect,
@@ -26,6 +27,7 @@ from cod_data.catalog.common import (
 from cod_data.catalog.global_build import merge, schema
 from cod_data.catalog.global_build.adm0 import write_parents
 from cod_data.catalog.global_build.build import (
+    LEVEL_COLS,
     digests,
     fingerprint,
     is_built,
@@ -99,10 +101,14 @@ def layer_sql(n: int, geom: str, polygons: str, points: str, lines: str) -> str:
     """Level-n rows of geom; points take the level of their polygon."""
     return {
         "polygons": f"SELECT * FROM {polygons}",
+        # Level 0 takes each ADM0 unit's point, since package gives an iso3's several units one.
         "points": f"""SELECT p.* EXCLUDE (adm_lvl), g.level FROM {points} p
             JOIN (SELECT adm{n}_pcode, adm{n}_srcid, level FROM {polygons}) g
               ON p.pcode = g.adm{n}_pcode AND p.srcid IS NOT DISTINCT FROM g.adm{n}_srcid
-            WHERE p.adm_lvl = {n}""",
+            WHERE p.adm_lvl = {n}"""
+        if n
+        else f"""SELECT {LABEL_POINT} AS geometry, {", ".join(f"adm0_{c} AS {c}" for c in LEVEL_COLS)}, level
+            FROM {polygons}""",
         "lines": f"SELECT * EXCLUDE (adm_lvl), adm_lvl AS level FROM {lines} WHERE adm_lvl BETWEEN {min(n, 1)} AND {n}",
     }[geom]
 

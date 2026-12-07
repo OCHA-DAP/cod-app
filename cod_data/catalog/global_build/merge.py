@@ -120,6 +120,20 @@ def any_name(i: int, n: int) -> str:
     return f"coalesce({', '.join(cols)})" if cols else "NULL"
 
 
+def units_sql(work: Path, n: int) -> str:
+    """A location's level-n units; level 0 dissolves admin 1 by ADM0 unit, since package merges
+    an iso3's several ADM0 units into one row."""
+    if n:
+        return f"read_parquet('{work}/admin{n}.parquet')"
+    cols = ", ".join(level_cols(0))
+    return f"""(
+        SELECT {cols}, any_value(lang) FILTER (src_lvl IS NOT NULL) AS lang,
+            NULL AS lang1, NULL AS lang2, NULL AS lang3, min(src_lvl) AS src_lvl,
+            ST_Union_Agg(geometry) AS geometry
+        FROM read_parquet('{work}/admin1.parquet') GROUP BY {cols}
+    )"""
+
+
 def polygons_sql(work: Path, n: int, names: dict[str | None, str]) -> str:
     """Level-n polygons in the schema's field order, deepest level first, with spec metadata."""
     cols = level_cols(n)
@@ -141,7 +155,7 @@ def polygons_sql(work: Path, n: int, names: dict[str | None, str]) -> str:
                 {valid_from} AS valid_from, NULL::DATE AS valid_to,
                 CASE WHEN src_lvl IS NULL THEN 'en' ELSE lang END AS lang, {", ".join(langs)},
                 src_lvl, ST_Union_Agg(geometry) AS geometry
-            FROM {named(f"read_parquet('{work}/admin{n}.parquet')", work.name.upper(), names, [f"adm{k}_" for k in range(n + 1)])}
+            FROM {named(units_sql(work, n), work.name.upper(), names, [f"adm{k}_" for k in range(n + 1)])}
             GROUP BY ALL
         )
     """
