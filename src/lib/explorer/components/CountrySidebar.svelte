@@ -30,6 +30,7 @@
   let rows: Row[] = $state([]);
   let loading = $state(true);
   let filter = $state("");
+  let searchInput: HTMLInputElement | undefined = $state();
   let sortKey: "officeType" | "relevance" | "name" = $state("officeType");
   let listEl: HTMLUListElement | undefined = $state();
   // "" shows every location, "none" the ones where no source was suitable.
@@ -162,13 +163,27 @@
   <ExplorerTabs current={view} iso3={$selectedIso3 || ($allLocations ? "all" : "")} />
 
   <div class="toolbar" class:partners={view === "partners"}>
-    <input
-      type="text"
-      class="search"
-      placeholder="Filter by name or ISO3…"
-      aria-label="Filter by name or ISO3"
-      bind:value={filter}
-    />
+    <div class="search">
+      <input
+        type="text"
+        placeholder="Filter by name or ISO3…"
+        aria-label="Filter by name or ISO3"
+        bind:this={searchInput}
+        bind:value={filter}
+      />
+      {#if filter}
+        <button
+          type="button"
+          class="clear"
+          aria-label="Clear filter"
+          title="Clear filter"
+          onclick={() => {
+            filter = "";
+            searchInput?.focus();
+          }}>×</button
+        >
+      {/if}
+    </div>
     <select aria-label="Sort by" title="Sort by" bind:value={sortKey}>
       <option value="officeType">Sort: Office type</option>
       <option value="relevance">Sort: Relevance</option>
@@ -285,6 +300,38 @@
     border: 1px solid var(--brand-grey--border);
     border-radius: 4px;
     font-size: 13px;
+  }
+
+  .search {
+    position: relative;
+    display: grid;
+  }
+
+  .search input {
+    padding-right: 28px;
+  }
+
+  .clear {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    transform: translateY(-50%);
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--cd-grey--600);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .clear:hover,
+  .clear:focus-visible {
+    background: var(--cd-grey--300);
+    color: var(--cd-grey--900);
   }
 
   .empty {
