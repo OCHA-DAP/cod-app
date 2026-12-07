@@ -114,6 +114,12 @@ def located(out: Path, geom: str, iso3: str, names: dict[str | None, str]) -> st
 CONSTANT = ["version", "updated", "valid_from", "valid_to", *LANG]
 
 
+def any_name(i: int, n: int) -> str:
+    """SQL of the first adm1 to adm{n} name{i}, NULL at level 0."""
+    cols = [f"adm{k}_name{i}" for k in range(1, n + 1)]
+    return f"coalesce({', '.join(cols)})" if cols else "NULL"
+
+
 def polygons_sql(work: Path, n: int, names: dict[str | None, str]) -> str:
     """Level-n polygons in the schema's field order, deepest level first, with spec metadata."""
     cols = level_cols(n)
@@ -123,8 +129,7 @@ def polygons_sql(work: Path, n: int, names: dict[str | None, str]) -> str:
     # Fill rows carry the ADM0 layer's English names. A location's lang{i} is set on all its
     # rows when any of its units has a name{i}.
     langs = [
-        f"CASE WHEN coalesce({', '.join(f'adm{k}_name{i}' for k in range(1, n + 1))}) "
-        f"IS NOT NULL THEN lang{i} END AS lang{i}"
+        f"CASE WHEN {any_name(i, n)} IS NOT NULL THEN lang{i} END AS lang{i}"
         for i in (1, 2, 3)
     ]
     constant = ", ".join(f"max(lang{i}) OVER () AS lang{i}" for i in (1, 2, 3))
@@ -152,10 +157,10 @@ def check(con: duckdb.DuckDBPyConnection, path: Path, n: int) -> list[str]:
             f"(SELECT count(*) FROM {t} WHERE NOT coalesce(starts_with(adm{k}_pcode, adm{k - 1}_pcode || '.')"
             f" OR (level < {k} AND adm{k}_pcode = adm{k - 1}_pcode), false))"
             for k in range(1, n + 1)
-        ),
+        )
+        or "0",
         "name{i} without lang{i}": " + ".join(
-            f"(SELECT count(*) FROM {t} WHERE lang{i} IS NULL AND "
-            f"coalesce({', '.join(f'adm{k}_name{i}' for k in range(1, n + 1))}) IS NOT NULL)"
+            f"(SELECT count(*) FROM {t} WHERE lang{i} IS NULL AND {any_name(i, n)} IS NOT NULL)"
             for i in (1, 2, 3)
         ),
     }
@@ -198,7 +203,7 @@ def check(con: duckdb.DuckDBPyConnection, path: Path, n: int) -> list[str]:
 
 
 def outputs(out: Path) -> list[Path]:
-    return [out / f"adm{n}_polygons.parquet" for n in range(1, MAX_LVL + 1)] + [
+    return [out / f"adm{n}_polygons.parquet" for n in range(MAX_LVL + 1)] + [
         out / f"{g}.parquet" for g in ("points", "lines")
     ]
 
@@ -248,7 +253,7 @@ def merge(out: Path, iso3s: list[str]) -> list[str]:
     names = unit_names(out)
     con = connect(threads=PROD_THREADS)
     report, staged = [], []
-    for n in range(1, MAX_LVL + 1):
+    for n in range(MAX_LVL + 1):
         dest = out / f".adm{n}_polygons.parquet"
         staged.append(dest)
         union = " UNION ALL BY NAME ".join(

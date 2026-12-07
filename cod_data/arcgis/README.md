@@ -15,10 +15,10 @@ Each `cod_ab_<iso3>.gdb.zip` holds one location's layers for its ArcGIS service.
 |---|---|
 | `<iso3>_admin0` to `<iso3>_admin4` | Edge-matched polygons, one layer per admin level the location has |
 | `<iso3>_adminpoints` | One label point per edge-matched unit, every level in one layer |
-| `<iso3>_adminlines` | Edge-matched boundary lines, every level in one layer |
+| `<iso3>_adminlines` | Edge-matched boundary lines, every level from the admin 0 outer boundary in one layer |
 | `<iso3>_admin0_original` to `<iso3>_admin4_original` | The same units with the source's own geometry |
 | `<iso3>_adminpoints_original` | Label points of the original units |
-| `<iso3>_adminlines_original` | Boundary lines of the original units |
+| `<iso3>_adminlines_original` | Boundary lines of the original units, with the outer boundary at level 0 |
 | `<iso3>_admincapitals` | Capitals as served by today's service, where it has them |
 | `global_admin0` to `global_admin4` | Every location's edge-matched polygons. A location with fewer levels repeats its deepest units |
 | `global_adminpoints`, `global_adminlines`, `global_admincapitals` | The same for points, lines and capitals |

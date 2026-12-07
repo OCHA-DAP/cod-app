@@ -53,6 +53,7 @@ SOURCE = CATALOG / "source"
 TIERS = ("original", "extended")
 GEOMS = ("polygons", "points", "lines")
 LAYERS = list(product(range(1, MAX_LVL + 1), GEOMS))
+ISO3_LAYERS = list(product(range(MAX_LVL + 1), GEOMS))
 ISO3_ROW_GROUP = "8MB"
 # A location's lines follow the Hilbert curve over its own extent, which splits small
 # locations into compact row groups where the world curve can straddle them.
@@ -76,7 +77,7 @@ def name(n: int, geom: str) -> str:
 
 def built() -> bool:
     """Whether tmp/global/ holds a merged build for ADM0."""
-    files = [f"adm{n}_polygons" for n in range(1, MAX_LVL + 1)] + ["points", "lines"]
+    files = [f"adm{n}_polygons" for n in range(MAX_LVL + 1)] + ["points", "lines"]
     return all((BUILD / ADM0 / f"{f}.parquet").exists() for f in files)
 
 
@@ -102,7 +103,7 @@ def layer_sql(n: int, geom: str, polygons: str, points: str, lines: str) -> str:
             JOIN (SELECT adm{n}_pcode, adm{n}_srcid, level FROM {polygons}) g
               ON p.pcode = g.adm{n}_pcode AND p.srcid IS NOT DISTINCT FROM g.adm{n}_srcid
             WHERE p.adm_lvl = {n}""",
-        "lines": f"SELECT * EXCLUDE (adm_lvl), adm_lvl AS level FROM {lines} WHERE adm_lvl <= {n}",
+        "lines": f"SELECT * EXCLUDE (adm_lvl), adm_lvl AS level FROM {lines} WHERE adm_lvl BETWEEN {min(n, 1)} AND {n}",
     }[geom]
 
 
@@ -317,7 +318,7 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
             ).encode()
             + ADM0_BUNDLES.read_bytes()
         ).hexdigest()
-        parquets = {(n, g): folder / f"{name(n, g)}.parquet" for n, g in LAYERS}
+        parquets = {(n, g): folder / f"{name(n, g)}.parquet" for n, g in ISO3_LAYERS}
         kept = [p for (_, g), p in parquets.items() if g != "lines"]
         if staged.get(iso3) != digest or not all(p.exists() for p in kept):
             restaged += 1
@@ -337,7 +338,7 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
                 query = layer_sql(n, geom, polygons, points, lines)
                 order = LOCAL_HILBERT if geom == "lines" else ORDER[geom].format(n=n)
                 write(con, query, parquet, order, ISO3_ROW_GROUP)
-            for n in range(1, MAX_LVL + 1):
+            for n in range(MAX_LVL + 1):
                 check(con, *(parquets[(n, g)] for g in GEOMS[:2]), n)
             staged[iso3] = digest
             STAGED.write_text(json.dumps(staged, indent=1, sort_keys=True) + "\n")
@@ -356,7 +357,7 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
             folder / ".portolan" / "metadata.yaml",
             {
                 "title": f"{adm0_name} ({iso3}) COD-AB layers",
-                "description": f"Admin levels 1 to {MAX_LVL}, each with polygons and label points, edge-matched to the global layers.{source}{also} Boundary lines come with each level that has inner boundaries. Parts no source covers repeat their admin 0 area at every level.",
+                "description": f"Admin levels 0 to {MAX_LVL}, each with polygons and label points, edge-matched to the global layers.{source}{also} Admin 0 lines hold the outer boundary, and the lines of levels 1 to {MAX_LVL} come with each level that has inner boundaries. Parts no source covers repeat their admin 0 area at every level.",
                 "providers": [PROVIDER],
                 "processing_notes": notes,
                 "keywords": [iso3, *([pick] if pick else [])],

@@ -16,7 +16,7 @@ from pathlib import Path
 import duckdb
 from topo_tools.api import package
 
-from cod_data.catalog.common import CATALOG, DECISIONS, LABEL_POINT, connect
+from cod_data.catalog.common import CATALOG, DECISIONS, connect
 from cod_data.catalog.global_build.config import (
     COD_AB_CATALOG,
     CODE_FIELD,
@@ -76,27 +76,10 @@ def capitals_sql(con: duckdb.DuckDBPyConnection, path: Path) -> str:
     )
 
 
-def admin0_sql(adm1: str, level_type: str) -> str:
-    """Admin 0 units, one per adm0_pcode and adm0_srcid, dissolved from the admin 1 coverage,
-    in the polygon layers' field order."""
-    return f"""
-        WITH d AS (
-            SELECT adm0_pcode, any_value(COLUMNS(lambda c: c LIKE 'adm0\\_%' ESCAPE '\\' AND c <> 'adm0_pcode')),
-                any_value(COLUMNS(lambda c: NOT starts_with(c, 'adm') AND c NOT IN ('area_sqkm', 'level', 'geometry'))),
-                ST_Union_Agg(geometry) AS geometry
-            FROM {adm1} GROUP BY adm0_pcode, adm0_srcid
-        )
-        SELECT * EXCLUDE (geometry), {AREA} AS area_sqkm, 0::{level_type} AS level, geometry FROM d
-    """
-
-
-def admin0_points_sql(admin0: str) -> str:
-    return f"""
-        SELECT adm0_name AS name, adm0_name1 AS name1, adm0_name2 AS name2, adm0_name3 AS name3,
-            adm0_pcode AS pcode, adm0_srcid AS srcid, adm0_type AS type, level,
-            {LABEL_POINT} AS geometry
-        FROM {admin0}
-    """
+def own_adm0(geom: str, code: str) -> str:
+    """Every location's staged admin 0 geom, each from its own folder (bundled areas once)."""
+    rel = f"read_parquet('{CATALOG}/iso3/*/adm0_{geom}.parquet', filename = true)"
+    return f"(SELECT * EXCLUDE (filename) FROM {rel} WHERE {code} = upper(split_part(filename, '/', -2)))"
 
 
 def shaped_sql(
@@ -242,31 +225,29 @@ def export_location(key: str) -> tuple[str, float]:
         lvl = con.execute(
             f"SELECT max(level) FROM '{iso3}/adm{MAX_LVL}_polygons.parquet'"
         ).fetchall()[0][0]
-        level_type = dict(describe(con, f"'{iso3}/adm1_polygons.parquet'"))["level"]
-        admin0 = work / "admin0.parquet"
-        write_geoparquet(
-            con, admin0_sql(f"'{iso3}/adm1_polygons.parquet'", level_type), admin0
-        )
-        em = {
-            0: admin0,
-            **{n: iso3 / f"adm{n}_polygons.parquet" for n in range(1, lvl + 1)},
-        }
+        em = {n: iso3 / f"adm{n}_polygons.parquet" for n in range(lvl + 1)}
         points = work / "points.parquet"
         write_geoparquet(
             con,
             " UNION ALL ".join(
-                [admin0_points_sql(f"'{admin0}'")]
-                + [
-                    f"SELECT {POINT_COLS}, level, geometry FROM '{iso3}/adm{n}_points.parquet' WHERE level = {n}"
-                    for n in range(1, lvl + 1)
-                ]
+                f"SELECT {POINT_COLS}, level, geometry FROM '{iso3}/adm{n}_points.parquet' WHERE level = {n}"
+                for n in range(lvl + 1)
             ),
             points,
         )
+        lines = work / "lines.parquet"
+        write_geoparquet(
+            con,
+            " UNION ALL BY NAME ".join(
+                f"SELECT * FROM '{f}'"
+                for f in (iso3 / "adm0_lines.parquet", iso3 / f"adm{lvl}_lines.parquet")
+                if f.exists()
+            ),
+            lines,
+        )
         layers = {f"{key}_admin{n}": p for n, p in em.items()}
         layers[f"{key}_adminpoints"] = points
-        if lvl:
-            layers[f"{key}_adminlines"] = iso3 / f"adm{lvl}_lines.parquet"
+        layers[f"{key}_adminlines"] = lines
 
         package(
             CATALOG / "source" / key / f"{key}_original.parquet",
@@ -291,15 +272,9 @@ def export_location(key: str) -> tuple[str, float]:
         for geom in ("points", "lines"):
             src = work / "original" / f"{geom}.parquet"
             out = work / f"{geom}_original.parquet"
-            # The build's lines start at level 1, which takes the level-0 edges.
-            level = (
-                "greatest(adm_lvl, 1)::INTEGER"
-                if geom == "lines"
-                else "adm_lvl::INTEGER"
-            )
             write_geoparquet(
                 con,
-                f"SELECT * EXCLUDE (adm_lvl), {level} AS level FROM '{src}'",
+                f"SELECT * EXCLUDE (adm_lvl), adm_lvl::INTEGER AS level FROM '{src}'",
                 out,
             )
             layers[f"{key}_admin{geom}_original"] = out
@@ -399,14 +374,17 @@ def export_global(keys: list[str]) -> None:
     }
     con = connect()
     try:
-        level_type = dict(describe(con, f"'{polygons[1]}'"))["level"]
         admin0 = work / "admin0.parquet"
-        write_geoparquet(con, admin0_sql(f"'{polygons[1]}'", level_type), admin0)
+        write_geoparquet(
+            con, f"SELECT * FROM {own_adm0('polygons', 'adm0_pcode')}", admin0
+        )
         points = work / "points.parquet"
         write_geoparquet(
             con,
             " UNION ALL ".join(
-                [admin0_points_sql(f"'{admin0}'")]
+                [
+                    f"SELECT {POINT_COLS}, level, geometry FROM {own_adm0('points', 'pcode')}"
+                ]
                 + [
                     f"SELECT {POINT_COLS}, level, geometry FROM '{g}/adm{n}-points/adm{n}_points.parquet' WHERE level = {n}"
                     for n in polygons

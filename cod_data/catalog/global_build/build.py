@@ -574,7 +574,7 @@ def _copy_adm0(con: duckdb.DuckDBPyConnection, parents: Path, work: Path) -> Non
             ST_Union_Agg(geometry) AS geometry
         FROM '{parents}' GROUP BY adm0_pcode, adm0_name, adm0_srcid
     """
-    for n in range(1, MAX_LVL + 1):
+    for n in range(MAX_LVL + 1):
         cols = [
             f"adm0_{c} AS adm{k}_{c}"
             if c in ("name", "pcode", "srcid")
@@ -599,13 +599,19 @@ def _copy_adm0(con: duckdb.DuckDBPyConnection, parents: Path, work: Path) -> Non
             SELECT *, (ST_MaximumInscribedCircle(geometry)).center AS center FROM ({adm0})
         )
         SELECT center AS geometry, {", ".join(point)}, n::INTEGER AS adm_lvl
-        FROM p, range(1, {MAX_LVL + 1}) AS r(n)""",
+        FROM p, range({MAX_LVL + 1}) AS r(n)""",
         work / "points.parquet",
     )
-    sides = [f"NULL::VARCHAR AS {s}_{c}" for s in ("a", "b") for c in LEVEL_COLS]
+    sides = [
+        f"adm0_{c} AS {s}_{c}"
+        if s == "a" and c in ("name", "pcode", "srcid")
+        else f"NULL::VARCHAR AS {s}_{c}"
+        for s in ("a", "b")
+        for c in LEVEL_COLS
+    ]
     write_geoparquet(
         con,
-        f"SELECT NULL::GEOMETRY AS geometry, {', '.join(sides)}, 0 AS adm_lvl WHERE false",
+        f"SELECT ST_Boundary(geometry) AS geometry, {', '.join(sides)}, 0 AS adm_lvl FROM ({adm0})",
         work / "lines.parquet",
     )
 
@@ -702,23 +708,38 @@ def _build(
             threads=THREADS,
             tmp_dir=work,
         )
-    else:
-        _copy_adm0(con, parents, work)
+    con.close()
+    package_location(work)
+    return iso3, time.perf_counter() - t0, lvl
+
+
+def package_location(work: Path) -> None:
+    """Write admin0 to admin4, points and lines from the filled coverage, or the ADM0 alone."""
+    filled = work / "filled.parquet"
+    if not filled.exists():
+        con = connect(threads=THREADS)
+        _copy_adm0(con, work / "parent.parquet", work)
         con.close()
-        return iso3, time.perf_counter() - t0, lvl
+        return
     package(
         filled,
         work / "{x}.parquet",
         name_field=NAME_FIELD,
         code_field=CODE_FIELD,
-        min_level=1,
         clean=False,
         block=False,
         threads=THREADS,
         tmp_dir=work,
     )
-    con.close()
-    return iso3, time.perf_counter() - t0, lvl
+
+
+def repackage(folder: Path) -> tuple[str, float]:
+    """Package a built location again in place, under a new build id."""
+    t0 = time.perf_counter()
+    package_location(folder)
+    (folder / VERSION_FILE).write_text(version("topo-tools"))
+    (folder / BUILD_ID_FILE).write_text(uuid.uuid4().hex)
+    return folder.name.upper(), time.perf_counter() - t0
 
 
 def adm0_named(folder: Path, iso3: str) -> bool:
@@ -824,7 +845,7 @@ def same_parent(parents: Path, built: Path, iso3: str) -> bool:
 
 
 BUILT_FILES = (
-    *(f"admin{n}.parquet" for n in range(1, MAX_LVL + 1)),
+    *(f"admin{n}.parquet" for n in range(MAX_LVL + 1)),
     "points.parquet",
     "lines.parquet",
     VALID_FROM_FILE,
@@ -833,8 +854,10 @@ BUILT_FILES = (
 )
 
 
-def is_built(folder: Path) -> bool:
-    return all((folder / f).exists() for f in BUILT_FILES)
+def is_built(folder: Path, first: int = 0) -> bool:
+    """Whether folder holds a whole build; first skips admin levels below it."""
+    skip = {f"admin{n}.parquet" for n in range(first)}
+    return all((folder / f).exists() for f in BUILT_FILES if f not in skip)
 
 
 def inputs(
@@ -872,20 +895,26 @@ def main() -> None:
         action="store_true",
         help="Also rebuild locations built by other code or engines",
     )
+    parser.add_argument(
+        "--repackage",
+        action="store_true",
+        help="Rerun only the package step of each built location, then merge",
+    )
     args = parser.parse_args()
+    reuse = args.merge_only or args.repackage
     out = BUILD / args.adm0
     out.mkdir(parents=True, exist_ok=True)
     parents = out / "parents.parquet"
     con = connect(threads=PROD_THREADS)
-    if not args.merge_only:
+    if not reuse:
         write_parents(con, args.adm0, parents)
     picks, all_iso3s = inputs(con, parents)
     iso3s = all_iso3s
-    rows = {} if args.merge_only else digests(con, parents, set(picks.values()))
+    rows = {} if reuse else digests(con, parents, set(picks.values()))
     con.close()
     folder = {i: out / "iso3" / i.lower() for i in all_iso3s}
 
-    names = {} if args.merge_only else adm0_names(out)
+    names = {} if reuse else adm0_names(out)
 
     def fps(iso3: str, source: str | None, release: bool) -> dict[bool, str]:
         """Fingerprints without and with the ADM0 name, picked once the build shows which applies."""
@@ -906,7 +935,13 @@ def main() -> None:
         path = folder[iso3] / name
         return path.read_text() if path.exists() else None
 
-    if args.merge_only:
+    if args.repackage:
+        only = set(args.only.upper().split(",")) if args.only else set(all_iso3s)
+        built = [folder[i] for i in all_iso3s if i in only and is_built(folder[i], 1)]
+        with ProcessPoolExecutor(WORKERS) as pool:
+            for n, (iso3, secs) in enumerate(pool.map(repackage, built), 1):
+                print(f"{iso3} repackaged {secs:.0f}s ({n}/{len(built)})", flush=True)
+    if reuse:
         iso3s = []
     elif args.only:
         only = args.only.upper().split(",")

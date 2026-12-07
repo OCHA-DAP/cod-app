@@ -183,8 +183,9 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
 
 ## Outputs
 
-- The build MUST write `adm1_polygons` to `adm4_polygons`, `points` and
-  `lines` GeoParquet to `tmp/global/<adm0>/`, with the fields of the
+- The build MUST write `adm0_polygons` to `adm4_polygons`, `points` and
+  `lines` GeoParquet to `tmp/global/<adm0>/`, `points` and `lines` with
+  every level from 0, with the fields of the
   Specification's JSON Schema, `src/lib/standards/schema.json`. A location shallower than a layer MUST repeat its deepest
   units there with their own `level`, copying their fields down.
 - Polygon fields MUST run from the layer's level down to adm0, each level's
@@ -232,12 +233,14 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   `config.py`, `extend.py`, `common.py` and `geoparquet.py`) and the
   DuckDB, spatial extension and topo-tools versions. It MUST rebuild a
   location without a matching release fingerprint.
-- The run MUST NOT merge while any location lacks its `admin1`, `points`,
+- The run MUST NOT merge while any location lacks its `admin0`, `points`,
   `lines`, `valid_from.txt`, fingerprint or build id output. It MUST list those
   locations, leave the merged layers as they are and exit non-zero.
 - `--only` MUST rebuild the listed locations even when unchanged, then
   merge every location, stopping when any is unbuilt. `--merge-only` MUST skip the builds
-  and merge again.
+  and merge again. `--repackage` MUST rerun only the package step of each
+  built location (with `--only`, the listed ones), give each a new build
+  id, then merge.
 - Each build MUST record a unique build id. The run MUST skip the merge
   when every merged layer exists and the merge code (with the build
   settings and `geoparquet.py`) and each location's build id, `valid_from`
@@ -263,9 +266,10 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   write `catalog/global/adm{n}-{geom}/adm{n}_{geom}.parquet` for levels 1
   to 4 and `polygons`, `points` and `lines`, each with PMTiles named after
   the file: `polygons` the merged layer, `points` the level-`n` points with
-  their polygon's `level`, `lines` every line with `adm_lvl <= n` and
-  `adm_lvl` written as `level`.
-- It MUST write the same twelve layers for each merged location to
+  their polygon's `level`, `lines` every line with `adm_lvl` from 1 to `n`
+  and `adm_lvl` written as `level`. Admin 0 MUST NOT be in `global/`.
+- It MUST write the same layers plus `adm0_polygons`, `adm0_points` and
+  `adm0_lines` (the outer boundary, `adm_lvl` 0) for each merged location to
   `catalog/iso3/<iso3>/`, polygons cut from the merged layer by
   `adm0_pcode` and points and lines from the location's build, and MUST
   remove the folder of a location the merge no longer has. Each disputed
