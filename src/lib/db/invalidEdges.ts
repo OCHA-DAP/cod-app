@@ -24,7 +24,9 @@ const segmentsSql = (rings: string) => `(
 // such a segment, so only a pair checked without that part flags it.
 async function dropSharedSegments(conn: AsyncDuckDBConnection): Promise<void> {
   const x = (sql: string) => conn.query(sql);
-  const before = (await x("SELECT count(*) AS n FROM _ie_edges")).toArray()[0] as { n: bigint | number };
+  const before = (await x("SELECT count(*) AS n FROM _ie_edges")).toArray()[0] as {
+    n: bigint | number;
+  };
   if (Number(before.n) === 0) return;
   const flagged = `(
     SELECT pid, near_pid, ${xySql("g")} AS xy, TRUE AS inside_right
@@ -94,6 +96,86 @@ async function dropSharedSegments(conn: AsyncDuckDBConnection): Promise<void> {
   for (const t of ["_ie_fseg", "_ie_scope", "_ie_pseg"]) await x(`DROP TABLE IF EXISTS ${t}`);
 }
 
+// Drops _ie_edges segments at a hole pinch vertex that no per-ring re-check flags:
+// GEOS tests them against one ring's corner there, so a hole's reads as interior.
+async function dropRingCornerSegments(conn: AsyncDuckDBConnection): Promise<void> {
+  const x = (sql: string) => conn.query(sql);
+  const segments = (source: string) =>
+    segmentsSql(`(
+      SELECT pid, near_pid, ${xySql("d.geom")} AS xy, TRUE AS inside_right
+      FROM (SELECT pid, near_pid, UNNEST(ST_Dump(geom)) AS d FROM ${source} WHERE geom IS NOT NULL)
+    )`);
+  await x(`--sql
+    CREATE OR REPLACE TABLE _ie_pinch AS
+    WITH ids AS (SELECT pid FROM _ie_edges UNION SELECT near_pid FROM _ie_edges),
+    v AS (
+      SELECT DISTINCT pid, d.path[1] AS ring, p.geom AS v
+      FROM (
+        SELECT pid, UNNEST(ST_Dump(ST_Boundary(geom))) AS d
+        FROM _ie_parts SEMI JOIN ids USING (pid)
+        WHERE ST_NumInteriorRings(geom) > 0
+      ), UNNEST(ST_Dump(ST_Points(d.geom))) AS p
+    )
+    SELECT pid, [ST_X(v), ST_Y(v)] AS xy FROM v
+    GROUP BY pid, v HAVING count(*) > 1 AND max(ring) > 1
+  `);
+  const pinch = (await x("SELECT count(*) AS n FROM _ie_pinch")).toArray()[0] as {
+    n: bigint | number;
+  };
+  if (Number(pinch.n) === 0) {
+    await x("DROP TABLE _ie_pinch");
+    return;
+  }
+  await x(`--sql
+    CREATE OR REPLACE TABLE _ie_seg AS
+    SELECT DISTINCT f.pid, f.near_pid, f.k1, f.k2,
+           EXISTS (
+             SELECT 1 FROM _ie_pinch q
+             WHERE q.pid IN (f.pid, f.near_pid) AND q.xy IN (f.k1, f.k2)
+           ) AS at_pinch
+    FROM ${segments("_ie_edges")} f
+  `);
+  await x(`--sql
+    CREATE OR REPLACE TABLE _ie_holed AS
+    SELECT pid, near_pid,
+           ST_Collect(list(ST_MakeLine(ST_Point(k1[1], k1[2]), ST_Point(k2[1], k2[2])))) AS geom
+    FROM _ie_seg WHERE at_pinch GROUP BY pid, near_pid
+  `);
+  await x(`--sql
+    CREATE OR REPLACE TABLE _ie_rings AS
+    WITH ids AS (SELECT pid FROM _ie_holed UNION SELECT near_pid FROM _ie_holed)
+    SELECT pid, ST_MakePolygon(d.geom) AS geom
+    FROM (
+      SELECT pid, UNNEST(ST_Dump(ST_Boundary(geom))) AS d
+      FROM _ie_parts SEMI JOIN ids USING (pid)
+    )
+  `);
+  const lines = `(
+    SELECT h.pid, h.near_pid,
+           (SELECT ST_CoverageInvalidEdges_Agg(g, ${SNAP_TOLERANCE})
+            FROM (SELECT UNNEST([a.geom, b.geom]) AS g)) AS geom
+    FROM _ie_holed h
+    JOIN _ie_rings a ON a.pid = h.pid AND ST_Intersects(a.geom, h.geom)
+    JOIN _ie_rings b ON b.pid = h.near_pid AND ST_Intersects(b.geom, h.geom)
+  )`;
+  await x(`--sql
+    CREATE OR REPLACE TABLE _ie_edges AS
+    WITH kept AS (
+      SELECT f.pid, f.near_pid, f.k1, f.k2 FROM _ie_seg f
+      WHERE NOT f.at_pinch OR EXISTS (
+        SELECT 1 FROM ${segments(lines)} r
+        WHERE r.pid = f.pid AND r.near_pid = f.near_pid AND r.k1 = f.k1 AND r.k2 = f.k2
+      )
+    )
+    SELECT pid, near_pid,
+           ST_LineMerge(ST_Collect(list(ST_MakeLine(ST_Point(k1[1], k1[2]), ST_Point(k2[1], k2[2])))))
+             AS geom
+    FROM kept GROUP BY pid, near_pid
+  `);
+  for (const t of ["_ie_pinch", "_ie_seg", "_ie_holed", "_ie_rings"])
+    await x(`DROP TABLE IF EXISTS ${t}`);
+}
+
 // Ported from topo-tools' _invalid_part_pairs without its per-batch time limit (WASM can't
 // interrupt a query): creates _ie_edges (pid, near_pid, geom) from the _ie_parts pairs `on`.
 async function invalidPartPairs(conn: AsyncDuckDBConnection, on: string): Promise<void> {
@@ -128,6 +210,7 @@ async function invalidPartPairs(conn: AsyncDuckDBConnection, on: string): Promis
     `);
   }
   await dropSharedSegments(conn);
+  await dropRingCornerSegments(conn);
 }
 
 async function dropTmp(conn: AsyncDuckDBConnection): Promise<void> {
@@ -173,21 +256,28 @@ export async function invalidEdgeIssues(
     SELECT *, ${bboxColumnsSql("geom")} FROM g
   `);
   await dropTmp(conn);
-  const n = (await conn.query(`SELECT count(*) AS n FROM ${out}`)).toArray()[0] as { n: bigint | number };
+  const n = (await conn.query(`SELECT count(*) AS n FROM ${out}`)).toArray()[0] as {
+    n: bigint | number;
+  };
   if (Number(n.n) > 0) console.warn(`${n.n} row pair(s) with invalid edges in ${table}`);
   return Number(n.n);
 }
 
 // Ported from topo-tools' has_invalid_edges: true when any pair of `table`'s parts
 // has overlapping or unmatched shared edges.
-export async function hasInvalidEdges(conn: AsyncDuckDBConnection, table: string): Promise<boolean> {
+export async function hasInvalidEdges(
+  conn: AsyncDuckDBConnection,
+  table: string,
+): Promise<boolean> {
   await conn.query(`--sql
     CREATE OR REPLACE TABLE _ie_parts AS
     WITH d AS (SELECT UNNEST(ST_Dump(geom)).geom AS geom FROM ${table})
     SELECT row_number() OVER () AS pid, geom, ST_NPoints(geom) AS n, ${bboxColumnsSql("geom")} FROM d
   `);
   await invalidPartPairs(conn, "l.pid < r.pid");
-  const r = (await conn.query("SELECT count(*) > 0 AS bad FROM _ie_edges")).toArray()[0] as { bad: boolean };
+  const r = (await conn.query("SELECT count(*) > 0 AS bad FROM _ie_edges")).toArray()[0] as {
+    bad: boolean;
+  };
   await dropTmp(conn);
   return Boolean(r.bad);
 }

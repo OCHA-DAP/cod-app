@@ -944,6 +944,92 @@ describe("invalid edges", () => {
     expect(r[0].len).toBeCloseTo(5, 6);
     expect(r[1].len).toBeCloseTo(3, 6);
   });
+
+  const wktRing = (points: [number, number][]) =>
+    "(" + [...points, points[0]].map(([x, y]) => `${x * 1e-3} ${y * 1e-3}`).join(", ") + ")";
+  // Unit 1's hole touches its shell at (0, 0); unit 3 touches that vertex from outside.
+  const PINCH_SHELL: [number, number][] = [
+    [0, 0],
+    [15, 190],
+    [90, 190],
+    [300, 150],
+    [300, -800],
+    [-700, -800],
+  ];
+  const PINCH_HOLE: [number, number][] = [
+    [0, 0],
+    [130, -65],
+    [220, -5],
+    [205, 20],
+    [140, -13],
+  ];
+  const PINCH_COAST: [number, number][] = [
+    [0, 0],
+    [-50, 100],
+    [-20, 600],
+    [100, 600],
+    [90, 190],
+    [15, 190],
+  ];
+  const pinchUnits = (outside: [number, number][], fids = [1, 2, 3]) =>
+    geomTable("units", [
+      [fids[0], `POLYGON(${wktRing(PINCH_SHELL)}, ${wktRing(PINCH_HOLE)})`],
+      [fids[1], `POLYGON(${wktRing(PINCH_HOLE)})`],
+      [fids[2], `POLYGON(${wktRing(outside)})`],
+    ]);
+
+  test.each([[[1, 2, 3]], [[3, 2, 1]]])(
+    "an edge from a hole touching a shell vertex is not an invalid edge (%j)",
+    async (fids) => {
+      await pinchUnits(PINCH_COAST, fids);
+      const flagged = await scalar<number>(
+        "SELECT ST_Length(ST_CoverageInvalidEdges_Agg(geom, 0)) FROM units",
+      );
+      expect(flagged).toBeGreaterThan(0);
+      expect(await hasInvalidEdges(conn, "units")).toBe(false);
+      expect(await invalidEdgeIssues(conn, "units", "issues")).toBe(0);
+    },
+  );
+
+  test.each([
+    [
+      "near-parallel",
+      [
+        [0, 0],
+        [-700, -799.999995],
+        [-900, -800],
+        [-900, 600],
+        [100, 600],
+        [90, 190],
+        [15, 190],
+      ] as [number, number][],
+    ],
+    [
+      "chord-overlap",
+      [
+        [0, 0],
+        [300, 150],
+        [15, 190],
+      ] as [number, number][],
+    ],
+  ])(
+    "a real defect at a hole touching a shell vertex is an invalid edge (%s)",
+    async (_, outside) => {
+      await pinchUnits(outside);
+      expect(await hasInvalidEdges(conn, "units")).toBe(true);
+      expect(await invalidEdgeIssues(conn, "units", "issues")).toBe(1);
+    },
+  );
+
+  test("a hole within snap tolerance of a matched edge is an invalid edge", async () => {
+    const hole = `(0.2 ${d}, 0.2 0.5, 0.8 0.5, 0.8 ${d}, 0.2 ${d})`;
+    await geomTable("units", [
+      [1, "POLYGON((0 -1, 1 -1, 1 0, 0 0, 0 -1))"],
+      [2, `POLYGON((0 0, 1 0, 1 1, 0 1, 0 0), ${hole})`],
+    ]);
+    expect(await hasInvalidEdges(conn, "units")).toBe(true);
+    expect(await invalidEdgeIssues(conn, "units", "issues")).toBe(1);
+  });
 });
 
 describe("sliver gaps", () => {

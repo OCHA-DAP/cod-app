@@ -112,7 +112,10 @@ name instead of repeating them.
   MUST run at `SNAP_TOLERANCE`, so non-matching edges within that distance
   count as violations. It MUST NOT be treated as a gap check: it reports
   "no violations" both when a real, fully-enclosed gap exists with no
-  overlaps, and when the input has collapsed to nothing.
+  overlaps, and when the input has collapsed to nothing. A flagged segment
+  with an end on a hole pinch vertex (a vertex on a hole and on another
+  ring of the same part) MUST be kept only if a re-check of the pair's
+  rings, each as its own polygon, flags it too.
 - The shared gap check (`buildGapTable`) MUST detect fully-enclosed interior
   holes only, in the union of a layer's own geometries. An open,
   non-enclosed inlet between two polygons MUST NOT be reported as a gap.
