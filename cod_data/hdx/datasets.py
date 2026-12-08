@@ -5,11 +5,24 @@ from datetime import date
 from pathlib import Path
 
 from hdx.data.dataset import Dataset
+from hdx.data.hdxobject import HDXError
 from hdx.data.resource import Resource
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 UPDATED_BY_SCRIPT = "cod-app: global COD-AB build"
 STATIC = Path(__file__).with_name("hdx_dataset_static.yaml")
 HDX = "https://data.humdata.org/dataset"
+retrying = retry(
+    retry=retry_if_exception_type(HDXError),
+    stop=stop_after_attempt(4),
+    wait=wait_exponential(min=10, max=120),
+    reraise=True,
+)
 BREAK = "  \n  \n"
 
 BOUNDARIES = {
@@ -88,12 +101,12 @@ def notes(locations: int) -> str:
     return BREAK.join(
         [
             (
-                f"Administrative level 1-4 boundaries for {locations} countries / territories,"
+                f"Administrative level 1-4 boundaries for {locations} countries and territories,"
                 " edge-matched so neighbouring boundaries meet without gaps or overlaps."
             ),
             (
-                "Each admin level from 1 to 4 is a zipped File Geodatabase with that level's polygons,"
-                " boundary lines and label points. The metadata table lists the source of each location."
+                "Each admin level from 1 to 4 has its polygons, boundary lines and label points in zipped"
+                " File Geodatabases. The metadata table lists the source of each location."
             ),
             "**Related datasets**",
             (
@@ -148,21 +161,21 @@ def push_pcodes(folder: Path, valid_from: str) -> None:
 
 
 def push(header, resources: list[Resource]) -> None:
-    """One upload per request, as HDX refuses large bodies; the first drops resources not listed."""
-    for i, r in enumerate(resources):
+    """One upload per request, as HDX refuses large bodies; resources not listed go once all are up."""
+    for r in resources:
         dataset = header()
         dataset.add_update_resource(r)
-        dataset.create_in_hdx(
+        retrying(dataset.create_in_hdx)(
             remove_additional_resources=False,
             match_resource_order=False,
             updated_by_script=UPDATED_BY_SCRIPT,
         )
-        if i == 0:
-            keep = {x["name"] for x in resources}
-            for old in Dataset.read_from_hdx(dataset["name"]).get_resources():
-                if old["name"] not in keep:
-                    print(f"removing {old['name']}", flush=True)
-                    old.delete_from_hdx()
-    dataset = Dataset.read_from_hdx(dataset["name"])
+    dataset = retrying(Dataset.read_from_hdx)(dataset["name"])
+    keep = {x["name"] for x in resources}
+    for old in dataset.get_resources():
+        if old["name"] not in keep:
+            print(f"removing {old['name']}", flush=True)
+            retrying(old.delete_from_hdx)()
+    dataset = retrying(Dataset.read_from_hdx)(dataset["name"])
     ids = {x["name"]: x["id"] for x in dataset.get_resources()}
-    dataset.reorder_resources([ids[x["name"]] for x in resources])
+    retrying(dataset.reorder_resources)([ids[x["name"]] for x in resources])
