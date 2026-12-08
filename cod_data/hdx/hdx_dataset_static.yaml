@@ -1,0 +1,10 @@
+cod_level: cod-ab
+data_update_frequency: 365
+dataset_source: Multiple sources aggregated by UN OCHA Information Systems Section (ISS)
+license_id: cc-by-igo
+maintainer: maxmalynowsky
+methodology: Other
+owner_org: hdx
+package_creator: HDX Data Systems Team
+private: False
+subnational: "1"

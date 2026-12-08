@@ -57,6 +57,7 @@ uv run -m cod_data.catalog.run [--step <name>] [--skip-build] [--push]  # Build 
 uv run -m cod_data.catalog.explorer.gov [--only KWT,HND [--cached]]  # Gov sources: --only builds those locations and their dev tiles in seconds, no flag the global layers too
 uv run -m cod_data.catalog.global_build.build [--adm0 <gaul|improved|fieldmaps>] [--only AFG,DEU] [--merge-only] [--release] [--repackage]  # Build global COD-AB layers from the explorer picks into tmp/global/<adm0>/ (default gaul, the one the catalog publishes); locations whose data is unchanged are skipped, --release also rebuilds those built by other code, --only forces a rebuild, --repackage reruns only the package step
 uv run -m cod_data.arcgis [--only SLE,QAT]  # Export the published global build as one zipped File GDB per ArcGIS service, plus the global GDB and import CSVs, into catalog/arcgis/ (the catalog push uploads it)
+uv run -m cod_data.hdx [--split] [--skip-build] [--push --site stage|prod]  # Write one GDB zip per admin level and the P-code CSVs into tmp/hdx/, and push cod-ab-global and global-pcodes to HDX (see docs/how-to/publish-to-hdx.md)
 ```
 
 ## Publishing
