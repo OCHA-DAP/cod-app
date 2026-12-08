@@ -19,6 +19,10 @@ import type { TargetSchema } from "$lib/tools/schema-map/pipeline/targetSchema";
 export const TILE_DEG = 1.0;
 // Tiles overlap by this much so a line cut at a tile edge still meets its node.
 export const TILE_MARGIN_DEG = 0.00001;
+// Half-length, in degrees, of the chord that measures a line's local direction.
+const TANGENT_STEP_DEG = 0.000001;
+// Points along each line that vote on which way it runs.
+const SIDE_SAMPLES = 7;
 
 const RESERVED_COLUMNS = new Set(["left_fid", "right_fid", "geom"]);
 
@@ -136,6 +140,106 @@ async function autoDetect(
 }
 
 // Dissolves at the finest level, then extracts and classifies its noded boundary network.
+// Swaps (and reverses) a shared row so the left code at its depth sorts first.
+async function canonicalSides(
+  conn: AsyncDuckDBConnection,
+  rows: string,
+  dissolved: string,
+  levels: number[],
+  codeColumns: Array<string | null>,
+): Promise<void> {
+  const cases = levels
+    .map((level, i) => [level, codeColumns[i]] as const)
+    .filter(([, col]) => col !== null)
+    .map(([level, col]) => `WHEN ${level} THEN [l."${col}", r."${col}"] `)
+    .join("");
+  if (!cases) return;
+  await conn.query(`--sql
+    CREATE OR REPLACE TABLE "${rows}" AS
+    SELECT CASE WHEN swap THEN right_fid ELSE left_fid END AS left_fid,
+           CASE WHEN swap THEN left_fid ELSE right_fid END AS right_fid,
+           depth, CASE WHEN swap THEN ST_Reverse(geom) ELSE geom END AS geom
+    FROM (
+      SELECT s.*, coalesce(codes[1] IS NULL AND codes[2] IS NOT NULL
+                           OR codes[1] > codes[2], false) AS swap
+      FROM (
+        SELECT s.*, CASE s.depth ${cases}END AS codes
+        FROM "${rows}" s
+        JOIN "${dissolved}" l ON l.fid = s.left_fid
+        LEFT JOIN "${dissolved}" r ON r.fid = s.right_fid
+      ) s
+    )
+  `);
+}
+
+// Reverses each line running mostly along its left unit's boundary runs.
+export async function orientLeft(
+  conn: AsyncDuckDBConnection,
+  lines: string,
+  runs: string,
+): Promise<void> {
+  const k = SIDE_SAMPLES;
+  const margin = TILE_MARGIN_DEG;
+  await conn.query(`--sql
+    CREATE OR REPLACE TABLE "${lines}" AS SELECT row_number() OVER () AS rid, * FROM "${lines}"
+  `);
+  await conn.query(`--sql
+    CREATE OR REPLACE TABLE "${lines}_tmp1" AS
+    SELECT rid, fid, i, m, ST_X(m) AS mx, ST_Y(m) AS my,
+           floor(ST_X(m) / ${TILE_DEG})::BIGINT AS tx,
+           floor(ST_Y(m) / ${TILE_DEG})::BIGINT AS ty,
+           ST_X(q) - ST_X(p) AS dx, ST_Y(q) - ST_Y(p) AS dy
+    FROM (
+      SELECT rid, fid, i, ST_LineInterpolatePoint(geom, f) AS m,
+             ST_LineInterpolatePoint(geom, greatest(f - d, 0)) AS p,
+             ST_LineInterpolatePoint(geom, least(f + d, 1)) AS q
+      FROM (
+        SELECT rid, left_fid AS fid, geom, UNNEST(range(${k})) AS i,
+               (UNNEST(range(${k})) + 0.5) / ${k} AS f,
+               least(0.5 / ${k}, ${TANGENT_STEP_DEG} / ST_Length(geom)) AS d
+        FROM "${lines}"
+      )
+    )
+  `);
+  await conn.query(`--sql
+    CREATE OR REPLACE TABLE "${lines}_tmp2" AS
+    SELECT row_number() OVER () AS bid, fid, tx, ty, geom, ${bboxColumnsSql("geom")}
+    FROM (SELECT fid, tx, ty, UNNEST(ST_Dump(geom)).geom AS geom FROM "${runs}")
+  `);
+  await conn.query(`--sql
+    CREATE OR REPLACE TABLE "${lines}_tmp3" AS
+    SELECT s.rid, s.i, arg_min(r.bid, ST_Distance(r.geom, s.m)) AS bid
+    FROM "${lines}_tmp1" s
+    JOIN "${lines}_tmp2" r ON r.fid = s.fid AND r.tx = s.tx AND r.ty = s.ty
+      AND s.mx BETWEEN r.xmin - ${margin} AND r.xmax + ${margin}
+      AND s.my BETWEEN r.ymin - ${margin} AND r.ymax + ${margin}
+    GROUP BY s.rid, s.i
+  `);
+  await conn.query(`--sql
+    CREATE OR REPLACE TABLE "${lines}" AS
+    WITH tangents AS (
+      SELECT s.rid, s.dx, s.dy,
+             ST_LineInterpolatePoint(r.geom, greatest(t - e, 0)) AS p,
+             ST_LineInterpolatePoint(r.geom, least(t + e, 1)) AS q
+      FROM "${lines}_tmp1" s
+      JOIN "${lines}_tmp3" n USING (rid, i)
+      JOIN (
+        SELECT bid, geom, least(${TANGENT_STEP_DEG} / ST_Length(geom), 0.25) AS e
+        FROM "${lines}_tmp2"
+      ) r USING (bid),
+      LATERAL (SELECT ST_LineLocatePoint(r.geom, s.m) AS t)
+    ),
+    votes AS (
+      SELECT rid, sum(sign(dx * (ST_X(q) - ST_X(p)) + dy * (ST_Y(q) - ST_Y(p)))) AS along
+      FROM tangents GROUP BY rid
+    )
+    SELECT l.left_fid, l.right_fid,
+           CASE WHEN v.along > 0 THEN ST_Reverse(l.geom) ELSE l.geom END AS geom
+    FROM "${lines}" l LEFT JOIN votes v USING (rid)
+  `);
+  for (const t of ["tmp1", "tmp2", "tmp3"]) await conn.query(`DROP TABLE "${lines}_${t}"`);
+}
+
 export async function buildBoundaries(
   conn: AsyncDuckDBConnection,
   tableIn: string,
@@ -191,6 +295,7 @@ export async function buildBoundaries(
     JOIN "${dissolved}" l ON l.fid = s.left_fid
     LEFT JOIN "${dissolved}" r ON r.fid = s.right_fid
   `);
+  await canonicalSides(conn, `${name}_rows`, dissolved, levels, codeColumns);
 
   const label = (side: string, byDepth: Map<number, string>) => {
     const cases = [...byDepth]
@@ -213,10 +318,23 @@ export async function buildBoundaries(
 
   await checkEveryFidPresent(conn, dissolved, name);
 
+  // Rows sharing every label merge into one line per contiguous run.
+  const keys = (await tableColumns(conn, name))
+    .filter((c) => !RESERVED_COLUMNS.has(c))
+    .map((c) => `"${c}"`)
+    .join(", ");
   await conn.query(`--sql
-    CREATE OR REPLACE TABLE "${name}" AS SELECT * EXCLUDE (left_fid, right_fid) FROM "${name}"
-    ${minLevel !== null ? `WHERE "${depthColumn}" >= ${minLevel}` : ""}
-    ORDER BY left_fid, right_fid NULLS LAST, hash(geom)
+    CREATE OR REPLACE TABLE "${name}" AS
+    SELECT * EXCLUDE (first_fid, last_fid) FROM (
+      SELECT ${keys}, min(left_fid) AS first_fid, min(right_fid) AS last_fid,
+             UNNEST(ST_Dump(ST_LineMerge(
+               ST_Collect(list(geom ORDER BY ST_AsWKB(geom))), true
+             ))).geom AS geom
+      FROM "${name}"
+      ${minLevel !== null ? `WHERE "${depthColumn}" >= ${minLevel}` : ""}
+      GROUP BY ${keys}
+    )
+    ORDER BY first_fid, last_fid NULLS LAST, ST_AsWKB(geom)
   `);
 
   for (const suffix of ["lines", "rows", "dissolved"]) {
@@ -300,7 +418,7 @@ function clipToTile(margin: number): string {
 }
 
 // Nodes every unit boundary per grid tile and labels each edge by its one or two units.
-// Writes `${name}_lines` (left_fid, right_fid NULL for an exterior edge, geom).
+// Writes `${name}_lines` (left_fid, right_fid, geom), left_fid's unit on its left.
 export async function nodedLines(
   conn: AsyncDuckDBConnection,
   name: string,
@@ -317,7 +435,8 @@ export async function nodedLines(
     WITH parts AS (
       SELECT fid, row_number() OVER () AS part, geom
       FROM (
-        SELECT fid, UNNEST(ST_Dump(ST_Boundary(geom))).geom AS geom
+        -- Normalized rings keep each unit's interior on their right.
+        SELECT fid, UNNEST(ST_Dump(ST_Boundary(ST_Normalize(geom)))).geom AS geom
         FROM "${dissolved}"
       )
     ),
@@ -405,7 +524,6 @@ export async function nodedLines(
            CASE WHEN count(*) = 2 THEN max(fid) END AS right_fid
     FROM ranked WHERE rank <= 2 GROUP BY eid
   `);
-  await conn.query(`DROP TABLE "${name}_tmp2"`);
   // Each side's vertices go into the other's copy of a shared border.
   await conn.query(`--sql
     CREATE OR REPLACE TABLE "${name}_tmp5" AS
@@ -453,4 +571,6 @@ export async function nodedLines(
     WHERE NOT ST_IsEmpty(geom)
   `);
   await conn.query(`DROP TABLE "${name}_tmp6"`);
+  await orientLeft(conn, `${name}_lines`, `${name}_tmp2`);
+  await conn.query(`DROP TABLE "${name}_tmp2"`);
 }

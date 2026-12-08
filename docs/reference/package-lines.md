@@ -31,6 +31,10 @@ tools.
 - A shared-boundary row MUST be produced exactly once per pair of units
   sharing an edge, never twice. A pair whose polygons only touch at a
   point MUST produce zero shared rows.
+- Rows sharing every `a_*`/`b_*` value and depth MUST merge into one
+  `LineString` per contiguous run.
+- On a shared row, `a_*` MUST be the side whose code at the row's depth
+  sorts first. Every row MUST run with its `a_*` unit on its left.
 - `package-lines` MUST produce the same output on every run of the same
   input, in any input row order.
 - `package-lines` MUST dump every multi-part shared or exterior geometry

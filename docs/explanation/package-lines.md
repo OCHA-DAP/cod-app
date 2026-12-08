@@ -25,9 +25,10 @@ one line network and labelling each edge by its nearby units recovers it
    `package-polygons/pipeline/dissolveCore.ts`'s `runDissolveCore`); every
    coarser boundary is already contained in the finest level's own
    adjacency.
-2. `nodedLines` cuts each part of every unit's `ST_Boundary` longer than
-   `SUBDIVIDE_MAX_VERTICES` at its own vertices into runs of at most that
-   many, sharing an end vertex, and clips each run to its 1° tiles
+2. `nodedLines` takes every unit's `ST_Boundary` after `ST_Normalize`,
+   which keeps each interior on the right of its rings, and cuts each part
+   longer than `SUBDIVIDE_MAX_VERTICES` at its own vertices into runs of at
+   most that many, sharing an end vertex, and clips each run to its 1° tiles
    (`TILE_DEG`) plus a `TILE_MARGIN_DEG` overlap, so a line cut at a tile
    edge still meets its node, then nodes each tile with
    `ST_LineMerge(ST_Union_Agg(...))`.
@@ -44,7 +45,10 @@ one line network and labelling each edge by its nearby units recovers it
    other (`ST_Snap`), clipped back to the exact tile, endpoint-snapped
    again, and line-merged per unit pair with an ordered `ST_Union_Agg`.
    Every aggregate after noding is ordered, so row order never changes the
-   output.
+   output. `orientLeft` then reverses a line that runs mostly along its
+   left unit's boundary: `SIDE_SAMPLES` points on the line each compare
+   its local direction with the nearest boundary run's, so a spike at one
+   end can't decide it.
 6. Classify every row: a shared row's depth is the coarsest detected level
    at which its two sides' own code columns first differ (a
    whole-table-constant root never separates two units); an exterior
@@ -54,7 +58,10 @@ one line network and labelling each edge by its nearby units recovers it
    families (`genericNamesByFamily`, or `genericFamilies` for an explicit
    schema) under `a_*`/`b_*`, raise if any finest-level unit is absent
    from every row (`checkEveryFidPresent`), then drop `left_fid` and
-   `right_fid`, and rows below `minLevel`.
+   `right_fid`, and rows below `minLevel`. Before labelling,
+   `canonicalSides` swaps and reverses a shared row whose left code at its
+   depth sorts after the right one. Rows sharing every label then merge
+   per contiguous run with a directed `ST_LineMerge`.
 
 `depthColumn` is checked up front against the tool's own fixed output
 column names (`left_fid`, `right_fid`, `geom`), raising before any query
