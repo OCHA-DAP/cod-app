@@ -15,7 +15,7 @@
   - `<iso3>_adminpoints`: one point per unit of every level, with a `level` field. `<iso3>_adminlines`: every level's lines in one layer, with levels from 1.
   - The same layers with the suffix `_original`, packaged by topo-tools from `<iso3>_original.parquet`, in the edge-matched layers' fields.
   - `<iso3>_admincapitals` as served, without `objectid` and `bbox`, where the cod-ab catalog has it.
-- `global_cod_ab.gdb.zip`: `global_admin0` to `global_admin4`, `global_adminpoints`, `global_adminlines` and `global_admincapitals`.
+- `global_cod_ab.gdb.zip`: `global_admin1` to `global_admin4`, `global_adminpoints`, `global_adminlines` and `global_admincapitals`.
 - `COD_Global_Metadata.csv` and `COD_Global_Metadata.parquet` hold the same rows, one per exported location. They MUST have COD_Global_Metadata's fields. OCHA picks keep their latest row's descriptive fields. Version, URL, levels and counts come from the export. `index_*` fields are blank.
 - `services.csv`: one row per layer with its file, both service names (`cod_ab_<iso3>` or `global_cod_ab`, and the same with `_v01`), geometry type and rows. The metadata table's row names `COD_Global_Metadata.csv` and the service `COD_Global_Metadata` alone.
 - `archive.csv`: every service in the cod-ab catalog plus `COD_Global_Metadata`, each with its `archived_` name.

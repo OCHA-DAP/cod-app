@@ -185,9 +185,10 @@ def main() -> None:
         UNION ALL
             SELECT {partner("wfp", "w.iso3", "w.producer", "w.valid_from", "w.updated")}
             FROM (
-                SELECT iso3, array_to_string(list_sort(list_distinct(list(source))), '; ') AS producer,
+                -- WFP serves some disputed-area codes in lower case (xJK).
+                SELECT upper(iso3) AS iso3, array_to_string(list_sort(list_distinct(list(source))), '; ') AS producer,
                     max(source_date) AS valid_from, max(lst_update) AS updated
-                FROM read_parquet('{raw_path("wfp_adm1")}') GROUP BY iso3
+                FROM read_parquet('{raw_path("wfp_adm1")}') GROUP BY 1
             ) w
             JOIN partners p ON p.source = 'wfp'
         UNION ALL
