@@ -15,6 +15,7 @@ import { hasNoiseFloorGap } from "$lib/db/coverage";
 import { closeNotches, detectNotches } from "$lib/db/notches";
 import { loadFixture, ready, rows, run, scalar, table } from "./helpers";
 import sxmMafNotchUrl from "./fixtures/sxm_maf_notch.parquet?url";
+import nldNotchThrowUrl from "./fixtures/nld_notch_throw.parquet?url";
 
 let conn: Awaited<ReturnType<typeof ready>>;
 beforeAll(async () => {
@@ -785,6 +786,12 @@ describe("notches", () => {
       await rows(`SELECT bool_and(ST_IsValid(geom)) AS valid,
         bool_and(ST_GeometryType(geom) IN ('POLYGON', 'MULTIPOLYGON')) AS polygonal FROM units`),
     ).toEqual([{ valid: true, polygonal: true }]);
+  });
+
+  test("detectNotches survives a WASM noding error near a coastline", async () => {
+    await loadFixture(nldNotchThrowUrl, "nld_notch_throw.parquet");
+    await run("CREATE OR REPLACE TABLE units AS SELECT fid, geom FROM layer_01");
+    expect(await detectNotches(conn, "units", "notches")).toBe(0);
   });
 
   test("closeNotches keeps only polygons", async () => {

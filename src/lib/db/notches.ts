@@ -86,17 +86,42 @@ async function buildNotchRuns(conn: AsyncDuckDBConnection, table: string): Promi
        AND b.ymin <= a.ymax + ${r} AND b.ymax >= a.ymin - ${r}
        AND ST_DWithin(a.geom, b.geom, ${r})
     ),
-    cut AS (
-      SELECT sid, own, other, ag, near, ST_Intersection(ag, ST_Buffer(bg, rad, 2)) AS p
-      FROM sp, (VALUES (TRUE, ${r}), (FALSE, ${NOTCH_TOUCH})) v(near, rad)
+    -- Cyrus-Beck clip of each segment against its convex buffer: plain arithmetic, so the
+    -- WASM GEOS noding errors that ST_Intersection hits on near-degenerate segments can't occur.
+    ring AS (
+      SELECT sid, own, other, ag, near,
+             ST_X(ST_StartPoint(ag)) AS ax, ST_Y(ST_StartPoint(ag)) AS ay,
+             ST_X(ST_EndPoint(ag)) - ST_X(ST_StartPoint(ag)) AS dx,
+             ST_Y(ST_EndPoint(ag)) - ST_Y(ST_StartPoint(ag)) AS dy,
+             list_append(xy, xy[1]) AS v
+      FROM (
+        SELECT *, [[ST_X(q.geom), ST_Y(q.geom)]
+                   FOR q IN ST_Dump(ST_Points(ST_ExteriorRing(ST_Buffer(bg, rad, 2))))] AS xy
+        FROM sp, (VALUES (TRUE, ${r}), (FALSE, ${NOTCH_TOUCH})) v(near, rad)
+      )
+    ),
+    edges AS (
+      SELECT *, list_transform(range(1, len(v)),
+               lambda i: [(v[i + 1][1] - v[i][1]) * (ay - v[i][2])
+                            - (v[i + 1][2] - v[i][2]) * (ax - v[i][1]),
+                          (v[i + 1][1] - v[i][1]) * dy - (v[i + 1][2] - v[i][2]) * dx]) AS c,
+             sign(list_sum(list_transform(range(1, len(v)),
+               lambda i: (v[i][1] - v[1][1]) * (v[i + 1][2] - v[1][2])
+                          - (v[i + 1][1] - v[1][1]) * (v[i][2] - v[1][2])))) AS o
+      FROM ring WHERE (dx <> 0 OR dy <> 0) AND len(v) > 3
     ),
     iv AS (
-      SELECT sid, own, other, ag, near, least(f0, f1) AS f0, greatest(f0, f1) AS f1
+      SELECT sid, own, other, ag, near, f0, f1
       FROM (
-        SELECT *, ST_LineLocatePoint(ag, ST_StartPoint(p)) AS f0,
-               ST_LineLocatePoint(ag, ST_EndPoint(p)) AS f1
-        FROM cut WHERE ST_GeometryType(p) = 'LINESTRING'
+        SELECT *,
+               greatest(0, list_max(list_transform(list_filter(c, lambda e: o * e[2] > 0),
+                                                   lambda e: -e[1] / e[2]))) AS f0,
+               least(1, list_min(list_transform(list_filter(c, lambda e: o * e[2] < 0),
+                                                lambda e: -e[1] / e[2]))) AS f1
+        FROM edges
+        WHERE NOT list_bool_or(list_transform(c, lambda e: e[2] = 0 AND o * e[1] < 0))
       )
+      WHERE f1 > f0
     ),
     starts AS (
       SELECT *, coalesce(f0 > max(f1) OVER (
