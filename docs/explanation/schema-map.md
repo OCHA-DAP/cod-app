@@ -127,7 +127,10 @@ names, with no compound code anywhere (DRC's GRID3 health-facility layers),
 needs the same containment-only fallback file-wide, not edge-by-edge,
 since two unrelated attributes can satisfy containment by chance in a small
 file and a single embedding-evidence check elsewhere in the same file is
-enough to rule that risk out.
+enough to rule that risk out. That fallback skips two groups named for the
+same level (`adm0_pcode`, `adm0_name`): a name repeated across a few codes
+would otherwise chain as a coarser level over its own code column
+(topo-tools' ADR-0157).
 
 ### Why role assignment never defers to a sibling
 

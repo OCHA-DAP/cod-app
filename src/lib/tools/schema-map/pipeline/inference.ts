@@ -362,6 +362,21 @@ function groupDigit(cols: string[]): number | null {
   return ranked[0][0];
 }
 
+// The name text through the first digit most of a group's columns share
+// (e.g. adm0), null on a tie.
+function groupLevelName(cols: string[]): string | null {
+  const counts = new Map<string, number>();
+  for (const c of cols) {
+    const m = LEVEL_DIGIT_RE.exec(c);
+    if (m === null) continue;
+    const name = c.slice(0, m.index + m[0].length).toLowerCase();
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  if (ranked.length === 0 || (ranked.length > 1 && ranked[0][1] === ranked[1][1])) return null;
+  return ranked[0][0];
+}
+
 // Edges bracketing a level whose digit sits exactly between its neighbours';
 // a verified direct skip across it then needs no embedding of its own.
 function bridgedEdges(groups: Group[], edges: Edges): Set<string> {
@@ -407,6 +422,7 @@ async function buildChain(
   const edges = await buildEdges(conn, table, groups, hasGeom);
   const noEmbeddingAnywhere = ![...edges.values()].some((e) => e.embeds);
   const bridged = bridgedEdges(groups, edges);
+  const levelNames = groups.map((g) => groupLevelName(g.cols));
 
   // Only an unbroken, fully-populated prefix from index 0 is a genuine root;
   // a sparse column can coincidentally have one distinct value.
@@ -464,7 +480,9 @@ async function buildChain(
         rootFreebie ||
         edge.embeds ||
         (edge.strong && chainHasEmbed[coarserIdx]) ||
-        noEmbeddingAnywhere ||
+        // Containment alone can't split two columns named for one level.
+        (noEmbeddingAnywhere &&
+          (levelNames[coarserIdx] === null || levelNames[coarserIdx] !== levelNames[finerIdx])) ||
         bridged.has(edgeKey(coarserIdx, finerIdx));
       if (!justified) continue;
 
@@ -832,6 +850,24 @@ function vetoedRows(
   return rows;
 }
 
+// True if another column names `level`'s units, as bracketLevel would.
+async function hasNamePartner(
+  conn: AsyncDuckDBConnection,
+  table: string,
+  level: Group,
+  columns: string[],
+  counts: Record<string, number>,
+): Promise<boolean> {
+  const [code] = level.cols;
+  if (level.count <= 1) return false;
+  for (const c of columns) {
+    if (c === code || counts[c] > level.count) continue;
+    if (1 - counts[c] / level.count > WINNER_MAX_COLLAPSE_RATIO) continue;
+    if (await containmentHolds(conn, table, c, code)) return true;
+  }
+  return false;
+}
+
 // Resolve every candidate column to a level/role; `schema` only renders target
 // names. `level` anchors the finest level; else impliedCountry numbers a varying root 1.
 export async function resolveColumns(
@@ -858,7 +894,11 @@ export async function resolveColumns(
   const vetoed = built.vetoed;
   // A lone level with a lone column has no parent to embed and no sibling
   // to pair with, indistinguishable from an arbitrary non-hierarchy column.
-  if (chain.length === 1 && chain[0].cols.length < MIN_ROOT_EVIDENCE_COLUMNS) {
+  if (
+    chain.length === 1 &&
+    chain[0].cols.length < MIN_ROOT_EVIDENCE_COLUMNS &&
+    !(await hasNamePartner(conn, table, chain[0], chainableColumns, counts))
+  ) {
     chain = [];
   }
 

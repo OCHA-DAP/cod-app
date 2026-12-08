@@ -331,9 +331,9 @@ test("two tolerated siblings get sequential numbering without collision", async 
     ),
     LEVEL,
   );
-  expect(
-    new Set([by.adm1_name, by.alt_name1, by.alt_name2].map((r) => r.target_column)),
-  ).toEqual(new Set(["level1_name", "level1_name1", "level1_name2"]));
+  expect(new Set([by.adm1_name, by.alt_name1, by.alt_name2].map((r) => r.target_column))).toEqual(
+    new Set(["level1_name", "level1_name1", "level1_name2"]),
+  );
 });
 
 test("a code bracket group numbers bijective code companions", async () => {
@@ -485,3 +485,16 @@ test.todo("no single-value country column warning (logging, no TS counterpart)")
 test.todo("name_field and code_field must be given together (API arguments, no TS counterpart)");
 test.todo("default output path (file output, no TS counterpart)");
 test.todo("each step runs standalone (no TS counterpart)");
+
+test.each([
+  ["prov_2019", "dist_2019"],
+  ["iso3", "adm3_pcode"],
+])("a digit shared by unrelated names keeps two levels (%s, %s)", async (coarser, finer) => {
+  const rs: [number, ...Cell[]][] = [];
+  for (let p = 0; p < 3; p++)
+    for (let d = 0; d < 4; d++) rs.push([4 * p + d, `P${p}`, `Z${p}${d}x`]);
+  const { by } = await map(table([coarser, finer], rs));
+  const targets = [by[coarser].target_column, by[finer].target_column];
+  expect(targets.every(Boolean)).toBe(true);
+  expect(targets[0]).not.toBe(targets[1]);
+});

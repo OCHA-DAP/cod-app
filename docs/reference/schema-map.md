@@ -151,7 +151,10 @@ fid_orig`; OR the column name with a trailing `_\d+` GDAL
     over at least 10 groups, from some non-floating finer column whose
     distinct count is at least 90% of the row count) and the coarser group's
     own best chain already contains an embedded edge;
-  - no group pair anywhere in the file embeds;
+  - no group pair anywhere in the file embeds, and the two groups don't
+    share a level name (the column text through its first digit run, e.g.
+    `adm0` for `adm0_pcode` and `adm0_name`, as most of a group's columns
+    agree on it);
   - the edge brackets a group whose naming digit (the one digit run all its
     columns agree on) sits strictly between its coarser and finer
     neighbours' digits, where the direct coarser-to-finer edge embeds.
@@ -167,7 +170,10 @@ fid_orig`; OR the column name with a trailing `_\d+` GDAL
   without its child, and its parent contains the child. Every column of a
   dropped level MUST get `note = "supplemental, superset of level {k}"`,
   `k` being its child's level, and an empty `target_column`.
-- A chain of one level with fewer than 2 columns MUST be discarded.
+- A chain of one level with fewer than 2 columns MUST be discarded, unless
+  the level has more than one unit and another column names them: a
+  column its code column contains, with no more distinct values than the
+  level and collapsing at most 30% of its units (`WINNER_MAX_COLLAPSE_RATIO`).
 
 ### Level numbering
 

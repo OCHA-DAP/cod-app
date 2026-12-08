@@ -392,6 +392,27 @@ test("a single auto-detected level writes generic code and name", async () => {
   ).toEqual(new Set(["SN0101|Dakar", "SN0102|Pikine"]));
 });
 
+test("a single level with repeated names is one level", async () => {
+  const names = ["France", "France", "Chad", "Mali", "Niger", "Togo"];
+  await synthetic(
+    names.map((adm0_name, i) => ({
+      adm0_pcode: `U${i}`,
+      adm0_name,
+      wkt: `POLYGON((${i} 0,${i} 1,${i + 1} 1,${i + 1} 0,${i} 0))`,
+    })),
+  );
+  await runPackageLines(conn, null);
+  const columns = (await rows<{ column_name: string }>("DESCRIBE pl_attr")).map(
+    (r) => r.column_name,
+  );
+  expect(columns).toEqual(["fid", "a_code", "a_name", "b_code", "b_name", "adm_lvl"]);
+  const found = (await output())
+    .filter((r) => r.b_code !== null)
+    .sort((x, y) => String(x.a_code).localeCompare(String(y.a_code)));
+  expect(found).toHaveLength(names.length - 1);
+  expect([found[0].a_name, found[0].b_name]).toEqual(["France", "France"]);
+});
+
 test("a min level above every level raises", async () => {
   await expect(lines([["A", A]], undefined, 9)).rejects.toThrow(
     "no admin level at or above min level 9",
