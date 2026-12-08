@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import json
 import os
 import re
 import shutil
@@ -14,16 +15,13 @@ from datetime import date
 from pathlib import Path
 
 import duckdb
-from topo_tools.api import package
 
-from cod_data.catalog.common import CATALOG, DECISIONS, LABEL_POINT, connect
+from cod_data.catalog.common import CATALOG, DECISIONS, connect
 from cod_data.catalog.global_build.config import (
     COD_AB_CATALOG,
-    CODE_FIELD,
     MAX_LVL,
-    NAME_FIELD,
 )
-from cod_data.catalog.global_build.merge import AREA
+from cod_data.catalog.global_build.merge import largest_sql
 from cod_data.shared import csvfile
 from cod_data.shared.geoparquet import write_geoparquet
 
@@ -74,49 +72,6 @@ def capitals_sql(con: duckdb.DuckDBPyConnection, path: Path) -> str:
         if drop
         else f"SELECT * FROM '{path}'"
     )
-
-
-def admin0_sql(adm1: str, level_type: str) -> str:
-    """Admin 0 units dissolved from the admin 1 coverage, in the polygon layers' field order."""
-    return f"""
-        WITH d AS (
-            SELECT adm0_pcode, any_value(COLUMNS(lambda c: c LIKE 'adm0\\_%' ESCAPE '\\' AND c <> 'adm0_pcode')),
-                any_value(COLUMNS(lambda c: NOT starts_with(c, 'adm') AND c NOT IN ('area_sqkm', 'level', 'geometry'))),
-                ST_Union_Agg(geometry) AS geometry
-            FROM {adm1} GROUP BY adm0_pcode
-        )
-        SELECT * EXCLUDE (geometry), {AREA} AS area_sqkm, 0::{level_type} AS level, geometry FROM d
-    """
-
-
-def admin0_points_sql(admin0: str) -> str:
-    return f"""
-        SELECT adm0_name AS name, adm0_name1 AS name1, adm0_name2 AS name2, adm0_name3 AS name3,
-            adm0_pcode AS pcode, adm0_srcid AS srcid, adm0_type AS type, level,
-            {LABEL_POINT} AS geometry
-        FROM {admin0}
-    """
-
-
-def shaped_sql(
-    cols: list[tuple[str, str]], have: set[str], rel: str, n: int, em: str
-) -> str:
-    """rel's level-n rows in the edge-matched layer's fields (cols); spec metadata from em."""
-    parts = []
-    for c, t in cols:
-        if c == "geometry":
-            parts.append("geometry")
-        elif c in have:
-            parts.append(f"{c}::{t} AS {c}")
-        elif c == "area_sqkm":
-            parts.append(f"{AREA} AS area_sqkm")
-        elif c == "level":
-            parts.append(f"{n}::{t} AS level")
-        elif c in ("version", "updated", "valid_from", "valid_to"):
-            parts.append(f"(SELECT any_value({c}) FROM {em})::{t} AS {c}")
-        else:
-            parts.append(f"NULL::{t} AS {c}")
-    return f"SELECT {', '.join(parts)} FROM {rel}"
 
 
 def geometry_type(layer: str) -> str:
@@ -181,7 +136,7 @@ def write_gdb(layers: dict[str, Path], gdb: Path) -> list[tuple[str, str, int]]:
 
 
 def check_valid(con: duckdb.DuckDBPyConnection, layers: dict[str, Path]) -> None:
-    """Raise if any polygon layer (adminN, adminN_original) holds an invalid geometry."""
+    """Raise if any polygon layer (adminN) holds an invalid geometry."""
     for layer, parquet in layers.items():
         if re.search(r"_admin\d", layer):
             bad = con.execute(
@@ -210,7 +165,6 @@ def write_manifest(key: str, rows: list[tuple[str, str, int]]) -> None:
 def location_inputs(key: str) -> list[Path]:
     return [
         *sorted((CATALOG / "iso3" / key).glob("adm*.parquet")),
-        CATALOG / "source" / key / f"{key}_original.parquet",
         capitals(key),
     ]
 
@@ -230,78 +184,41 @@ def exported(key: str) -> bool:
 
 
 def export_location(key: str) -> tuple[str, float]:
-    """Write arcgis/cod_ab_<key>.gdb.zip: edge-matched and original layers, plus capitals."""
+    """Write arcgis/cod_ab_<key>.gdb.zip: edge-matched layers, plus capitals."""
     t0 = time.perf_counter()
     work = WORK / key
     shutil.rmtree(work, ignore_errors=True)
-    (work / "original").mkdir(parents=True)
+    work.mkdir(parents=True)
     iso3 = CATALOG / "iso3" / key
     con = connect(threads=THREADS)
     try:
         lvl = con.execute(
             f"SELECT max(level) FROM '{iso3}/adm{MAX_LVL}_polygons.parquet'"
         ).fetchall()[0][0]
-        level_type = dict(describe(con, f"'{iso3}/adm1_polygons.parquet'"))["level"]
-        admin0 = work / "admin0.parquet"
-        write_geoparquet(
-            con, admin0_sql(f"'{iso3}/adm1_polygons.parquet'", level_type), admin0
-        )
-        em = {
-            0: admin0,
-            **{n: iso3 / f"adm{n}_polygons.parquet" for n in range(1, lvl + 1)},
-        }
+        em = {n: iso3 / f"adm{n}_polygons.parquet" for n in range(lvl + 1)}
         points = work / "points.parquet"
         write_geoparquet(
             con,
             " UNION ALL ".join(
-                [admin0_points_sql(f"'{admin0}'")]
-                + [
-                    f"SELECT {POINT_COLS}, level, geometry FROM '{iso3}/adm{n}_points.parquet' WHERE level = {n}"
-                    for n in range(1, lvl + 1)
-                ]
+                f"SELECT {POINT_COLS}, level, geometry FROM '{iso3}/adm{n}_points.parquet' WHERE level = {n}"
+                for n in range(lvl + 1)
             ),
             points,
         )
+        lines = work / "lines.parquet"
+        write_geoparquet(
+            con,
+            " UNION ALL BY NAME ".join(
+                f"SELECT * FROM '{f}'"
+                for f in {iso3 / "adm0_lines.parquet", iso3 / f"adm{lvl}_lines.parquet"}
+                if f.exists()
+            ),
+            lines,
+        )
         layers = {f"{key}_admin{n}": p for n, p in em.items()}
         layers[f"{key}_adminpoints"] = points
-        if lvl:
-            layers[f"{key}_adminlines"] = iso3 / f"adm{lvl}_lines.parquet"
+        layers[f"{key}_adminlines"] = lines
 
-        package(
-            CATALOG / "source" / key / f"{key}_original.parquet",
-            work / "original" / "{x}.parquet",
-            name_field=NAME_FIELD,
-            code_field=CODE_FIELD,
-            min_level=0,
-            clean=False,
-            block=False,
-            threads=THREADS,
-            tmp_dir=work / "original",
-        )
-        for n, ref in em.items():
-            src = work / "original" / f"admin{n}.parquet"
-            if not src.exists():
-                continue
-            rel, cols = f"'{src}'", describe(con, f"'{ref}'")
-            have = {c for c, _ in describe(con, rel)}
-            out = work / f"admin{n}_original.parquet"
-            write_geoparquet(con, shaped_sql(cols, have, rel, n, f"'{ref}'"), out)
-            layers[f"{key}_admin{n}_original"] = out
-        for geom in ("points", "lines"):
-            src = work / "original" / f"{geom}.parquet"
-            out = work / f"{geom}_original.parquet"
-            # The build's lines start at level 1, which takes the level-0 edges.
-            level = (
-                "greatest(adm_lvl, 1)::INTEGER"
-                if geom == "lines"
-                else "adm_lvl::INTEGER"
-            )
-            write_geoparquet(
-                con,
-                f"SELECT * EXCLUDE (adm_lvl), {level} AS level FROM '{src}'",
-                out,
-            )
-            layers[f"{key}_admin{geom}_original"] = out
         cap = capitals(key)
         if cap.exists():
             out = work / "admincapitals.parquet"
@@ -318,14 +235,23 @@ def export_location(key: str) -> tuple[str, float]:
     return key, time.perf_counter() - t0
 
 
+def gov_version_date() -> str:
+    """Creation date of the gov admin 1 layer's current catalog version."""
+    v = json.loads((CATALOG / "explorer/gov/gov_adm1/versions.json").read_text())
+    return next(x for x in v["versions"] if x["version"] == v["current_version"])[
+        "created"
+    ][:10]
+
+
 def metadata_sql(con: duckdb.DuckDBPyConnection, keys: list[str]) -> str:
     """One COD_Global_Metadata row per exported location, in its field order.
 
     OCHA picks keep their latest row's descriptive fields; the rest come from the pick."""
     g = CATALOG / "global"
+    units = f"'{g}/adm1-polygons/adm1_polygons.parquet'"
     joins = " ".join(
         f"JOIN (SELECT adm0_pcode, count(*) FILTER (level = {n}) AS c{n}, min(level) AS m{n}, "
-        f"max(level) AS x{n}, any_value(adm0_name) AS name{n} "
+        f"max(level) AS x{n} "
         f"FROM '{g}/adm{n}-polygons/adm{n}_polygons.parquet' GROUP BY 1) s{n} "
         f"ON s{n}.adm0_pcode = k.iso3"
         for n in range(1, MAX_LVL + 1)
@@ -337,7 +263,7 @@ def metadata_sql(con: duckdb.DuckDBPyConnection, keys: list[str]) -> str:
     )
     fixed = {
         "country_iso3": "k.iso3",
-        "country_name": "name1",
+        "country_name": "u.name",
         "country_iso2": "i.iso2",
         "date_metadata": f"DATE '{date.today()}'",
         "visibility": "'public'",
@@ -354,7 +280,16 @@ def metadata_sql(con: duckdb.DuckDBPyConnection, keys: list[str]) -> str:
         "contributor": "sm.publisher",
         "date_source": "sm.valid_from",
         "date_updated": "coalesce(sm.updated, sm.valid_from)",
-        "date_valid_on": "sm.valid_from",
+        # Gov picks without a date take the gov layers' latest catalog version; FAO its GAUL release year.
+        "date_valid_on": "coalesce(sm.valid_from, sm.updated, CASE k.pick WHEN 'gov' THEN"
+        f" DATE '{gov_version_date()}' WHEN 'fao' THEN"
+        " make_date(regexp_extract(sm.producer, 'GAUL (\\d{4})', 1)::INTEGER, 1, 1) END)",
+        "update_frequency": "1",
+        "methodology_dataset": "'Boundaries from ' || coalesce(sm.producer, sm.publisher, upper(k.pick))"
+        " || coalesce(', published by ' || nullif(sm.publisher, coalesce(sm.producer, '')), '')"
+        " || ', edge-matched to the FAO GAUL admin 0 layer.'",
+        "methodology_pcodes": "'P-codes built from the ISO3 code in dotted three-digit levels, such as '"
+        " || k.iso3 || '.001.002. Source unit codes are kept as srcid.'",
     }
     old = "CASE WHEN k.pick = 'ocha' THEN o.{c} END"
     cols = []
@@ -374,6 +309,7 @@ def metadata_sql(con: duckdb.DuckDBPyConnection, keys: list[str]) -> str:
         FROM (SELECT v.iso3, d.selected_source AS pick FROM (VALUES {values}) v(iso3)
             JOIN {DECISIONS} d USING (iso3)) k
         {joins}
+        JOIN ({largest_sql(units, "adm0_pcode", "adm0_srcid", "adm0_name", "ST_Area(geometry)")}) u ON u.iso3 = k.iso3
         LEFT JOIN '{REFERENCE}/iso3166/iso3166.parquet' i ON i.iso3 = k.iso3
         LEFT JOIN '{REFERENCE}/source_metadata/source_metadata.parquet' sm ON sm.iso3 = k.iso3 AND sm.source = k.pick
         LEFT JOIN (
@@ -396,23 +332,16 @@ def export_global(keys: list[str]) -> None:
     }
     con = connect()
     try:
-        level_type = dict(describe(con, f"'{polygons[1]}'"))["level"]
-        admin0 = work / "admin0.parquet"
-        write_geoparquet(con, admin0_sql(f"'{polygons[1]}'", level_type), admin0)
         points = work / "points.parquet"
         write_geoparquet(
             con,
             " UNION ALL ".join(
-                [admin0_points_sql(f"'{admin0}'")]
-                + [
-                    f"SELECT {POINT_COLS}, level, geometry FROM '{g}/adm{n}-points/adm{n}_points.parquet' WHERE level = {n}"
-                    for n in polygons
-                ]
+                f"SELECT {POINT_COLS}, level, geometry FROM '{g}/adm{n}-points/adm{n}_points.parquet' WHERE level = {n}"
+                for n in polygons
             ),
             points,
         )
-        layers = {"global_admin0": admin0}
-        layers |= {f"global_admin{n}": p for n, p in polygons.items()}
+        layers = {f"global_admin{n}": p for n, p in polygons.items()}
         layers["global_adminpoints"] = points
         layers["global_adminlines"] = (
             g / f"adm{MAX_LVL}-lines" / f"adm{MAX_LVL}_lines.parquet"

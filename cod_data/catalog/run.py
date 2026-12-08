@@ -150,9 +150,14 @@ def main() -> None:
     args = parser.parse_args()
 
     steps = [] if args.skip_build else args.step or STEPS
-    for step in EXPLORER_STEPS:
-        if step in steps:
-            run_explorer_step(step)
+    from cod_data.catalog.explorer import refresh
+
+    with refresh.deferred():
+        for step in EXPLORER_STEPS:
+            if step in steps:
+                run_explorer_step(step)
+    if set(steps) & set(EXPLORER_STEPS):
+        refresh.tables()
     if "tools" in steps:
         build_tools(refetch=args.refetch, detect=args.detect)
     if "global" in steps:
@@ -176,13 +181,17 @@ def main() -> None:
     annotate_catalog(TOOLS.resolve(), CACHE)
     apply_titles(CATALOG)
     source_publish.run(CATALOG, "readme")
-    check = source_publish.run(
+    # --fix reports failure while an unfixable warning remains, so the plain check decides.
+    fix = source_publish.run(
         CATALOG, "check", "--fix", "--data-scope", "local", strict=False
     )
+    if not fix["success"]:
+        print(f"portolan check --fix: {fix.get('errors')}")
+    check = source_publish.run(CATALOG, "check", "--data-scope", "local", strict=False)
     # Global polygons keep P-code order, which PTL-DAT-006 flags in large files.
     if errors := [
         e
-        for e in check["errors"]
+        for e in check.get("errors", [])
         if not (
             e.get("type") == "PTL-DAT-006"
             and re.search(r"asset 'adm\d_polygons'", e.get("message", ""))

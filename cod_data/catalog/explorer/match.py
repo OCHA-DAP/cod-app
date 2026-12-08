@@ -2,6 +2,8 @@
 conformed layers (run the conformed step first)."""
 
 import argparse
+import hashlib
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -9,10 +11,17 @@ from pathlib import Path
 import duckdb
 
 from cod_data.catalog.common import BOUNDARY_SOURCES, DECISIONS, connect, path_of
-from cod_data.catalog.explorer.conformed import location_files
+from cod_data.catalog.explorer.conformed import (
+    CONFORMED,
+    location_digests,
+    location_files,
+)
+from cod_data.catalog.lock import explorer_lock
 from cod_data.shared.geoparquet import TABLE_OPTIONS
 
 MATCH_DB = Path("tmp/catalog/match.duckdb")
+# Each location's pick and conformed row digests that source_match was computed from.
+INPUTS = Path("tmp/catalog/match_inputs.json")
 
 # units holds one level, so ST_Intersects is the only join key (a spatial join), and
 # the union area is area(s) + area(p) - intersection, with no ST_Union per pair.
@@ -63,10 +72,11 @@ def read_decisions() -> list[tuple[str, str]]:
     return [(iso3, preferred_source) for iso3, preferred_source in rows]
 
 
-def build_units_sql(level: int) -> list[str]:
+def build_units_sql(level: int, iso3s: set[str]) -> list[str]:
     parts = []
     for src in BOUNDARY_SOURCES:
-        if not (files := location_files(src.name, level)):
+        files = [f for f in location_files(src.name, level) if f.parent.name in iso3s]
+        if not files:
             continue
         listed = ", ".join(f"'{f}'" for f in files)
         # hover_id is the map's promoteId field (adminTiles in src/lib/explorer/sources.ts).
@@ -82,7 +92,7 @@ def run_level(
     level: int, threshold: float, decisions: list[tuple[str, str]]
 ) -> tuple[list[tuple[str, int, str, str, int, list[str]]], set[str]]:
     """Match rows for level, and the locations whose query failed."""
-    units_sqls = build_units_sql(level)
+    units_sqls = build_units_sql(level, {iso3 for iso3, _ in decisions})
     if not units_sqls:
         print(
             f"[level {level}] no source parquet files found, skipping", file=sys.stderr
@@ -142,7 +152,8 @@ def write_output(
         "CREATE TABLE new_rows (source VARCHAR, level INTEGER, iso3 VARCHAR, "
         "preferred_source VARCHAR, matched_count BIGINT, unmatched_codes VARCHAR[])"
     )
-    con.executemany("INSERT INTO new_rows VALUES (?, ?, ?, ?, ?, ?)", rows)
+    if rows:
+        con.executemany("INSERT INTO new_rows VALUES (?, ?, ?, ?, ?, ?)", rows)
 
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(
@@ -168,23 +179,22 @@ def write_output(
     tmp_path.replace(output)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--levels", nargs="+", type=int, default=[1, 2, 3, 4])
-    parser.add_argument("--threshold", type=float, default=0.9)
-    parser.add_argument("--output", type=Path, default=path_of("source_match"))
-    parser.add_argument("--iso3", nargs="+", help="Only these locations")
-    args = parser.parse_args()
-
-    decisions = read_decisions()
-    if args.iso3:
-        wanted = {i.upper() for i in args.iso3}
-        decisions = [d for d in decisions if d[0] in wanted]
-
+def match(
+    decisions: list[tuple[str, str]],
+    levels: list[int],
+    threshold: float,
+    output: Path,
+    partial: bool,
+) -> set[str]:
+    """Write the match rows of decisions' locations, keeping other locations' rows when
+    partial. Returns the locations whose query failed at some level."""
+    wanted = {iso3 for iso3, _ in decisions}
+    failures: set[str] = set()
     # One level at a time, each written when done: each loads every source's polygons for that level.
-    for level in args.levels:
-        rows, failed = run_level(level, args.threshold, decisions)
-        if not rows:
+    for level in levels:
+        rows, failed = run_level(level, threshold, decisions)
+        failures |= failed
+        if not rows and not partial:
             print(
                 f"[level {level}] no match-rate rows computed, leaving its rows untouched.",
                 file=sys.stderr,
@@ -192,13 +202,69 @@ def main() -> None:
             continue
         # Existing rows outside this level and run's locations, or whose query failed, are kept.
         keep = [f"level <> {level}"]
-        if args.iso3:
+        if partial:
             keep.append(f"iso3 NOT IN ({', '.join(repr(i) for i in sorted(wanted))})")
         keep += [f"iso3 = '{iso3}'" for iso3 in sorted(failed)]
-        write_output(rows, args.output, " OR ".join(keep))
-        print(
-            f"Wrote {len(rows)} source match-rate rows for level {level} -> {args.output}"
+        write_output(rows, output, " OR ".join(keep))
+        print(f"Wrote {len(rows)} source match-rate rows for level {level} -> {output}")
+    return failures
+
+
+def update() -> None:
+    """Match the locations whose pick or any source's conformed rows changed since the last
+    run, and drop the rows of locations without a pick."""
+    output = path_of("source_match")
+    decisions = read_decisions()
+    code = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    record = (
+        json.loads(INPUTS.read_text()) if output.exists() and INPUTS.exists() else {}
+    )
+    recorded = record.get("rows", {}) if record.get("code") == code else {}
+    current = {
+        iso3: json.dumps(
+            [
+                pick,
+                {
+                    s.name: location_digests(s.name, iso3)
+                    for s in BOUNDARY_SOURCES
+                    if (CONFORMED / s.name / iso3).is_dir()
+                },
+            ],
+            sort_keys=True,
         )
+        for iso3, pick in decisions
+    }
+    stale = [d for d in decisions if current[d[0]] != recorded.get(d[0])]
+    if output.exists() and (
+        gone := sorted(record.get("rows", {}).keys() - current.keys())
+    ):
+        write_output([], output, f"iso3 NOT IN ({', '.join(repr(i) for i in gone)})")
+    if stale:
+        print(f"match: {len(stale)} locations to match", file=sys.stderr)
+        for iso3 in match(stale, [1, 2, 3, 4], 0.9, output, partial=bool(recorded)):
+            current.pop(iso3)
+    else:
+        print("match: no pick or conformed changes")
+    INPUTS.write_text(json.dumps({"code": code, "rows": current}))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--levels", nargs="+", type=int, default=[1, 2, 3, 4])
+    parser.add_argument("--threshold", type=float, default=0.9)
+    parser.add_argument("--output", type=Path, default=path_of("source_match"))
+    parser.add_argument("--iso3", nargs="+", help="Only these locations")
+    args = parser.parse_args()
+    # Without arguments, only the locations whose inputs changed.
+    if len(sys.argv) == 1:
+        with explorer_lock():
+            update()
+        return
+    decisions = read_decisions()
+    if args.iso3:
+        wanted = {i.upper() for i in args.iso3}
+        decisions = [d for d in decisions if d[0] in wanted]
+    match(decisions, args.levels, args.threshold, args.output, bool(args.iso3))
 
 
 if __name__ == "__main__":

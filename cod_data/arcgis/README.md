@@ -15,16 +15,13 @@ Each `cod_ab_<iso3>.gdb.zip` holds one location's layers for its ArcGIS service.
 |---|---|
 | `<iso3>_admin0` to `<iso3>_admin4` | Edge-matched polygons, one layer per admin level the location has |
 | `<iso3>_adminpoints` | One label point per edge-matched unit, every level in one layer |
-| `<iso3>_adminlines` | Edge-matched boundary lines, every level in one layer |
-| `<iso3>_admin0_original` to `<iso3>_admin4_original` | The same units with the source's own geometry |
-| `<iso3>_adminpoints_original` | Label points of the original units |
-| `<iso3>_adminlines_original` | Boundary lines of the original units |
+| `<iso3>_adminlines` | Edge-matched boundary lines, every level from the admin 0 outer boundary in one layer. Admin 0 rows carry the neighbouring unit and the UN boundary type |
 | `<iso3>_admincapitals` | Capitals as served by today's service, where it has them |
-| `global_admin0` to `global_admin4` | Every location's edge-matched polygons. A location with fewer levels repeats its deepest units |
+| `global_admin1` to `global_admin4` | Every location's edge-matched polygons. A location with fewer levels repeats its deepest units |
 | `global_adminpoints`, `global_adminlines`, `global_admincapitals` | The same for points, lines and capitals |
 | `COD_Global_Metadata` | One row per location, in the fields of today's `COD_Global_Metadata` |
 
-Edge-matched layers share their borders with the neighbouring locations. Original layers keep the source's coastline and borders.
+Edge-matched layers share their borders with the neighbouring locations.
 
 ## Field changes
 
@@ -42,5 +39,6 @@ Edge-matched layers share their borders with the neighbouring locations. Origina
 | Lines | `adm_level` | `level` |
 | Lines | `right_pcod`, `left_pcod` | `a_pcode`, `b_pcode` |
 | Lines | `name` | `a_name`, `b_name` and their `name1` to `name3` |
+| Lines | | `line_code` and `line_type` on admin 0 rows: the UN map 2019 boundary type, or 0 Coastline |
 
-`SHAPE__Length` and `SHAPE__Area` are computed by ArcGIS on publishing. In `COD_Global_Metadata` the `index_*` fields are blank until the services are published.
+`SHAPE__Length` and `SHAPE__Area` are computed by ArcGIS on publishing. In `COD_Global_Metadata` the `index_*` fields are blank until the services are published. Locations without an OCHA value take `update_frequency` 1 (yearly review) and a methodology built from the picked source. `date_valid_on` falls back to the source's update date, then for gov picks to the gov layers' current catalog version date and for FAO picks to the GAUL release year.

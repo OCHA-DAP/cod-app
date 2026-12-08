@@ -15,22 +15,46 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   default, `improved` or `fieldmaps`) from the adm0-app catalog
   (`ADM0_CATALOG`), source layers as downloaded from the explorer catalog's
   local `.raw/` tier, and gov from each location's dissolved levels.
-- Each ADM0 location MUST take its M49 name ("Country or Area" of the
-  explorer's `m49` table), else its name in the `improved` layer, else its
-  name in the ADM0 layer. The merge and the `global` step MUST set it from
-  `parents.parquet` on `adm0_name` and on the ADM0's own rows (fill rows and
-  points whose P-code is the iso3), so a name change MUST NOT rebuild a
-  location. The explorer's conformed layers MUST use the same names.
+- Each row of the ADM0 layer MUST be its own ADM0 unit, with the iso3 as
+  `adm0_pcode` and the layer's unit id as `adm0_srcid` (`GAUL0_CODE` as
+  served for `gaul`). `ADM0_SRCID` MUST set the id of a row sharing its
+  iso3's id, found by a point inside it, and the build MUST raise when the
+  point falls in no row or several, or when two rows of one iso3 share an
+  id.
+- A location with one ADM0 unit MUST take its M49 name ("Country or Area"
+  of the explorer's `m49` table), else its name in the `improved` layer,
+  else its name in the ADM0 layer. With several units, its largest MUST
+  take the M49 name where M49 lists the iso3, and each other unit its name
+  in the ADM0 layer. The merge and the `global` step MUST set each unit's
+  name from `parents.parquet` on `adm0_name` and on the unit's own rows
+  (fill rows and points whose P-code is the iso3, matched on `srcid`), so
+  a name change MUST NOT rebuild a location. The explorer's conformed
+  layers MUST use the largest unit's name.
 - The ADM0 parts that `ADM0_CUT` lists MUST be left out before
   edge-matching: each part with more than half its area inside the listed
   source units.
+- After `ADM0_CUT`, the area of the source units that `ADM0_GIVE` lists
+  that lies in other ADM0 units MUST move to the largest unit of the listed
+  iso3. Both sides MUST take the one intersection, so the new edge is shared
+  exactly.
 - The build MUST apply the rows of `adm0_fixes.csv` whose `layer` is the
-  ADM0 layer, after `ADM0_CUT`: a row with a point acts on the one part of
+  ADM0 layer, after `ADM0_GIVE`: a row with a point acts on the one part of
   its `iso3` that contains the point, a row without one on the whole
-  `iso3`. The part MUST move to `to_iso3` and take that location's name, or
-  be dropped when `to_iso3` is empty. The build MUST raise when a point
+  `iso3`. A part found by a point MUST move to the largest unit of
+  `to_iso3`, taking its name and id, and a whole `iso3` MUST move as its
+  own units. Either MUST be dropped when `to_iso3` is empty. The build MUST raise when a point
   falls in no part or several, when two rows act on one part, or when
   `to_iso3` is not already a location of the layer.
+- Each ADM0 unit in `ADM0_SPLIT` MUST be split into pieces for
+  edge-matching, each keyed by the point given for it: the unit's edge,
+  the given line (its start run 0.1 degrees on past the edge) and straight
+  lines from the line's end through the given vertices of the given
+  polygon, each stopping at the edge. A sliver MUST join the piece it
+  shares the most boundary with. The build MUST raise when the unit isn't
+  the iso3's only one, when the line isn't one line, when a given point
+  isn't a vertex of the polygon, or when a key's point falls in no piece or in another key's piece.
+  The pieces MUST keep the unit's `adm0_pcode`, `adm0_name` and
+  `adm0_srcid`, so every output holds one ADM0 unit.
 - The build MUST NOT write to the cod-ab catalog (`COD_AB_CATALOG`) or the
   adm0-app catalog.
 
@@ -40,8 +64,9 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   per source, location and level, numbered as the build numbers them, and
   the explorer MUST NOT apply filler or level rules of its own.
 - The explorer MUST keep each level with more units than the level above,
-  without the `FULL_COVER` test, and MUST take that rule and the leading
-  levels it leaves out from the same code as the build.
+  without the `FULL_COVER` test, and each level down to the build's depth.
+  It MUST take these rules and the leading levels it leaves out from the
+  same code as the build.
 
 ## Staging
 
@@ -51,18 +76,31 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   MUST be named from the source's ADM0 name column where it has one (WFP),
   else after the ADM0 layer's location.
 - Units with no name MUST be kept, and counted in the run report.
+- Deepest-level units under `MIN_AREA` m² MUST be dropped before coding, so
+  the codes of the units kept run without gaps.
 - A location's depth MUST be its deepest level with more units than the
   level above and at least 99% of level 1's area (`FULL_COVER`), counting
-  only units that aren't filler, unless
-  `DEPTH` sets it for that location and source. For a
-  current COD-AB pick it MUST NOT exceed the deepest level that has a cod-ab extended
-  layer, and only units in that layer MUST be kept. Above the depth, the
+  only units that aren't filler, and below it each next level that
+  subdivides by parent: its units outnumber the parents that have any,
+  and each parent that isn't filler has none or units covering at least
+  `FULL_COVER` of its area. A parent counts as covered at a level listed
+  for its location and source in `MATCH`, or when `REMAINDER` lists it.
+  Units copied from a parent don't count as its units. For a
+  current COD-AB pick it MUST NOT exceed the deeper of the deepest level that has a cod-ab
+  extended layer and the deepest level `MATCH` lists for it, and only units under that
+  extended layer's units MUST be kept. Above the depth, the
   leading levels with a single unit MUST be left out, so a partner pick's
   ADM1 is its first level with more than one unit.
-- Each unit that `COPY_DOWN` lists for a location, source and level MUST
-  be copied from the level above as its own child at that level. Each unit
-  that `DROP` lists MUST be left out, so its area is filled from its
-  neighbours.
+- A unit that isn't filler and has no units below MUST be copied down to
+  each deeper level, keeping its own level as its `level`, with its fields
+  repeated at each deeper level. A unit that `REMAINDER` lists for a
+  location, source and level MUST get a child at that level with its fields
+  and the part of its area its units leave uncovered (all of it when it has
+  none). Each unit that `DROP` lists MUST be left out, so its area is
+  filled from its neighbours or its parent is copied down.
+- A location and source in `SEED` MUST have the given `ADM0_SPLIT` piece
+  cut out of its units and added as one unit with the given `srcid` and
+  name, coded with its siblings, with its fields repeated below level 1.
 - `lang` MUST come from the source for OCHA and EuroGeographics, and MUST
   be `en` for every other source and for fill rows. An Overture unit's
   name MUST be its English name, else its primary name.
@@ -71,14 +109,17 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   MUST have its names cased by topo-tools' `name_title` macro. A unit
   listed in `RENAME` by its location, source, level and the source's own
   unit id MUST take the name given there. A unit listed in `PARENT` MUST
-  nest under the unit given there. A unit listed in `MERGE` MUST
-  join the unit it maps to. A unit listed in `SPLIT_PARTS` MUST keep only
+  nest under the unit given there. A chain source gives that unit as its
+  id path, and its listed units MUST be leaves outside `MERGE`. A unit
+  listed in `MERGE` MUST join the unit it maps to. A unit listed in `SPLIT_PARTS` MUST keep only
   its largest part, and its other parts MUST form the new unit given there.
   A location and source listed in `SHIFT` MUST have every unit moved by
   the given east and north offsets in metres in the given projected CRS,
   in both its original and its cod-ab extended geometry.
 - `adm{n}_type` MUST come from the source for UNICEF and government
   picks, and MUST be null for every other source.
+- A WFP unit's `iso3` MUST match the location in any case (WFP serves
+  disputed areas in lowercase, e.g. `xJK`).
 - A WHO unit MUST be keyed by its `GUID`, with its `ADM1_GUID` as parent
   and its `ADM{n}_CODE` as `srcid`.
 - A geoBoundaries unit's parent MUST be the unit one level up in the same
@@ -95,34 +136,68 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   (identical units excepted), and MUST be cleaned with `topo_clean` when
   `topo_detect` finds overlaps or gaps (with the `GAP_WIDTH` entry for the
   location, if any).
-- A current COD-AB pick (an OCHA pick in neither `COPY_DOWN` nor `DROP` whose `ocha_adm1`
+- A current COD-AB pick (an OCHA pick in neither `REMAINDER` nor `DROP` whose `ocha_adm1`
   rows have a null `src_name`) MUST then take its geometry from the cod-ab catalog's
   `extended/<iso3>/latest` layer, joined by P-code, MUST raise unless every
   unit matches exactly one extended unit with none left over, and MUST be
-  cleaned with `topo_clean` when `topo_detect` finds any defect.
+  cleaned with `topo_clean` when `topo_detect` finds any defect. When its depth is deeper
+  than its deepest extended layer, its units MUST instead be edge-matched to that layer
+  as `MATCH` describes, and the build MUST raise when an extended unit has no units or
+  its `MATCH` levels deeper than that layer leave out the level directly below it.
 - Any other pick, legacy COD-AB included, MUST then be extended with `edge_extend` and cleaned with
   `topo_clean` when `topo_detect` finds any defect. Extensions MUST be
   cached by input content, the DuckDB, spatial extension and topo-tools
   versions, and the extend code.
-- For locations in `PARTS`, each unit MUST go to the ADM0 part holding its
-  maximum inscribed circle center, else its largest overlap, else the
-  nearest part. The build MUST raise if a unit lands in a part not listed.
-- Units MUST be edge-matched to the ADM0 layer with `edge_mosaic`. ADM0
-  area no unit covers MUST become one admin 0 unit per location with
+- A pick MUST have its units at each level `MATCH` lists for it edge-matched to their
+  parents at the level above, deepest level first. The parents MUST be the source's
+  units, or the cod-ab extended layer clipped to the ADM0 layer for a current COD-AB pick's
+  level directly below its deepest extended layer. A current COD-AB pick's levels at or
+  above that layer, and any pick's levels deeper than its depth, MUST NOT be matched: units grouped by parent, each group
+  extended with
+  `edge_extend`, then `edge_mosaic` to the parents. The matched geometry
+  MUST be what the next step extends (a current COD-AB pick's goes to `edge_mosaic`
+  as it is), and the build MUST raise when a
+  unit has no parent, when the match loses a unit, when a parent is left
+  out above the location's first level, or when the location is in
+  `ADM0_SPLIT`.
+- For locations in `PARTS` or `ADM0_SPLIT`, each unit MUST go to the
+  covered piece (the listed ADM0 units, or every split piece) holding its
+  maximum inscribed circle center, else its largest overlap among them,
+  else the nearest. The build MUST raise when a location with several ADM0
+  units has a source but no `PARTS` entry, or when its `PARTS` entry lists
+  a unit it lacks. A location the ADM0 layer holds as one unit MUST take
+  every unit, whatever its `PARTS` entry.
+- An `ADM0_SPLIT` location's units, less its `SEED` unit, MUST be extended
+  as one layer and then cut at the pieces. A unit's part in another piece
+  MUST join the unit there it shares the most boundary with, parts under
+  1 m² MUST be dropped, and the `SEED` unit MUST take every part in its
+  piece. The build MUST raise on a part that touches no unit of its piece,
+  and when the `SEED` unit's piece holds any other unit.
+- Units MUST be edge-matched to the ADM0 layer with `edge_mosaic`, with
+  its final coverage clean only for `ADM0_SPLIT` locations and picks with matched geometry. ADM0
+  area no unit covers MUST become one admin 0 unit per ADM0 unit with
   `level` 0, and a unit wholly outside the ADM0
   layer MUST be dropped and listed as `clip-empty` in the location's
   `mosaic_issues.parquet`.
+- The package step MUST add back each deepest-level unit of
+  `source_original.parquet` that edge-matching dropped and that intersects
+  no other ADM0 unit and no `ADM0_CUT` unit, in its source geometry less its
+  own ADM0, with its source fields copied down to admin 4. A location's
+  admin 0 MUST then reach past the ADM0 layer where that layer lacks land
+  the source has. `--repackage` MUST apply it.
 
 ## Codes
 
 - P-codes MUST follow `src/content/standards/specification/assignment.md`
   (`ISO3.NNN`, sort cascade with digit-only srcids by numeric value). The
-  source's own code MUST be kept in `adm{N}_srcid`.
+  source's own code MUST be kept in `adm{N}_srcid`. A `SEED` unit MUST take
+  the `srcid` its config gives.
 
 ## Outputs
 
-- The build MUST write `adm1_polygons` to `adm4_polygons`, `points` and
-  `lines` GeoParquet to `tmp/global/<adm0>/`, with the fields of the
+- The build MUST write `adm0_polygons` to `adm4_polygons`, `points` and
+  `lines` GeoParquet to `tmp/global/<adm0>/`, `adm0_polygons` one row per
+  ADM0 unit and `lines` with every level from 0, with the fields of the
   Specification's JSON Schema, `src/lib/standards/schema.json`. A location shallower than a layer MUST repeat its deepest
   units there with their own `level`, copying their fields down.
 - Polygon fields MUST run from the layer's level down to adm0, each level's
@@ -140,7 +215,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   there is no date, and when the location is ADM0 fill.
 - `lang1` to `lang3` MUST be constant within a location: the source's tag
   wherever any of its units has that `name{i}`, and null otherwise.
-- The merge MUST raise on duplicate or null P-codes, fields not matching
+- The merge MUST raise on duplicate or null P-codes (level-0 rows
+  counted per `adm0_srcid`), fields not matching
   their JSON Schema `pattern`, P-codes not under their parent, a `name{i}`
   without its `lang{i}`, fields out of the JSON Schema's order, a location with more than one value,
   or a mix of null and non-null, in `version`, `updated`, `valid_from`,
@@ -174,7 +250,9 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   locations, leave the merged layers as they are and exit non-zero.
 - `--only` MUST rebuild the listed locations even when unchanged, then
   merge every location, stopping when any is unbuilt. `--merge-only` MUST skip the builds
-  and merge again.
+  and merge again. `--repackage` MUST rerun only the package step of each
+  built location (with `--only`, the listed ones), give each a new build
+  id, then merge.
 - Each build MUST record a unique build id. The run MUST skip the merge
   when every merged layer exists and the merge code (with the build
   settings and `geoparquet.py`) and each location's build id, `valid_from`
@@ -200,12 +278,33 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   write `catalog/global/adm{n}-{geom}/adm{n}_{geom}.parquet` for levels 1
   to 4 and `polygons`, `points` and `lines`, each with PMTiles named after
   the file: `polygons` the merged layer, `points` the level-`n` points with
-  their polygon's `level`, `lines` every line with `adm_lvl <= n` and
-  `adm_lvl` written as `level`.
-- It MUST write the same twelve layers for each merged location to
+  their polygon's `level`, `lines` every line with `adm_lvl` from 1 to `n`
+  and `adm_lvl` written as `level`. Admin 0 MUST NOT be in `global/`.
+- It MUST write the same layers plus `adm0_polygons`, `adm0_points` and
+  `adm0_lines` (the outer boundary, `adm_lvl` 0) for each merged location to
   `catalog/iso3/<iso3>/`, polygons cut from the merged layer by
   `adm0_pcode` and points and lines from the location's build, and MUST
-  remove the folder of a location the merge no longer has.
+  remove the folder of a location the merge no longer has. `adm0_points`
+  MUST hold only the location's own units, without bundled disputed areas.
+- Each `adm0_lines` piece MUST carry the ADM0 unit across it as `b_*`,
+  where it lies within 1e-8 degrees of that unit's edge, and the UN map
+  2019 BNDL boundary type (`UNMAP_BNDL`, local and gitignored) as
+  `line_code` and its label as `line_type`, where it lies within 1e-6
+  degrees of a UN line other than coastline. A piece with no neighbour
+  MUST be 0 "Coastline". A piece with a neighbour and no UN line MUST take
+  the type of the pieces it touches with the same neighbour when they share
+  one, repeated until no piece changes, and a piece under 3e-6 degrees long
+  the type of the longest piece it touches. A piece still without a type
+  MUST take its neighbour pair's type when all typed pieces of that pair
+  share one. Staging MUST list pieces left without a type in
+  `tmp/global/<adm0>/line_review.csv` and MUST raise when `UNMAP_BNDL` is
+  missing. A change to `UNMAP_BNDL` or to the typing code MUST restage
+  every location. Each disputed
+  area that `adm0_bundles.csv` bundles with the location MUST be in its
+  layers too, as its own ADM0 units, and named in its description. A
+  change to a bundled area's build or name, or to `adm0_bundles.csv`, MUST
+  restage the location. Staging MUST raise when `adm0_bundles.csv` names
+  an `adm0_pcode` or `bundle_with` location the merge lacks.
 - Each location built from a source MUST write `source_original.parquet`
   (the cleaned and coded parts) and `source_extended.parquet` (the same
   units extended, before edge-matching) to its build folder, with the

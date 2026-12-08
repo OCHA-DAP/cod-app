@@ -36,51 +36,114 @@ CODE = [
 AREA = "ST_Area(ST_Transform(geometry, 'OGC:CRS84', 'EPSG:8857')) / 1e6"
 
 
+def largest_sql(
+    rel: str,
+    iso3: str = "iso3",
+    srcid: str = "srcid",
+    name: str = "name",
+    area: str = "area",
+) -> str:
+    """SQL of iso3, srcid and name of each location's largest ADM0 unit, by its summed area."""
+    return f"""
+        SELECT {iso3} AS iso3, arg_max(u, a) AS srcid, arg_max(n, a) AS name FROM (
+            SELECT {iso3}, {srcid} AS u, any_value({name}) AS n, sum({area}) AS a
+            FROM {rel} GROUP BY 1, 2
+        ) GROUP BY 1
+    """
+
+
 def adm0_names(out: Path) -> dict[str, str]:
-    """iso3 -> ADM0 name from parents.parquet, the largest part's where parts differ."""
+    """iso3 -> its largest ADM0 unit's name from parents.parquet."""
+    return {iso3: names[None] for iso3, names in unit_names(out).items()}
+
+
+def unit_names(out: Path) -> dict[str, dict[str | None, str]]:
+    """iso3 -> its ADM0 units' names by adm0_srcid from parents.parquet; None holds the largest's."""
+    parents = f"'{out / 'parents.parquet'}'"
     con = connect()
     try:
-        return dict(
-            con.execute(
-                "SELECT adm0_pcode, arg_max(adm0_name, ST_Area(geometry)) "
-                f"FROM '{out / 'parents.parquet'}' GROUP BY 1"
-            ).fetchall()
-        )
+        rows = con.execute(
+            f"SELECT DISTINCT adm0_pcode, adm0_srcid, adm0_name FROM {parents}"
+        ).fetchall()
+        largest = con.execute(
+            largest_sql(
+                parents, "adm0_pcode", "adm0_srcid", "adm0_name", "ST_Area(geometry)"
+            )
+        ).fetchall()
     finally:
         con.close()
+    names: dict[str, dict[str | None, str]] = {}
+    for iso3, srcid, name in rows:
+        names.setdefault(iso3, {})[srcid] = name
+    for iso3, _, name in largest:
+        names[iso3][None] = name
+    return names
 
 
-def named(rel: str, iso3: str, name: str, prefixes: list[str]) -> str:
-    """rel with each {p}name set to name on the ADM0's own rows, those whose {p}pcode is iso3."""
-    quoted = name.replace("'", "''")
+def named(
+    rel: str, iso3: str, names: dict[str | None, str], prefixes: list[str]
+) -> str:
+    """rel with each {p}name set to its unit's name on the ADM0's own rows, those whose {p}pcode
+    is iso3, matched on {p}srcid."""
+
+    def q(v: str) -> str:
+        return "'" + v.replace("'", "''") + "'"
+
+    def unit(p: str) -> str:
+        whens = " ".join(f"WHEN {q(k)} THEN {q(v)}" for k, v in names.items() if k)
+        return (
+            f"CASE {p}srcid {whens} ELSE {q(names[None])} END"
+            if whens
+            else q(names[None])
+        )
+
     cases = ", ".join(
-        f"CASE WHEN {p}pcode = '{iso3}' THEN '{quoted}' ELSE {p}name END AS {p}name"
+        f"CASE WHEN {p}pcode = '{iso3}' THEN {unit(p)} ELSE {p}name END AS {p}name"
         for p in prefixes
     )
     return f"(SELECT * REPLACE ({cases}) FROM {rel})"
 
 
-def located(out: Path, geom: str, iso3: str, name: str) -> str:
+def located(out: Path, geom: str, iso3: str, names: dict[str | None, str]) -> str:
     """One location's points or lines, named."""
     prefixes = [""] if geom == "points" else ["a_", "b_"]
     rel = f"read_parquet('{out / 'iso3' / iso3.lower() / f'{geom}.parquet'}')"
-    return named(rel, iso3, name, prefixes)
+    return named(rel, iso3, names, prefixes)
 
 
 CONSTANT = ["version", "updated", "valid_from", "valid_to", *LANG]
 
 
-def polygons_sql(work: Path, n: int, name: str) -> str:
+def any_name(i: int, n: int) -> str:
+    """SQL of the first adm1 to adm{n} name{i}, NULL at level 0."""
+    cols = [f"adm{k}_name{i}" for k in range(1, n + 1)]
+    return f"coalesce({', '.join(cols)})" if cols else "NULL::VARCHAR"
+
+
+def units_sql(work: Path, n: int) -> str:
+    """A location's level-n units; level 0 dissolves admin 1 by ADM0 unit, since package merges
+    an iso3's several ADM0 units into one row."""
+    if n:
+        return f"read_parquet('{work}/admin{n}.parquet')"
+    cols = ", ".join(level_cols(0))
+    return f"""(
+        SELECT {cols}, any_value(lang) FILTER (src_lvl IS NOT NULL) AS lang,
+            NULL::VARCHAR AS lang1, NULL::VARCHAR AS lang2, NULL::VARCHAR AS lang3, min(src_lvl) AS src_lvl,
+            ST_Union_Agg(geometry) AS geometry
+        FROM read_parquet('{work}/admin1.parquet') GROUP BY {cols}
+    )"""
+
+
+def polygons_sql(work: Path, n: int, names: dict[str | None, str]) -> str:
     """Level-n polygons in the schema's field order, deepest level first, with spec metadata."""
     cols = level_cols(n)
     valid_from = (work / VALID_FROM_FILE).read_text().strip()
     valid_from = f"DATE '{valid_from}'" if valid_from else "NULL::DATE"
-    # Fill parts of one iso3 (AUS's islands) share a code, so they merge into one row.
+    # Fill parts of one ADM0 unit share a code and srcid, so they merge into one row.
     # Fill rows carry the ADM0 layer's English names. A location's lang{i} is set on all its
     # rows when any of its units has a name{i}.
     langs = [
-        f"CASE WHEN coalesce({', '.join(f'adm{k}_name{i}' for k in range(1, n + 1))}) "
-        f"IS NOT NULL THEN lang{i} END AS lang{i}"
+        f"CASE WHEN {any_name(i, n)} IS NOT NULL THEN lang{i} END AS lang{i}"
         for i in (1, 2, 3)
     ]
     constant = ", ".join(f"max(lang{i}) OVER () AS lang{i}" for i in (1, 2, 3))
@@ -92,7 +155,7 @@ def polygons_sql(work: Path, n: int, name: str) -> str:
                 {valid_from} AS valid_from, NULL::DATE AS valid_to,
                 CASE WHEN src_lvl IS NULL THEN 'en' ELSE lang END AS lang, {", ".join(langs)},
                 src_lvl, ST_Union_Agg(geometry) AS geometry
-            FROM {named(f"read_parquet('{work}/admin{n}.parquet')", work.name.upper(), name, [f"adm{k}_" for k in range(n + 1)])}
+            FROM {named(units_sql(work, n), work.name.upper(), names, [f"adm{k}_" for k in range(n + 1)])}
             GROUP BY ALL
         )
     """
@@ -102,15 +165,16 @@ def check(con: duckdb.DuckDBPyConnection, path: Path, n: int) -> list[str]:
     """Raise on spec code violations; return report lines for softer gaps."""
     t = f"read_parquet('{path}')"
     hard = {
-        "duplicate or null pcode": f"SELECT count(*) - count(DISTINCT adm{n}_pcode) + count(*) FILTER (adm{n}_pcode IS NULL) FROM {t}",
+        # Level-0 rows of one iso3's several ADM0 units share the iso3 as code; their srcid tells them apart.
+        "duplicate or null pcode": f"SELECT count(*) - count(DISTINCT (adm{n}_pcode, CASE WHEN level = 0 THEN adm0_srcid END)) + count(*) FILTER (adm{n}_pcode IS NULL) FROM {t}",
         "pcode not under parent": " + ".join(
             f"(SELECT count(*) FROM {t} WHERE NOT coalesce(starts_with(adm{k}_pcode, adm{k - 1}_pcode || '.')"
             f" OR (level < {k} AND adm{k}_pcode = adm{k - 1}_pcode), false))"
             for k in range(1, n + 1)
-        ),
+        )
+        or "0",
         "name{i} without lang{i}": " + ".join(
-            f"(SELECT count(*) FROM {t} WHERE lang{i} IS NULL AND "
-            f"coalesce({', '.join(f'adm{k}_name{i}' for k in range(1, n + 1))}) IS NOT NULL)"
+            f"(SELECT count(*) FROM {t} WHERE lang{i} IS NULL AND {any_name(i, n)} IS NOT NULL)"
             for i in (1, 2, 3)
         ),
     }
@@ -153,7 +217,7 @@ def check(con: duckdb.DuckDBPyConnection, path: Path, n: int) -> list[str]:
 
 
 def outputs(out: Path) -> list[Path]:
-    return [out / f"adm{n}_polygons.parquet" for n in range(1, MAX_LVL + 1)] + [
+    return [out / f"adm{n}_polygons.parquet" for n in range(MAX_LVL + 1)] + [
         out / f"{g}.parquet" for g in ("points", "lines")
     ]
 
@@ -163,12 +227,12 @@ def fingerprint(out: Path, iso3s: list[str]) -> str:
     h = hashlib.sha256()
     for code in CODE:
         h.update(code.read_bytes())
-    names = adm0_names(out)
+    names = unit_names(out)
     for i in iso3s:
         folder = out / "iso3" / i.lower()
         for f in (BUILD_ID_FILE, VALID_FROM_FILE):
             h.update(f"{i}/{f}:{(folder / f).read_text()}\n".encode())
-        h.update(f"{i}/name:{names.get(i)}\n".encode())
+        h.update(f"{i}/name:{sorted(names.get(i, {}).items(), key=str)}\n".encode())
     return h.hexdigest()
 
 
@@ -200,10 +264,10 @@ def current(out: Path) -> bool:
 
 
 def merge(out: Path, iso3s: list[str]) -> list[str]:
-    names = adm0_names(out)
+    names = unit_names(out)
     con = connect(threads=PROD_THREADS)
     report, staged = [], []
-    for n in range(1, MAX_LVL + 1):
+    for n in range(MAX_LVL + 1):
         dest = out / f".adm{n}_polygons.parquet"
         staged.append(dest)
         union = " UNION ALL BY NAME ".join(

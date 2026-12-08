@@ -9,8 +9,10 @@ import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from functools import cache
+from importlib.metadata import version
 from pathlib import Path
 
+import duckdb
 from topo_tools.core.name_detect._macros import create_macros
 
 from cod_data.catalog.common import (
@@ -22,6 +24,7 @@ from cod_data.catalog.common import (
     tile_labels,
     tile_parquet,
 )
+from cod_data.catalog.digest import row_digests
 from cod_data.catalog.global_build import adm0, config, conform
 from cod_data.catalog.global_build.adm0 import adm0_table
 from cod_data.catalog.global_build.config import (
@@ -29,12 +32,14 @@ from cod_data.catalog.global_build.config import (
     MAX_LVL,
     PROD_THREADS,
 )
+from cod_data.catalog.global_build.merge import largest_sql
 from cod_data.catalog.lock import explorer_lock
 from cod_data.shared.geoparquet import write_geoparquet
 
 CONFORMED = Path("tmp/catalog/conformed")
 # Per-location tiles of gov, which the dev server serves at /dev-tiles.
 DEV_TILES = Path("tmp/catalog/cache/gov_tiles")
+DIGESTS = "digests.json"
 # Most locations write one small row group, which compresses on one thread.
 THREADS = 2
 WORKERS = max(1, PROD_THREADS // THREADS)
@@ -59,9 +64,7 @@ def adm0_names() -> dict[str, str]:
     try:
         adm0_table(con, ADM0)
         return dict(
-            con.execute(
-                "SELECT iso3, arg_max(name, area) FROM adm0 GROUP BY 1"
-            ).fetchall()
+            con.execute(f"SELECT iso3, name FROM ({largest_sql('adm0')})").fetchall()
         )
     finally:
         con.close()
@@ -127,6 +130,30 @@ def state(source: str, iso3: str) -> str:
     return json.dumps([code_digest(), adm0_names().get(iso3), files])
 
 
+def write_digests(con: duckdb.DuckDBPyConnection, folder: Path) -> dict[str, str]:
+    """Write and return the row digest of each level file in a location's folder."""
+    out = {
+        f.name: row_digests(con, f"read_parquet('{f}')", "1", skip_hover_id=False).get(
+            1, ""
+        )
+        for f in sorted(folder.glob("*_adm*.parquet"))
+    }
+    (folder / DIGESTS).write_text(json.dumps(out))
+    return out
+
+
+def location_digests(source: str, iso3: str) -> dict[str, str]:
+    """The row digests of a location's level files, computed once for a folder without them."""
+    folder = CONFORMED / source / iso3
+    if (path := folder / DIGESTS).exists():
+        return json.loads(path.read_text())
+    con = connect(threads=1)
+    try:
+        return write_digests(con, folder)
+    finally:
+        con.close()
+
+
 def conform_location(
     source: str, iso3: str, threads: int, memory: str | None = MEMORY
 ) -> str | None:
@@ -157,11 +184,12 @@ def conform_location(
             )
             write_geoparquet(
                 con,
-                f"SELECT '{iso3}' AS iso3, * EXCLUDE ({', '.join(internal)}, src_lvl, geometry), "
+                f"SELECT '{iso3}' AS iso3, * EXCLUDE ({', '.join(internal)}, src_lvl, _copy, geometry), "
                 f"{hover_id} AS hover_id, geometry "
-                f"FROM ({conform.stage_sql(source, iso3, n, name, skip=skip)})",
+                f"FROM ({conform.stage_sql(source, iso3, n, name, skip=skip)}) WHERE NOT _copy",
                 work / f"{source}_adm{m}.parquet",
             )
+        write_digests(con, work)
     except Exception as e:  # noqa: BLE001
         shutil.rmtree(work, ignore_errors=True)
         return f"{source} {iso3}: {e}"
@@ -183,6 +211,60 @@ def dev_tiles(iso3: str) -> None:
         tile_labels(f, out / f"{f.stem}_labels.pmtiles", f"{f.stem}_labels")
 
 
+@cache
+def tiling_digest() -> str:
+    """The code and tiler version a published layer and its tiles come from."""
+    common = Path(__file__).parents[1] / "common.py"
+    return hashlib.sha256(
+        common.read_bytes() + version("tylertoo").encode()
+    ).hexdigest()
+
+
+def stamp_of(files: list[Path]) -> str:
+    return json.dumps(
+        [tiling_digest()]
+        + [
+            [str(f), location_digests(f.parent.parent.name, f.parent.name)[f.name]]
+            for f in files
+        ]
+    )
+
+
+def backfill_digests(sources: list[str]) -> None:
+    """Write the row digests of every location folder without them, in parallel."""
+    folders = [
+        (f.parent.name, f.name)
+        for s in sources
+        for f in sorted((CONFORMED / s).glob("[!.]*/"))
+        if not (f / DIGESTS).exists()
+    ]
+    with ProcessPoolExecutor(WORKERS) as pool:
+        for future in as_completed(pool.submit(location_digests, *f) for f in folders):
+            future.result()
+
+
+def adopt_stamps(sources: list[str]) -> None:
+    """Rewrite a merge stamp of file mtimes as one of row digests, when the files are
+    still the ones it lists."""
+    for source in sources:
+        for m in range(1, MAX_LVL + 1):
+            stamp = path_of(f"{source}_adm{m}").with_name(
+                f".{source}_adm{m}.inputs.json"
+            )
+            if not stamp.exists():
+                continue
+            listed = json.loads(stamp.read_text())
+            if (
+                not listed
+                or not isinstance(listed[0], list)
+                or not isinstance(listed[0][1], float)
+            ):
+                continue
+            files = location_files(source, m)
+            if listed == [[str(f), f.stat().st_mtime] for f in files]:
+                stamp.write_text(stamp_of(files))
+
+
 def merge(source: str) -> None:
     """Write source's published layers from every location's files, skipping unchanged levels."""
     for m in range(1, MAX_LVL + 1):
@@ -193,7 +275,7 @@ def merge(source: str) -> None:
         if not files:
             shutil.rmtree(published.parent)
             continue
-        now = json.dumps([[str(f), f.stat().st_mtime] for f in files])
+        now = stamp_of(files)
         if published.exists() and stamp.exists() and stamp.read_text() == now:
             continue
         listed = ", ".join(f"'{f}'" for f in files)
@@ -238,6 +320,8 @@ def run(
                 if stale.name not in found:
                     shutil.rmtree(stale)
         tasks += [(source, i) for i in found if only is None or i in only]
+    backfill_digests(sources)
+    adopt_stamps(sources)
     errors, retry = [], []
     with ProcessPoolExecutor(WORKERS) as pool:
         futures = {
@@ -262,6 +346,9 @@ def run(
         # The global gov tiles are current, so per-location dev tiles would only shadow them.
         if "gov" in sources:
             shutil.rmtree(DEV_TILES, ignore_errors=True)
+        from cod_data.catalog.explorer import refresh
+
+        refresh.tables()
     elif "gov" in sources and only:
         for iso3 in sorted(only):
             dev_tiles(iso3)

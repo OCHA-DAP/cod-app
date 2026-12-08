@@ -30,42 +30,89 @@ THREADS = max(1, PROD_THREADS // WORKERS)
 NAME_FIELD = "adm{n}_name"
 CODE_FIELD = "adm{n}_pcode"
 MATCH_KEY = "match_key"
-# Share of the level-1 area a level must cover to count as the source's depth.
+# Share of an area (level 1 for a whole level, a parent for its children) that counts as covered.
 FULL_COVER = 0.99
-# Depth per (iso3, source) where the deeper level leaves out only a lake or salt flat,
-# filled by the cod-ab extended layer (OCHA) or edge-extend (others).
-DEPTH = {
-    ("ARM", "ocha"): 2,
-    ("BOL", "ocha"): 3,
-    ("KGZ", "ocha"): 2,
-    ("MWI", "ocha"): 3,
-    ("RWA", "wfp"): 3,
-    ("SLV", "ocha"): 3,
+# Levels per (iso3, source) whose units are edge-matched to their source parents, so a parent
+# they leave partly uncovered (water, unassigned land) counts as covered.
+# A current COD-AB goes below its deepest cod-ab extended layer only at these levels.
+MATCH = {
+    ("ARM", "ocha"): (2,),
+    ("BOL", "ocha"): (3,),
+    ("BOL", "wfp"): (2,),
+    ("COG", "wfp"): (2, 3),
+    ("KGZ", "ocha"): (2,),
+    ("MDV", "ocha"): (2,),
+    ("MWI", "ocha"): (3,),
+    ("MWI", "wfp"): (2, 3),
+    ("NGA", "ocha"): (3,),
+    ("RWA", "wfp"): (2,),
+    ("SLV", "ocha"): (2,),
+    ("TON", "wfp"): (3,),
 }
-# Units per (iso3, source) and level that have no children there, copied down as their own child.
-COPY_DOWN = {("KGZ", "ocha"): {2: ("KG11000000000", "KG21000000000")}}
-# Units per (iso3, source) and level dropped as water, by the source's own unit ids; neighbours fill them.
+# Units per (iso3, source) and level, by the source's own unit ids, whose area their children
+# leave uncovered (all of it without children) becomes a child with their fields.
+REMAINDER = {("KGZ", "ocha"): {2: ("KG11000000000", "KG21000000000")}}
+# Units per (iso3, source) and level dropped, by the source's own unit ids: water that neighbours
+# fill, or a copy of its parent.
 DROP = {
     ("SLV", "ocha"): {
         2: ("SV03999", "SV10899", "SV12998", "SV12999"),
         3: ("SV03999001", "SV10899001", "SV12998001", "SV12999001"),
-    }
+    },
+    ("XJK", "wfp"): {2: ("1048937",)},
 }
+# Units per (iso3, source) added as one ADM0_SPLIT piece (match key, srcid, name), cut from the
+# source's units; their fields repeat below level 1.
+SEED = {("XJK", "wfp"): ("XJK_3", "0", "Siachen Glacier")}
 
-# ADM0 candidates in adm0-app's catalog: file, iso3, row name.
+# ADM0 candidates in adm0-app's catalog: file, iso3, row name, unit id (adm0_srcid).
 ADM0_LAYERS = {
     "fieldmaps": (
         "fieldmaps/fieldmaps_polygons/fieldmaps_polygons.parquet",
         "iso_3",
         "adm0_name",
+        "NULL",
     ),
-    "improved": ("build/build_adm0.parquet", "iso3", "name"),
-    "gaul": ("gaul/gaul_l0/gaul_l0.parquet", "upper(ISO3_CODE)", "GAUL0_NAME"),
+    "improved": ("build/build_adm0.parquet", "iso3", "name", "NULL"),
+    "gaul": (
+        "gaul/gaul_l0/gaul_l0.parquet",
+        "upper(ISO3_CODE)",
+        "GAUL0_NAME",
+        "GAUL0_CODE::VARCHAR",
+    ),
 }
+# Unit ids per layer for rows sharing their iso3's id, each found by a point inside it.
+# Ashmore and Cartier shares GAUL0_CODE 342 with Australia: its GAUL admin 1 code.
+ADM0_SRCID = {"gaul": (("AUS", 122.9687, -12.2742, "3979"),)}
+# ADM0 units split into match keys at a line (start run past the edge) and straight lines from its
+# end through vertices of a polygon (files in ADM0_CATALOG); each key found by a point inside it.
+ADM0_SPLIT = {
+    "XJK": {
+        # UN Geodata Line of Control, ending at NJ9842.
+        "line": (
+            "ungeodata/ungeodata_lines/ungeodata_lines.parquet",
+            "bdytyp = 4 AND iso3cd = 'IND_PAK'",
+        ),
+        # Corners of US DoS World Polygons' Siachen Glacier.
+        "through": (
+            "wp/wp_polygons/wp_polygons.parquet",
+            "GENC_3 = 'XSQ'",
+            (
+                (76.76663100000007, 35.659830000000056),
+                (77.82232360000006, 35.515070800000046),
+            ),
+        ),
+        "keys": {"XJK_1": (74.3, 35.9), "XJK_2": (74.8, 34.08), "XJK_3": (77.1, 35.3)},
+    }
+}
+# Disputed areas each per-location package also holds, as their own ADM0 units.
+ADM0_BUNDLES = Path(__file__).with_name("adm0_bundles.csv")
 # The ADM0 layer the build defaults to, the catalog publishes and the explorer takes names from.
 ADM0 = "gaul"
-# FieldMaps ADM0 parts that the source covers; the iso3's other parts get the ADM0 fill.
-PARTS_LAYER = "fieldmaps/fieldmaps_polygons/fieldmaps_polygons.parquet"
+# UN map 2019 boundary lines (BNDL), kept local and out of git.
+UNMAP_BNDL = Path("data/unmap/bndl_2019.parquet")
+# Smallest source unit (m²) conform keeps.
+MIN_AREA = 10
 # topo_clean maximum_gap_width (degrees) per iso3, for sources' needle gaps above the default fill.
 GAP_WIDTH = {"BRA": "1e-7"}
 # iso3s whose source fills name1 at every level but leaves name blank below adm1.
@@ -165,8 +212,30 @@ RENAME = {
         },
     },
 }
-# Parents per (iso3, source) and level, keyed by the source's own unit ids, for units it nests under the wrong unit.
-PARENT = {("KOR", "unhcr"): {2: {"20KOR047720": "20KOR027"}}}
+# Parents per (iso3, source) and level, keyed by the source's own unit ids, for units it nests under the wrong unit
+# (a chain source gives the parent's id path).
+PARENT = {
+    # Takeo's Samraong communes (source_id 2107xx), served under Oddar Meanchey's Samraong.
+    ("KHM", "wfp"): {
+        3: {
+            i: "904034/1047522"
+            for i in (
+                "129188",
+                "129204",
+                "129182",
+                "129148",
+                "129147",
+                "129240",
+                "129135",
+                "129178",
+                "129199",
+                "129159",
+                "129217",
+            )
+        }
+    },
+    ("KOR", "unhcr"): {2: {"20KOR047720": "20KOR027"}},
+}
 # Units per (iso3, source) and level merged into another unit there, by the source's own unit ids.
 MERGE = {("BLZ", "wfp"): {2: {"1048764": "1048771"}}}
 # Units per (iso3, source) and level whose parts other than the largest form a new unit (id, name).
@@ -175,4 +244,5 @@ SPLIT_PARTS = {
 }
 # Offsets per (iso3, source) whose layer sits off the government's: projected CRS, east and north in metres.
 SHIFT = {("QAT", "ocha"): ("EPSG:32639", -77, 77)}
-PARTS = {"AUS": ["AUS_1"], "JAM": ["JAM_1"], "MUS": ["MUS_1"], "ZAF": ["ZAF_1"]}
+# ADM0 units (adm0_srcid) the source covers, for locations with several; the others get the ADM0 fill.
+PARTS = {"AUS": ["342"]}

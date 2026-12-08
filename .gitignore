@@ -43,3 +43,6 @@ catalog/.portolan/*
 !catalog/.portolan/config.yaml
 .venv/
 __pycache__/
+
+# Local reference inputs too large or restricted to commit
+data/

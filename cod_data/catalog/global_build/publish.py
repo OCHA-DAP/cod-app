@@ -1,6 +1,7 @@
 """Stage the global build: adm{n}-{geom} collections in catalog/global/, one collection per location in
 catalog/iso3/<iso3>/, and each picked location's source layers in catalog/source/<iso3>/."""
 
+import csv
 import hashlib
 import json
 import shutil
@@ -9,11 +10,14 @@ from itertools import product
 from pathlib import Path
 
 import duckdb
+from topo_tools.core.coverage import coverage_clean
 
+from cod_data.catalog import source_publish
 from cod_data.catalog.common import (
     CATALOG,
     DECISIONS,
     HOST,
+    LABEL_POINT,
     PARTNERS,
     TILE_MAX_ZOOM,
     connect,
@@ -21,9 +25,10 @@ from cod_data.catalog.common import (
     tile_parquet,
     write_yaml,
 )
-from cod_data.catalog.global_build import merge, schema
+from cod_data.catalog.global_build import adm0_lines, merge, schema
 from cod_data.catalog.global_build.adm0 import write_parents
 from cod_data.catalog.global_build.build import (
+    LEVEL_COLS,
     digests,
     fingerprint,
     is_built,
@@ -32,6 +37,7 @@ from cod_data.catalog.global_build.build import (
 from cod_data.catalog.global_build.build import inputs as picks_and_iso3s
 from cod_data.catalog.global_build.config import (
     ADM0,
+    ADM0_BUNDLES,
     BUILD,
     BUILD_ID_FILE,
     FINGERPRINT_FILE,
@@ -39,9 +45,11 @@ from cod_data.catalog.global_build.config import (
     MAX_LVL,
     NAMED_FILE,
     PROD_THREADS,
+    UNMAP_BNDL,
     VALID_FROM_FILE,
     VERSION_FILE,
 )
+from cod_data.shared import csvfile
 from cod_data.shared.geoparquet import HILBERT, write_geoparquet
 
 GLOBAL = CATALOG / "global"
@@ -50,6 +58,7 @@ SOURCE = CATALOG / "source"
 TIERS = ("original", "extended")
 GEOMS = ("polygons", "points", "lines")
 LAYERS = list(product(range(1, MAX_LVL + 1), GEOMS))
+ISO3_LAYERS = list(product(range(MAX_LVL + 1), GEOMS))
 ISO3_ROW_GROUP = "8MB"
 # A location's lines follow the Hilbert curve over its own extent, which splits small
 # locations into compact row groups where the world curve can straddle them.
@@ -58,6 +67,12 @@ LOCAL_HILBERT = "ST_Hilbert(geometry, ST_Extent(ST_Extent_Agg(geometry) OVER ())
 ORDER = {"polygons": "adm{n}_pcode", "points": "pcode", "lines": HILBERT}
 # Digest per location of what its iso3 layers were last staged from.
 STAGED = BUILD / ADM0 / "staged.json"
+# Admin 0 line pieces left without a UN boundary type, for review.
+LINE_REVIEW = BUILD / ADM0 / "line_review.csv"
+# What iso3 admin 0 lines derive from beyond the build: the UN lines and the code that types them.
+ADM0_LINES_INPUTS = hashlib.sha256(Path(adm0_lines.__file__).read_bytes()).digest() + (
+    hashlib.sha256(UNMAP_BNDL.read_bytes()).digest() if UNMAP_BNDL.exists() else b""
+)
 PROVIDER = {**HOST, "roles": ["producer", "processor", "host"]}
 TERMS = "Each producer's terms of use apply to its locations. Check them before reusing the data."
 DESCRIPTIONS = {
@@ -73,7 +88,7 @@ def name(n: int, geom: str) -> str:
 
 def built() -> bool:
     """Whether tmp/global/ holds a merged build for ADM0."""
-    files = [f"adm{n}_polygons" for n in range(1, MAX_LVL + 1)] + ["points", "lines"]
+    files = [f"adm{n}_polygons" for n in range(MAX_LVL + 1)] + ["points", "lines"]
     return all((BUILD / ADM0 / f"{f}.parquet").exists() for f in files)
 
 
@@ -91,14 +106,22 @@ def inputs(n: int, geom: str, polygons: Path, points: Path, lines: Path) -> list
     ]
 
 
-def layer_sql(n: int, geom: str, polygons: str, points: str, lines: str) -> str:
-    """Level-n rows of geom; points take the level of their polygon."""
+def layer_sql(
+    n: int, geom: str, polygons: str, points: str, lines: str, own: str | None = None
+) -> str:
+    """Level-n rows of geom; points take the level of their polygon. With own, level-0 points
+    hold only that ADM0's units, not the disputed areas bundled with it."""
     return {
         "polygons": f"SELECT * FROM {polygons}",
+        # Level 0 takes each ADM0 unit's point, since package gives an iso3's several units one.
         "points": f"""SELECT p.* EXCLUDE (adm_lvl), g.level FROM {points} p
-            JOIN (SELECT adm{n}_pcode, level FROM {polygons}) g ON p.pcode = g.adm{n}_pcode
-            WHERE p.adm_lvl = {n}""",
-        "lines": f"SELECT * EXCLUDE (adm_lvl), adm_lvl AS level FROM {lines} WHERE adm_lvl <= {n}",
+            JOIN (SELECT adm{n}_pcode, adm{n}_srcid, level FROM {polygons}) g
+              ON p.pcode = g.adm{n}_pcode AND p.srcid IS NOT DISTINCT FROM g.adm{n}_srcid
+            WHERE p.adm_lvl = {n}"""
+        if n
+        else f"""SELECT {LABEL_POINT} AS geometry, {", ".join(f"adm0_{c} AS {c}" for c in LEVEL_COLS)}, level
+            FROM {polygons}{f" WHERE adm0_pcode = '{own}'" if own else ""}""",
+        "lines": f"SELECT * EXCLUDE (adm_lvl), adm_lvl AS level FROM {lines} WHERE adm_lvl BETWEEN {min(n, 1)} AND {n}",
     }[geom]
 
 
@@ -114,24 +137,44 @@ def write(
 def tile(con: duckdb.DuckDBPyConnection, parquet: Path, layer: str) -> None:
     """Tile parquet when its tiles are missing or older, tiles moving in only once whole."""
     pmtiles = parquet.with_suffix(".pmtiles")
-    if newer(pmtiles, parquet):
+    if parquet.exists() and newer(pmtiles, parquet):
         return
-    rows = con.execute(
-        f"SELECT num_rows FROM parquet_file_metadata('{parquet}')"
-    ).fetchall()[0][0]
+    rows = (
+        parquet.exists()
+        and con.execute(
+            f"SELECT num_rows FROM parquet_file_metadata('{parquet}')"
+        ).fetchall()[0][0]
+    )
     if not rows:
-        pmtiles.unlink(missing_ok=True)
+        # An empty layer isn't published: it carries no data and fails portolan's PTL-DAT-007.
+        for f in (parquet, pmtiles):
+            if f.exists():
+                f.unlink()
+                rm = source_publish.run(
+                    CATALOG, "rm", "--keep", str(f.relative_to(CATALOG)), strict=False
+                )
+                if not rm["success"]:
+                    print(
+                        f"{f.relative_to(CATALOG)}: portolan rm failed: {rm.get('errors')}"
+                    )
         return
     tmp = pmtiles.with_name(f".{pmtiles.name}")
     tile_parquet(parquet, tmp, layer)
     tmp.replace(pmtiles)
 
 
-def check(con: duckdb.DuckDBPyConnection, poly: Path, pts: Path, n: int) -> None:
-    """Raise unless level-n points pair 1:1 with polygons by P-code."""
+def check(
+    con: duckdb.DuckDBPyConnection,
+    poly: Path,
+    pts: Path,
+    n: int,
+    own: str | None = None,
+) -> None:
+    """Raise unless level-n points pair 1:1 with polygons by P-code, only own's polygons if given."""
+    g = f"(SELECT * FROM '{poly}'{f" WHERE adm0_pcode = '{own}'" if own else ''})"
     n_poly, n_pts, n_orphan = con.execute(f"""
-        SELECT (SELECT count(*) FROM '{poly}'), (SELECT count(*) FROM '{pts}'),
-            (SELECT count(*) FROM '{pts}' p ANTI JOIN '{poly}' g ON p.pcode = g.adm{n}_pcode)
+        SELECT (SELECT count(*) FROM {g}), (SELECT count(*) FROM '{pts}'),
+            (SELECT count(*) FROM '{pts}' p ANTI JOIN {g} g ON p.pcode = g.adm{n}_pcode)
     """).fetchall()[0]
     if n_poly != n_pts or n_orphan:
         msg = f"{poly}: {n_poly} polygons, {n_pts} points, {n_orphan} without a polygon"
@@ -180,6 +223,8 @@ def column_description(col: str, level: bool) -> str | None:
     """The schema's description of a layer column; lines carry a_/b_ fields for the units on each side."""
     if col == "level":
         return schema.description(col) if level else None
+    if col in adm0_lines.LINE_COLUMNS:
+        return adm0_lines.LINE_COLUMNS[col]
     if col[:2] in ("a_", "b_") and (d := schema.description(col[2:])):
         return f"Unit on side {col[0]}. {d}"
     return schema.description(col)
@@ -251,6 +296,39 @@ def source_labels(
     }
 
 
+def bundles(iso3s: set[str]) -> dict[str, list[str]]:
+    """Location -> the disputed areas its package also holds, from ADM0_BUNDLES."""
+    with ADM0_BUNDLES.open(encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f))
+    out: dict[str, list[str]] = {}
+    for r in rows:
+        for iso3 in r["bundle_with"].split(";"):
+            out.setdefault(iso3, []).append(r["adm0_pcode"])
+    unknown = sorted({*out, *(r["adm0_pcode"] for r in rows)} - iso3s)
+    if unknown:
+        raise ValueError(f"{ADM0_BUNDLES.name}: not in the build: {unknown}")
+    return out
+
+
+def read_review() -> dict[str, list[tuple]]:
+    """LINE_REVIEW's rows by location, as last staged."""
+    out: dict[str, list[tuple]] = {}
+    if LINE_REVIEW.exists():
+        with LINE_REVIEW.open(encoding="utf-8-sig", newline="") as f:
+            for r in csv.reader(f):
+                if r and r[0] != "iso3":
+                    out.setdefault(r[0], []).append(tuple(r[1:]))
+    return out
+
+
+def write_review(review: dict[str, list[tuple]]) -> None:
+    """Write LINE_REVIEW: admin 0 line pieces staging left without a type."""
+    with csvfile.writer(LINE_REVIEW) as w:
+        w.writerow(["iso3", "a_pcode", "b_pcode", "metres", "lon", "lat"])
+        for iso3, rows in sorted(review.items()):
+            w.writerows([iso3, *r] for r in rows)
+
+
 def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
     src = BUILD / ADM0
     work = src / "iso3"
@@ -259,11 +337,14 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
         con.execute(f"SELECT iso3, selected_source FROM {DECISIONS}").fetchall()
     )
     labels = source_labels(con, picks)
-    names = dict(
-        con.execute(
-            f"SELECT adm0_pcode, any_value(adm0_name) FROM '{src}/adm1_polygons.parquet' GROUP BY 1"
+    units = merge.unit_names(src)
+    names = {
+        i: units[i][None]
+        for (i,) in con.execute(
+            f"SELECT DISTINCT adm0_pcode FROM '{src}/adm1_polygons.parquet'"
         ).fetchall()
-    )
+    }
+    bundled = bundles(set(names))
     for old in sorted(
         p for p in ISO3.glob("*/") if p.is_dir() and not p.name.startswith(".")
     ):
@@ -272,24 +353,56 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
             shutil.rmtree(old)
             staged.pop(old.name.upper(), None)
     restaged = 0
+    review = read_review()
     for iso3, adm0_name in sorted(names.items()):
         folder = ISO3 / iso3.lower()
         folder.mkdir(parents=True, exist_ok=True)
-        digest = staged_digest(work / iso3.lower(), adm0_name)
-        parquets = {(n, g): folder / f"{name(n, g)}.parquet" for n, g in LAYERS}
-        if staged.get(iso3) != digest or not all(p.exists() for p in parquets.values()):
+        members = [iso3, *bundled.get(iso3, [])]
+        digest = hashlib.sha256(
+            "".join(
+                staged_digest(work / m.lower(), repr(sorted(units[m].items(), key=str)))
+                for m in members
+            ).encode()
+            + ADM0_BUNDLES.read_bytes()
+            + ADM0_LINES_INPUTS
+        ).hexdigest()
+        parquets = {(n, g): folder / f"{name(n, g)}.parquet" for n, g in ISO3_LAYERS}
+        kept = [p for (_, g), p in parquets.items() if g != "lines"]
+        if staged.get(iso3) != digest or not all(p.exists() for p in kept):
             restaged += 1
             for (n, geom), parquet in parquets.items():
                 source = src / f"adm{n}_polygons.parquet"
                 points, lines = (
-                    merge.located(src, g, iso3, adm0_name) for g in GEOMS[1:]
+                    "("
+                    + " UNION ALL BY NAME ".join(
+                        f"SELECT * FROM {merge.located(src, g, m, units[m])}"
+                        for m in members
+                    )
+                    + ")"
+                    for g in GEOMS[1:]
                 )
-                polygons = f"(SELECT * FROM '{source}' WHERE adm0_pcode = '{iso3}')"
-                query = layer_sql(n, geom, polygons, points, lines)
+                codes = ", ".join(f"'{m}'" for m in members)
+                polygons = f"(SELECT * FROM '{source}' WHERE adm0_pcode IN ({codes}))"
+                query = (
+                    adm0_lines.adm0_lines_sql(
+                        con,
+                        layer_sql(0, geom, polygons, points, lines),
+                        src / "adm0_polygons.parquet",
+                    )
+                    if (n, geom) == (0, "lines")
+                    else layer_sql(n, geom, polygons, points, lines, iso3)
+                )
                 order = LOCAL_HILBERT if geom == "lines" else ORDER[geom].format(n=n)
                 write(con, query, parquet, order, ISO3_ROW_GROUP)
-            for n in range(1, MAX_LVL + 1):
-                check(con, *(parquets[(n, g)] for g in GEOMS[:2]), n)
+                if (n, geom) == (0, "lines"):
+                    review[iso3] = adm0_lines.review(con)
+            for n in range(MAX_LVL + 1):
+                check(
+                    con,
+                    *(parquets[(n, g)] for g in GEOMS[:2]),
+                    n,
+                    iso3 if n == 0 else None,
+                )
             staged[iso3] = digest
             STAGED.write_text(json.dumps(staged, indent=1, sort_keys=True) + "\n")
         for (n, geom), parquet in parquets.items():
@@ -297,11 +410,17 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
         pick = picks.get(iso3)
         label = labels.get(iso3)
         source = f" Source: {label}." if label else ""
+        extra = sorted({n for m in members[1:] for k, n in units[m].items() if k})
+        also = (
+            f" Also includes {', '.join(extra)} as their own admin 0 units."
+            if extra
+            else ""
+        )
         write_yaml(
             folder / ".portolan" / "metadata.yaml",
             {
                 "title": f"{adm0_name} ({iso3}) COD-AB layers",
-                "description": f"Admin levels 1 to {MAX_LVL}, each with polygons, label points and boundary lines, edge-matched to the global layers.{source} Parts no source covers repeat their admin 0 area at every level.",
+                "description": f"Admin levels 0 to {MAX_LVL}, each with polygons and label points, edge-matched to the global layers.{source}{also} Admin 0 lines hold the outer boundary, and the lines of levels 1 to {MAX_LVL} come with each level that has inner boundaries. Parts no source covers repeat their admin 0 area at every level.",
                 "providers": [PROVIDER],
                 "processing_notes": notes,
                 "keywords": [iso3, *([pick] if pick else [])],
@@ -309,13 +428,28 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
                 "license_url": "../TERMS.md",
             },
         )
+    write_review({i: r for i, r in review.items() if i in names})
     print(f"iso3: restaged {restaged} of {len(names)} locations")
+
+
+def matched_edges(con: duckdb.DuckDBPyConnection, query: str) -> str:
+    """query coverage-cleaned where shared edges don't match, as picks in parts extend part by part."""
+    con.execute(f"""
+        CREATE OR REPLACE TEMP TABLE ext AS
+        SELECT row_number() OVER () AS fid, * EXCLUDE (geometry), geometry AS geom FROM ({query})
+    """)
+    if not con.execute(
+        "SELECT NOT ST_IsEmpty(ST_CoverageInvalidEdges(list(geom), 1e-8)) FROM ext"
+    ).fetchall()[0][0]:
+        return query
+    coverage_clean(con, "ext", "ext_clean", fids=None, issues_table="ext_issues")
+    return "SELECT * EXCLUDE (fid, geom), geom AS geometry FROM ext_clean"
 
 
 def stage_source(con: duckdb.DuckDBPyConnection, notes: str) -> None:
     """Write each picked location's source layers, ADM0 named, into source/<iso3>/."""
     work = BUILD / ADM0 / "iso3"
-    names = merge.adm0_names(BUILD / ADM0)
+    names = merge.unit_names(BUILD / ADM0)
     staged = json.loads(STAGED.read_text()) if STAGED.exists() else {}
     picks = dict(
         con.execute(f"SELECT iso3, selected_source FROM {DECISIONS}").fetchall()
@@ -339,7 +473,7 @@ def stage_source(con: duckdb.DuckDBPyConnection, notes: str) -> None:
         folder = SOURCE / key
         folder.mkdir(parents=True, exist_ok=True)
         name = names[iso3]
-        digest = staged_digest(work / key, name)
+        digest = staged_digest(work / key, repr(sorted(name.items(), key=str)))
         layers = {t: folder / f"{key}_{t}.parquet" for t in TIERS}
         if staged.get(f"source/{iso3}") != digest or not all(
             p.exists() for p in layers.values()
@@ -348,6 +482,8 @@ def stage_source(con: duckdb.DuckDBPyConnection, notes: str) -> None:
             for tier, out in layers.items():
                 rel = f"read_parquet('{work / key / f'source_{tier}.parquet'}')"
                 query = f"SELECT * FROM {merge.named(rel, iso3, name, ['adm0_'])}"
+                if tier == "extended":
+                    query = matched_edges(con, query)
                 write(con, query, out, "", "")
             staged[f"source/{iso3}"] = digest
             STAGED.write_text(json.dumps(staged, indent=1, sort_keys=True) + "\n")
@@ -377,8 +513,8 @@ def stale(adm0: str) -> list[str]:
             write_parents(con, adm0, parents)
             picks, iso3s = picks_and_iso3s(con, parents)
             rows = digests(con, parents, set(picks.values()))
-            names = merge.adm0_names(Path(tmp))
-        built_names = merge.adm0_names(out)
+            names = merge.unit_names(Path(tmp))
+        built_names = merge.unit_names(out)
         merged_iso3s = {
             r[0]
             for r in con.execute(
@@ -397,7 +533,7 @@ def stale(adm0: str) -> list[str]:
             i,
             picks.get(i),
             rows,
-            name=names[i] if (folders[i] / NAMED_FILE).exists() else None,
+            name=names[i][None] if (folders[i] / NAMED_FILE).exists() else None,
         )
         or built_names.get(i) != names[i]
         or (folders[i] / VALID_FROM_FILE).read_text() != valid_from(picks.get(i), i)

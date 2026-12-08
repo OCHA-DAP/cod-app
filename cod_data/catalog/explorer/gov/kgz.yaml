@@ -1,0 +1,19 @@
+authority: Госкартография
+producer: Госкартография
+host: government
+licence: null
+licence_url: null
+# The geoportal's map АДМИНИСТРАТИВДИК АЙМАКТЫК РЕФОРМА, layer "Айылные аймаки после АТР".
+url: https://www.kyrgyzmap.kg/#/viewer/1049
+valid_from: 2025-07-22
+langs: [ky]
+fetch: file
+layer: "https://www.kyrgyzmap.kg/geoserver/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=Giprozem_ATR:AA_ATR&outputFormat=application/json&srsName=EPSG:4326"
+# Kara-Suu's units are served twice, the second time without names.
+where: NOT ("Аймактын_аты" IS NULL AND trim("Район") = 'Кара-Суу')
+levels:
+  1: {code: trim("Область"), name: trim("Область")}
+  2:
+    code: trim("Область") || '/' || trim(regexp_replace("Район", '[ -]р-н$', ''))
+    name: trim(regexp_replace("Район", '[ -]р-н$', ''))
+  3: {code: OBJECTID::VARCHAR, name: trim("Аймактын_аты")}
