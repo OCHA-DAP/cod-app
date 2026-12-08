@@ -360,7 +360,7 @@ const SOURCES: Record<ExportSource, SourceConfig> = {
     ],
   },
   code_update: {
-    table: "cu_b_layer_01",
+    table: "cu_b_out",
     attrTable: "cu_b_attr",
     suffix: "_coded",
     kind: "spatial",

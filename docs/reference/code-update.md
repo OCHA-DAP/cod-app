@@ -10,7 +10,10 @@ shares with `code-create`.
 - `code-update` MUST accept exactly two inputs, OLD (already coded) and
   NEW (uncoded candidate), each loaded via the shared loader and coverage-
   cleaned independently (`gatedCoverageClean` on each side's own
-  finest-level geometry table, also triggered by any enclosed hole).
+  finest-level geometry table, also triggered by any enclosed hole). The
+  cleaned copy is used for matching only. A row the clean merges away MUST
+  still be matched as read, and the coded output MUST carry NEW's geometry
+  as read.
 - `code-update` MUST run automatically once OLD and NEW have both loaded,
   and rerun on every change to a valid setting; it MUST NOT require an
   explicit "Run" action. Invalid settings MUST show their error and not

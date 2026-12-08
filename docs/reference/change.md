@@ -24,7 +24,9 @@ prefixed `cw_`) compares two versions of a polygon layer ("Version A" = old,
 - `change` MUST reproject each side's geometry to `OGC:CRS84`, run `ST_MakeValid`,
   and force it to 2D, independently of the other side.
 - `change` MUST run `gatedCoverageClean` over each side, triggered by any
-  coverage violation, micro-polygon or enclosed hole.
+  coverage violation, micro-polygon or enclosed hole. The cleaned copy is
+  used for matching only. A row the clean merges away MUST still be matched
+  as read.
 - `change` MUST let the user pick a code column and a name column
   independently for each side, defaulting to the finest admin level's code
   and primary name column (`detectUnitColumns`), or `(none)` when no level
@@ -109,8 +111,8 @@ prefixed `cw_`) compares two versions of a polygon layer ("Version A" = old,
   belongs to the side the fid has no counterpart on.
 - `change` MUST produce a spatial overlay layer tagging every Version-B
   unit, and every Version-A unit classed `removed`, with its cluster ID and
-  relationship class. Together these MUST tile the full comparison area
-  exactly once.
+  relationship class, drawn with each unit's geometry as read. Together
+  these MUST cover the full comparison area.
 - `change` MUST produce an outline layer per side (geometry, fid, cluster
   ID, relationship class) for map rendering.
 - `change` MUST report the comparison's bounding box, computed from the

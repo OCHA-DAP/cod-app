@@ -76,7 +76,9 @@ name instead of repeating them.
 
 - Loading MUST reproject every input geometry to `OGC:CRS84` (WGS84 lon/lat,
   a CRS-less source being taken as already in it), run `ST_MakeValid`, force
-  it to 2D and tag it `OGC:CRS84`, before any tool-specific stage runs.
+  it to 2D and tag it `OGC:CRS84`, before any tool-specific stage runs. A
+  polygon input MUST keep only the polygonal parts of its `ST_MakeValid`
+  repair.
   Internal tables MUST declare geometry columns with that tag. GeoParquet
   output MUST be GeoParquet 2.0 with the default CRS signalled by omitting
   the `geo` metadata's `crs` key.

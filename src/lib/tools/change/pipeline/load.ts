@@ -13,7 +13,10 @@ export async function loadSide(
 ): Promise<void> {
   const prefix = `cw_${side}_`;
   await loadFile(db, conn, files, { prefix });
-  await gatedCoverageClean(conn, `${prefix}layer_01`, { anyHole: true });
+  await gatedCoverageClean(conn, `${prefix}layer_01`, {
+    anyHole: true,
+    keepRaw: `${prefix}layer_00`,
+  });
 }
 
 const QIDENT = (s: string) => '"' + s.replace(/"/g, '""') + '"';
@@ -50,6 +53,8 @@ export async function dropPriorRun(conn: AsyncDuckDBConnection): Promise<void> {
   const tables = [
     "cw_a_keyed",
     "cw_b_keyed",
+    "cw_a_layer_00",
+    "cw_b_layer_00",
     // Scratch tables from the shared overlap module (src/lib/db/overlap.ts),
     // namespaced off the "cw_pairs" output table it's called with.
     "cw_pairs_overlap",

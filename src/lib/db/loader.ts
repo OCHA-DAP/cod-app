@@ -52,11 +52,13 @@ const WKB_NAMES = ["geometry", "geom", "wkb_geometry", "the_geom"];
 // BLOB means WKB from a Parquet file without GeoParquet metadata; parse explicitly.
 // MakeValid is applied to the source before Transform so invalid input never reaches the projection.
 function loadGeomExpr(geomType: string, quotedCol: string): string {
-  if (geomType === "BLOB")
-    return `ST_SetCRS(ST_Force2D(ST_MakeValid(ST_GeomFromWKB(${quotedCol}))), '${CRS}')`;
-  if (geomType !== "GEOMETRY" && geomType !== GEOMETRY_TYPE)
-    return `ST_Force2D(ST_Transform(ST_MakeValid(${quotedCol}), '${CRS}', true))`;
-  return `ST_SetCRS(ST_Force2D(ST_MakeValid(${quotedCol})), '${CRS}')`;
+  const raw = geomType === "BLOB" ? `ST_GeomFromWKB(${quotedCol})` : quotedCol;
+  // ST_MakeValid can collapse a polygon sliver to a line; keep polygonal parts.
+  const valid = `CASE WHEN ST_Dimension(${raw}) = 2
+    THEN ST_CollectionExtract(ST_MakeValid(${raw}), 3) ELSE ST_MakeValid(${raw}) END`;
+  if (geomType !== "BLOB" && geomType !== "GEOMETRY" && geomType !== GEOMETRY_TYPE)
+    return `ST_Force2D(ST_Transform(${valid}, '${CRS}', true))`;
+  return `ST_SetCRS(ST_Force2D(${valid}), '${CRS}')`;
 }
 
 // Clips only rows past world bounds: an unconditional intersection rewrites every row.

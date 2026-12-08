@@ -146,14 +146,21 @@ export async function gatedCoverageClean(
     anyHole?: boolean;
     microIssuesTable?: string;
     rethrow?: boolean;
+    keepRaw?: string;
   } = {},
 ): Promise<void> {
-  const { anyHole, rethrow, ...cleanOpts } = opts;
+  const { anyHole, rethrow, keepRaw, ...cleanOpts } = opts;
+  if (keepRaw) await conn.query(`DROP TABLE IF EXISTS ${keepRaw}`);
   if (!(await needsCoverageClean(conn, table, anyHole))) return;
 
   const scratch = `${table}_cc_gated`;
   try {
+    if (keepRaw) await conn.query(`CREATE TABLE ${keepRaw} AS SELECT * FROM ${table}`);
     await buildCoverageClean(conn, table, scratch, { preserveOriginal: true, ...cleanOpts });
+    // Rows the clean merged away come back as read, so every input row is matched.
+    if (keepRaw)
+      await conn.query(`INSERT INTO ${scratch} BY NAME
+        SELECT r.fid, r.geom FROM ${keepRaw} r ANTI JOIN ${scratch} USING (fid)`);
     await conn.query(`CREATE OR REPLACE TABLE ${table} AS SELECT * FROM ${scratch}`);
   } catch (e) {
     if (rethrow) throw e;
@@ -161,6 +168,20 @@ export async function gatedCoverageClean(
   } finally {
     await conn.query(`DROP TABLE IF EXISTS ${scratch}`);
   }
+}
+
+// `table`'s rows with `raw`'s geometry where gatedCoverageClean kept one.
+export async function rawRowsSql(
+  conn: AsyncDuckDBConnection,
+  table: string,
+  raw: string,
+): Promise<string> {
+  const r = await conn.query(
+    `SELECT count(*) AS n FROM duckdb_tables() WHERE table_name = '${raw}'`,
+  );
+  if (!Number((r.toArray()[0] as { n: bigint | number }).n)) return `SELECT * FROM ${table}`;
+  return `SELECT t.* REPLACE (coalesce(r.geom, t.geom) AS geom)
+    FROM ${table} t LEFT JOIN ${raw} r USING (fid)`;
 }
 
 const SNAP_ESCALATION_STEP = SNAP_TOLERANCE;

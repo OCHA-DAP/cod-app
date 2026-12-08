@@ -1,4 +1,5 @@
 import type { AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
+import { bboxColumnsSql, bboxOverlapSql, subdivideSql } from "$lib/db/bbox";
 import { SNAP_TOLERANCE } from "$lib/db/constants";
 import {
   assembleIssues,
@@ -177,14 +178,22 @@ export async function checkFixedIssues(
         UPDATE tc_issues SET fixed = key NOT IN (SELECT issue_key FROM tc_gap_hits)
         WHERE kind = 'gap'
       `);
+      // Per-pair sum equals the union's area: the cleaned pieces don't overlap.
       await conn.query(`--sql
         UPDATE tc_issues
-        SET filled_area_m2 = ST_Area(ST_Intersection(tc_issues.geom, u.geom)) * ${areaFactor}
+        SET filled_area_m2 = coalesce(f.area, 0) * ${areaFactor}
         FROM (
-          SELECT ST_Union_Agg(geom) AS geom FROM tc_clean
-          WHERE geom IS NOT NULL AND NOT ST_IsEmpty(geom)
-        ) AS u
-        WHERE tc_issues.kind = 'gap'
+          WITH parts AS (
+            SELECT UNNEST(${subdivideSql("geom")}) AS geom FROM tc_clean
+            WHERE geom IS NOT NULL AND NOT ST_IsEmpty(geom)
+          ),
+          p AS (SELECT geom, ${bboxColumnsSql("geom")} FROM parts),
+          g AS (SELECT key, geom, ${bboxColumnsSql("geom")} FROM tc_issues WHERE kind = 'gap')
+          SELECT g.key, sum(ST_Area(ST_Intersection(g.geom, p.geom))) AS area
+          FROM g LEFT JOIN p ON ${bboxOverlapSql("g", "p")}
+          GROUP BY g.key
+        ) AS f
+        WHERE tc_issues.key = f.key
       `);
       const result = await conn.query(`SELECT key FROM tc_issues WHERE kind = 'gap' AND fixed`);
       for (const row of result.toArray() as Array<{ key: string }>) {

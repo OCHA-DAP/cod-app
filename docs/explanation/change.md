@@ -131,8 +131,8 @@ for a several-thousand-unit admin layer.
   intersection slivers, since classification is per cluster and there's no
   single sub-polygon geometry to color for a cluster with more than one
   member per side. Renders every B-side unit, plus every A-side unit classed
-  `removed` (gone in B, so no B polygon stands in for it). Together these
-  tile the comparison area exactly once, colored by `relationship_class`.
+  `removed` (gone in B, so no B polygon stands in for it), each as read.
+  Together these cover the comparison area, colored by `relationship_class`.
 - **Outline layers** (one per side, built from the keyed tables): geometry
   plus `fid`/`cluster_id`/`relationship_class`, used for the map's outline
   overlay and for resolving a click back to a cluster/row.

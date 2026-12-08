@@ -1,5 +1,6 @@
 import type { AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
 import { quoteIdent } from "$lib/db/code";
+import { rawRowsSql } from "$lib/db/coverageClean";
 import { tableToGeoJSON } from "$lib/db/geojson";
 import type { ClassifyOptions } from "$lib/tools/change/pipeline/classify";
 import {
@@ -139,14 +140,22 @@ export async function runCodeUpdate(
     );
 
     await stageRender(conn);
-    const [overlayGeoJSON, outlineAGeoJSON, outlineBGeoJSON, tableRows, levelBounds] = await Promise.all([
-      buildOverlayGeoJSON(conn),
-      buildOutlineGeoJSON(conn, "a"),
-      buildOutlineGeoJSON(conn, "b"),
-      stageTable(conn),
-      computeOverlayBounds(conn),
-    ]);
-    levelViews.push({ level: n, overlayGeoJSON, outlineAGeoJSON, outlineBGeoJSON, tableRows, bounds: levelBounds });
+    const [overlayGeoJSON, outlineAGeoJSON, outlineBGeoJSON, tableRows, levelBounds] =
+      await Promise.all([
+        buildOverlayGeoJSON(conn),
+        buildOutlineGeoJSON(conn, "a"),
+        buildOutlineGeoJSON(conn, "b"),
+        stageTable(conn),
+        computeOverlayBounds(conn),
+      ]);
+    levelViews.push({
+      level: n,
+      overlayGeoJSON,
+      outlineAGeoJSON,
+      outlineBGeoJSON,
+      tableRows,
+      bounds: levelBounds,
+    });
 
     if (prevLevel !== null) await reparentLevel(conn, n, prevLevel);
 
@@ -164,7 +173,9 @@ export async function runCodeUpdate(
   if (prevLevel !== null) await conn.query(`DROP TABLE IF EXISTS cu_dsl_${prevLevel}_b`);
   await buildChangelogTable(conn, changelog);
 
-  const resultGeoJSON = await tableToGeoJSON(conn, "cu_b_layer_01", "cu_b_attr");
-  const bounds = await layerBounds(conn, "cu_b_layer_01");
+  await conn.query(`CREATE OR REPLACE TABLE cu_b_out AS
+    ${await rawRowsSql(conn, "cu_b_layer_01", "cu_b_layer_00")}`);
+  const resultGeoJSON = await tableToGeoJSON(conn, "cu_b_out", "cu_b_attr");
+  const bounds = await layerBounds(conn, "cu_b_out");
   return { resultGeoJSON, bounds, levelCount: levels.length, changelog, levelViews };
 }

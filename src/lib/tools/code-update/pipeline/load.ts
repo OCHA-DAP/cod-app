@@ -11,7 +11,10 @@ export async function loadSide(
 ): Promise<void> {
   const prefix = `cu_${side}_`;
   await loadFile(db, conn, files, { prefix });
-  await gatedCoverageClean(conn, `${prefix}layer_01`, { anyHole: true });
+  await gatedCoverageClean(conn, `${prefix}layer_01`, {
+    anyHole: true,
+    keepRaw: `${prefix}layer_00`,
+  });
 }
 
 export async function dropPriorRun(conn: AsyncDuckDBConnection): Promise<void> {

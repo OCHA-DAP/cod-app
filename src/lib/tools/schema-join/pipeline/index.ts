@@ -37,7 +37,6 @@ export async function loadAndAssign(
   joinFiles: File[],
 ): Promise<LoadedLayers> {
   await loadFile(db, conn, inputFiles, { prefix: "input_" });
-  await checkNoOverlaps(conn, "input_layer_01");
   await loadFile(db, conn, joinFiles, { prefix: "join_" });
   await checkNoOverlaps(conn, "join_layer_01");
   await assignJoinFeatures(conn);
