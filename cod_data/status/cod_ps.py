@@ -209,7 +209,7 @@ def run(tmp: Path) -> None:
             WITH a AS ({parent_share("ab")}),
             p AS ({parent_share("ps")}),
             matched AS (
-                SELECT p.iso3, p.lvl AS level, count(*) AS matched
+                SELECT p.iso3, p.lvl AS level, count(DISTINCT p.pcode) AS matched
                 FROM (SELECT DISTINCT iso3, lvl, pcode FROM ps WHERE pcode IS NOT NULL) p
                 -- COD-PS keeps the source P-codes, which global-pcodes holds as Legacy P-Code.
                 JOIN ab ON ab.iso3 = p.iso3 AND ab.lvl = p.lvl AND ab.legacy = p.pcode
