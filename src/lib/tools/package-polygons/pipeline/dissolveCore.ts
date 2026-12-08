@@ -169,13 +169,16 @@ export async function runDissolveCore(
     ]),
   ]);
   // Input column order, so an admin hierarchy keeps its own level order.
-  const selectSql = [...columnTypes.keys()].flatMap((c) => exprs.get(c) ?? []).join(", ");
+  const selectSql = [
+    ...[...columnTypes.keys()].flatMap((c) => exprs.get(c) ?? []),
+    "ST_MakeValid(ST_Union_Agg(geom)) AS geom",
+  ].join(", ");
   const groupClause = groupBy.length > 0 ? `GROUP BY ${groupColsSql.join(", ")}` : "";
 
   // A window in the same query as ST_Union_Agg runs the union about 3x slower.
   await conn.query(`--sql
     CREATE OR REPLACE TABLE "${tableOut}" AS
-    SELECT ${selectSql}, ST_MakeValid(ST_Union_Agg(geom)) AS geom
+    SELECT ${selectSql}
     FROM "${tableIn}"
     ${groupClause}
   `);

@@ -74,3 +74,9 @@ test("fid follows group-by order", async () => {
     { fid: 3, adm2_pcode: "B1" },
   ]);
 });
+
+test("ungrouped dissolve with no kept column gives geometry alone", async () => {
+  await run("CREATE OR REPLACE TABLE t_geo AS SELECT fid, status, geom FROM t_01");
+  await runDissolveCore(conn, "t_geo", "t_out", { groupBy: [] });
+  expect(await outColumns()).toEqual(["fid", "geom"]);
+});
