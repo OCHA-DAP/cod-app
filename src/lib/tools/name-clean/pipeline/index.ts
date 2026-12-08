@@ -18,7 +18,8 @@ const FIXED_SQL =
   `kind IN (${KINDS}) AND (suggested IS NOT NULL ` +
   "OR (code_a IS NULL AND kind <> 'encoding-artifact'))";
 
-// Rewrites each flagged unit's name as name_clean(name) in attrTable, blanks untouched.
+// Rewrites each flagged unit's name as name_clean(name) in attrTable, blanks untouched,
+// then puts an all-capitals name in mixed case with name_title(name).
 async function applyFixes(conn: AsyncDuckDBConnection, prefix: string, attrTable: string) {
   const targets = (
     await conn.query(`--sql
@@ -39,6 +40,14 @@ async function applyFixes(conn: AsyncDuckDBConnection, prefix: string, attrTable
           AND name_column = '${name_column.replace(/'/g, "''")}'
       )
         AND name_clean(${col}) <> ''
+    `);
+    await conn.query(String.raw`--sql
+      UPDATE ${attrTable} SET ${col} = name_title(${col})
+      WHERE ${quoteIdent(code_column)}::VARCHAR IN (
+        SELECT code_a FROM ${prefix}_03
+        WHERE kind = 'all-capitals' AND name_column = '${name_column.replace(/'/g, "''")}'
+      )
+        AND NOT regexp_matches(${col}, '\p{Ll}')
     `);
   }
 }

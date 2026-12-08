@@ -74,6 +74,16 @@ interface SingletonOut {
   relationship_class: RelClass;
 }
 
+// Rounds a ratio down to 3 decimals, so a shown value never passes a threshold.
+export const roundDownSql = (expr: string): string =>
+  `(floor((${expr})::VARCHAR::DECIMAL(38, 18) * 1000) / 1000)::DOUBLE`;
+
+export function roundDown(value: number | null): number | null {
+  if (value === null) return null;
+  const [whole, frac = ""] = String(value).split(".");
+  return whole.includes("e") ? 0 : Number(`${whole}.${frac.slice(0, 3) || "0"}`);
+}
+
 const num = (v: unknown): number => {
   if (typeof v === "bigint") return Number(v);
   if (typeof v === "number") return v;
@@ -152,12 +162,12 @@ export async function stageClassify(
       b_name: str(r.b_name),
     }));
 
-  const aRows = (await conn.query("SELECT fid, code, name FROM cw_a_keyed ORDER BY fid")).toArray() as Array<
-    Record<string, unknown>
-  >;
-  const bRows = (await conn.query("SELECT fid, code, name FROM cw_b_keyed ORDER BY fid")).toArray() as Array<
-    Record<string, unknown>
-  >;
+  const aRows = (
+    await conn.query("SELECT fid, code, name FROM cw_a_keyed ORDER BY fid")
+  ).toArray() as Array<Record<string, unknown>>;
+  const bRows = (
+    await conn.query("SELECT fid, code, name FROM cw_b_keyed ORDER BY fid")
+  ).toArray() as Array<Record<string, unknown>>;
 
   const allA = aRows.map((r) => num(r.fid));
   const allB = bRows.map((r) => num(r.fid));
@@ -432,9 +442,9 @@ export async function rebuildChangelog(
       bk.name AS name_b,
       p.relationship_class,
       p.match_method,
-      ROUND(p.coverage_a, 3) AS a_in_b,
-      ROUND(p.coverage_b, 3) AS b_in_a,
-      ROUND(p.iou, 3) AS similarity,
+      ${roundDownSql("p.coverage_a")} AS a_in_b,
+      ${roundDownSql("p.coverage_b")} AS b_in_a,
+      ${roundDownSql("p.iou")} AS similarity,
       ${tauMatch}::DOUBLE AS threshold_match,
       ${tauSame}::DOUBLE AS threshold_same,
       ${boolStr(linkByCode)} AS link_by_code,

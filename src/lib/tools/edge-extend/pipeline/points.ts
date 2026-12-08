@@ -8,10 +8,10 @@ import { SNAP_TOLERANCE } from "$lib/db/constants";
 // (100/250/500/1000/2000), with zero downside on files that don't hit the cap.
 const MAX_POINTS_PER_SEGMENT = 100;
 
-// Points every `step` along geom from a stable per-line offset of up to one step:
-// evenly spaced points lined up across lines break GEOS's Voronoi diagram.
+// A per-line offset keeps points from lining up across lines (breaks GEOS
+// Voronoi); callers pass ST_Normalize'd lines so it ignores direction and order.
 function shiftedPoints(length: string, step: string): string {
-  const shift = `LEAST((${step}) * (hash(fid, ST_AsWKB(geom)) % 1000) / 1000.0, ${length} / 2)`;
+  const shift = `LEAST((${step}) * (hash(ST_AsWKB(geom)) % 1000) / 1000.0, ${length} / 2)`;
   return `ST_LineInterpolatePoints(ST_LineSubstring(geom, ${shift} / ${length}, 1.0),
     LEAST((${step}) / (${length} - ${shift}), 1.0), true)`;
 }
@@ -110,8 +110,10 @@ export async function stagePoints(conn: AsyncDuckDBConnection, distance: number)
   await conn.query(`--sql
     CREATE OR REPLACE TABLE layer_03_tmp2 AS
     SELECT fid, ${shiftedPoints("seg_len", `seg_len / ${MAX_POINTS_PER_SEGMENT}`)} AS geom
-    FROM layer_03_tmp1
-    WHERE seg_len > ${capThreshold}
+    FROM (
+      SELECT fid, ST_Normalize(geom) AS geom, seg_len FROM layer_03_tmp1
+      WHERE seg_len > ${capThreshold}
+    )
   `);
 
   console.log("[EE-DEBUG] points:3 remerge+interpolate normal segments (layer_03_tmp3)");
@@ -119,7 +121,7 @@ export async function stagePoints(conn: AsyncDuckDBConnection, distance: number)
     CREATE OR REPLACE TABLE layer_03_tmp3 AS
     SELECT fid, ${shiftedPoints("len", String(distance))} AS geom
     FROM (
-      SELECT fid, geom, ST_Length(geom) AS len FROM (
+      SELECT fid, ST_Normalize(geom) AS geom, ST_Length(geom) AS len FROM (
         SELECT fid, UNNEST(ST_Dump(ST_LineMerge(ST_Union_Agg(geom)))).geom AS geom
         FROM layer_03_tmp1
         WHERE seg_len <= ${capThreshold}

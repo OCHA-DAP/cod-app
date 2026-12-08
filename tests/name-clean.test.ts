@@ -13,12 +13,15 @@ const NAMES: Record<string, string> = {
   XY0106: "KING FAHAD CAUSWAY",
   XY0107: "Alpha",
   XY0108: "Alpha",
+  XY0109: " CHARI  BAGUIRMI ",
 };
 const FIXED: Record<string, string> = {
   XY0101: "Gamma",
   XY0102: "Ségou",
   XY0103: "Vi\u1ec7t",
   XY0104: "Delta",
+  XY0106: "King Fahad Causway",
+  XY0109: "Chari Baguirmi",
 };
 
 let conn: Awaited<ReturnType<typeof ready>>;
@@ -56,8 +59,26 @@ test("report marks fixed rows", async () => {
     new Set(Object.keys(FIXED)),
   );
   expect(new Set(issues.filter((r) => !r.fixed).map((r) => r.kind))).toEqual(
-    new Set(["case-outlier", "duplicate-name", "encoding-artifact"]),
+    new Set(["duplicate-name", "encoding-artifact"]),
   );
+});
+
+test("a mixed-case spelling of a flagged code is left untouched", async () => {
+  const all = [
+    ...FILLER.map((n, i) => [`XY01${i + 20}`, n]),
+    ["XY0101", "McAllen Town"],
+    ["XY0101", "MCALLEN TOWN"],
+  ];
+  const values = all.map(([c, n], i) => `(${i + 1}, 'XY01', 'North', '${c}', '${n}', ${i})`);
+  await run(`CREATE OR REPLACE TABLE _names AS SELECT * FROM (VALUES ${values.join(", ")})
+    AS v(fid, adm1_code, adm1_name, adm2_code, adm2_name, x)`);
+  await run("CREATE OR REPLACE TABLE layer_01 AS SELECT fid, ST_Point(x, 0) AS geom FROM _names");
+  await run("CREATE OR REPLACE TABLE layer_attr AS SELECT * EXCLUDE (x) FROM _names");
+  await runNameClean(conn, SCHEMA);
+  const found = await rows<{ n: string }>(
+    "SELECT adm2_name AS n FROM nc_attr WHERE adm2_code = 'XY0101' ORDER BY n",
+  );
+  expect(found.map((r) => r.n)).toEqual(["McAllen Town", "Mcallen Town"]);
 });
 
 test("cleaned output leads with the geometry column", async () => {

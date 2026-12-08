@@ -1,11 +1,18 @@
 import type { AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
+import { rawRowsSql } from "$lib/db/coverageClean";
 import { layerBounds } from "$lib/db/layerView";
 
 // Whole units, not intersection slivers, since classification is per cluster
-// not per pair. Tiles the area once: every B-side unit, plus A-side 'removed' units.
-
-export async function stageRender(conn: AsyncDuckDBConnection): Promise<void> {
+// not per pair: every B-side unit, plus A-side 'removed' units. asRead draws
+// the loaded layers' geometry as read instead of the cleaned keyed copy.
+export async function stageRender(conn: AsyncDuckDBConnection, asRead = false): Promise<void> {
   await conn.query("DROP TABLE IF EXISTS cw_overlay_render");
+  const source = async (side: "a" | "b") =>
+    asRead
+      ? `(${await rawRowsSql(conn, `cw_${side}_layer_01`, `cw_${side}_layer_00`)})`
+      : `cw_${side}_keyed`;
+  const a = await source("a");
+  const b = await source("b");
 
   await conn.query(`--sql
     CREATE TABLE cw_overlay_render AS
@@ -16,7 +23,7 @@ export async function stageRender(conn: AsyncDuckDBConnection): Promise<void> {
       'b' AS piece_side,
       NULL::INTEGER AS a_fid,
       k.fid AS b_fid
-    FROM cw_b_keyed k
+    FROM ${b} k
     JOIN cw_polygon_class pc ON pc.side = 'b' AND pc.fid = k.fid
 
     UNION ALL
@@ -28,7 +35,7 @@ export async function stageRender(conn: AsyncDuckDBConnection): Promise<void> {
       'a' AS piece_side,
       k.fid AS a_fid,
       NULL::INTEGER AS b_fid
-    FROM cw_a_keyed k
+    FROM ${a} k
     JOIN cw_polygon_class pc ON pc.side = 'a' AND pc.fid = k.fid
     WHERE pc.relationship_class = 'removed'
   `);

@@ -77,7 +77,7 @@ export async function runFromLoaded(
 
     stage = 5;
     onProgress(5, "Rendering result");
-    await stageRender(conn);
+    await stageRender(conn, true);
     const [overlayGeoJSON, outlineAGeoJSON, outlineBGeoJSON, tableRows, bounds] = await Promise.all(
       [
         buildOverlayGeoJSON(conn),
@@ -108,7 +108,7 @@ export async function reclassifyOnly(
     linkByName: opts.linkByName,
     linkMode: opts.linkMode,
   });
-  await stageRender(conn);
+  await stageRender(conn, true);
   const [overlayGeoJSON, outlineAGeoJSON, outlineBGeoJSON, tableRows, bounds] = await Promise.all([
     buildOverlayGeoJSON(conn),
     buildOutlineGeoJSON(conn, "a"),

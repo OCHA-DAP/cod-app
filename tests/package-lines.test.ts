@@ -1,6 +1,6 @@
 import { beforeAll, expect, test } from "vitest";
 import { runPackageLines } from "$lib/tools/package-lines/pipeline";
-import { nodedLines, snapEnds } from "$lib/tools/package-lines/pipeline/boundaries";
+import { nodedLines, orientLeft, snapEnds } from "$lib/tools/package-lines/pipeline/boundaries";
 import { genericNamesByFamily } from "$lib/tools/schema-map/pipeline/identityNames";
 import mmrSeamUrl from "./fixtures/mmr_seam.parquet?url";
 import { layer, loadFixture, ready, rows, run } from "./helpers";
@@ -392,6 +392,27 @@ test("a single auto-detected level writes generic code and name", async () => {
   ).toEqual(new Set(["SN0101|Dakar", "SN0102|Pikine"]));
 });
 
+test("a single level with repeated names is one level", async () => {
+  const names = ["France", "France", "Chad", "Mali", "Niger", "Togo"];
+  await synthetic(
+    names.map((adm0_name, i) => ({
+      adm0_pcode: `U${i}`,
+      adm0_name,
+      wkt: `POLYGON((${i} 0,${i} 1,${i + 1} 1,${i + 1} 0,${i} 0))`,
+    })),
+  );
+  await runPackageLines(conn, null);
+  const columns = (await rows<{ column_name: string }>("DESCRIBE pl_attr")).map(
+    (r) => r.column_name,
+  );
+  expect(columns).toEqual(["fid", "a_code", "a_name", "b_code", "b_name", "adm_lvl"]);
+  const found = (await output())
+    .filter((r) => r.b_code !== null)
+    .sort((x, y) => String(x.a_code).localeCompare(String(y.a_code)));
+  expect(found).toHaveLength(names.length - 1);
+  expect([found[0].a_name, found[0].b_name]).toEqual(["France", "France"]);
+});
+
 test("a min level above every level raises", async () => {
   await expect(lines([["A", A]], undefined, 9)).rejects.toThrow(
     "no admin level at or above min level 9",
@@ -499,4 +520,91 @@ test("several countries put outer edges at depth -1", async () => {
     { lvl: 1, ext: false },
     { lvl: 2, ext: false },
   ]);
+});
+
+const RUN_P1: [string, string][] = [
+  ["B1", "POLYGON((0 0,10 0,10 10,0 10,0 0))"],
+  ["B2", "POLYGON((0 10,10 10,10 20,0 20,0 10))"],
+  ["B3", "POLYGON((0 20,10 20,10 30,0 30,0 20))"],
+];
+const RUN_CASES: Record<string, [[string, string, string][], [number, number][]]> = {
+  continuous: [
+    [
+      ["P2", "A1", "POLYGON((10 0,20 0,20 15,10 15,10 0))"],
+      ["P2", "A2", "POLYGON((10 15,20 15,20 30,10 30,10 15))"],
+    ],
+    [[0, 30]],
+  ],
+  enclave: [
+    [
+      ["P2", "A1", "POLYGON((10 0,20 0,20 15,12 15,12 12,10 12,10 0))"],
+      ["P2", "A2", "POLYGON((10 18,12 18,12 15,20 15,20 30,10 30,10 18))"],
+      ["P3", "C1", "POLYGON((10 12,12 12,12 18,10 18,10 12))"],
+    ],
+    [
+      [0, 12],
+      [18, 30],
+    ],
+  ],
+};
+
+test.each(Object.keys(RUN_CASES).flatMap((c) => [[c, false] as const, [c, true] as const]))(
+  "a coarse border is one row per run with its left side first (%s, reversed %s)",
+  async (key, reverse) => {
+    const [others, runs] = RUN_CASES[key];
+    const units = [...RUN_P1.map(([c, w]) => ["P1", c, w]), ...others].map(([p, c, w]) => ({
+      adm1_pcode: p,
+      adm2_pcode: c,
+      wkt: w,
+    }));
+    await synthetic(reverse ? units.reverse() : units);
+    await run(
+      "CREATE OR REPLACE TABLE pl_src AS SELECT a.adm1_pcode, g.geom FROM layer_01 g JOIN layer_attr a USING (fid)",
+    );
+    await runPackageLines(conn, SCHEMA);
+    const shared = await rows<{ s: number; e: number }>(`
+      SELECT ST_Y(ST_StartPoint(geom)) AS s, ST_Y(ST_EndPoint(geom)) AS e
+      FROM pl_geom JOIN pl_attr USING (fid)
+      WHERE adm_lvl = 1 AND a_pcode = 'P1' AND b_pcode = 'P2' ORDER BY 1`);
+    expect(shared.map((r) => [r.s, r.e])).toEqual(runs);
+    expect(await rows("SELECT count(*)::INT AS n FROM pl_attr WHERE a_pcode > b_pcode")).toEqual([
+      { n: 0 },
+    ]);
+    const rightSide = await rows(`
+      WITH units AS (SELECT adm1_pcode AS code, ST_Union_Agg(geom) AS geom FROM pl_src GROUP BY 1),
+      seg AS (
+        SELECT a_pcode, ST_PointN(geom, 1) AS p, ST_PointN(geom, 2) AS q
+        FROM pl_geom JOIN pl_attr USING (fid) WHERE adm_lvl <= 1
+      )
+      SELECT count(*)::INT AS n FROM seg JOIN units u ON u.code = seg.a_pcode
+      WHERE NOT ST_Contains(u.geom, ST_Point(
+        (ST_X(p) + ST_X(q)) / 2 - (ST_Y(q) - ST_Y(p)) * 0.01,
+        (ST_Y(p) + ST_Y(q)) / 2 + (ST_X(q) - ST_X(p)) * 0.01))`);
+    expect(rightSide).toEqual([{ n: 0 }]);
+  },
+);
+
+async function orientRing(ring: string, line: string, tx: number): Promise<string> {
+  await run(`CREATE OR REPLACE TABLE runs AS SELECT 1 AS bid, 1 AS fid, ${tx} AS tx, 0 AS ty, geom,
+    ST_XMin(geom) AS xmin, ST_XMax(geom) AS xmax, ST_YMin(geom) AS ymin, ST_YMax(geom) AS ymax
+    FROM (SELECT ST_Boundary(ST_Normalize(ST_GeomFromText('POLYGON((${ring}))'))) AS geom)`);
+  await run(`CREATE OR REPLACE TABLE r AS SELECT 1 AS left_fid, NULL::INTEGER AS right_fid,
+    ST_GeomFromText('LINESTRING(${line})') AS geom`);
+  await orientLeft(conn, "r", "runs");
+  return (await rows<{ p: string }>("SELECT ST_AsText(ST_PointN(geom, 2)) AS p FROM r"))[0].p;
+}
+
+test("orientLeft outvotes a spike at a line's start", async () => {
+  expect(
+    await orientRing(
+      "0 0,0 0.5,0.5 0.5,0.5 0,0 0",
+      "0.25 0,0.25 0.05,0.25 0,0 0,0 0.5,0.5 0.5,0.5 0,0.25 0",
+      0,
+    ),
+  ).toBe("POINT (0.5 0)");
+});
+
+test("orientLeft turns a ring shorter than the tangent step", async () => {
+  const ring = "100 0,100 2e-07,100.0000002 2e-07,100.0000002 0,100 0";
+  expect(await orientRing(ring, ring, 100)).toBe("POINT (100.0000002 0)");
 });

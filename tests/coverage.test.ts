@@ -13,7 +13,8 @@ import { withDb } from "$lib/db/duckdb.svelte";
 import { hasInvalidEdges, invalidEdgeIssues } from "$lib/db/invalidEdges";
 import { hasNoiseFloorGap } from "$lib/db/coverage";
 import { closeNotches, detectNotches } from "$lib/db/notches";
-import { ready, rows, run, scalar, table } from "./helpers";
+import { loadFixture, ready, rows, run, scalar, table } from "./helpers";
+import sxmMafNotchUrl from "./fixtures/sxm_maf_notch.parquet?url";
 
 let conn: Awaited<ReturnType<typeof ready>>;
 beforeAll(async () => {
@@ -773,6 +774,19 @@ describe("notches", () => {
     expect(overlap).toBeCloseTo(0, 12);
   });
 
+  test("closeNotches survives slivers that pinch on their own edge", async () => {
+    await loadFixture(sxmMafNotchUrl, "sxm_maf_notch.parquet");
+    await run(`CREATE OR REPLACE TABLE units AS
+      SELECT row_number() OVER (ORDER BY a.adm0_id DESC) AS fid, g.geom
+      FROM layer_01 g JOIN layer_attr a USING (fid) ORDER BY fid`);
+    expect(await closeNotches(conn, "units")).toBe(1);
+    expect(await detectNotches(conn, "units", "after")).toBe(0);
+    expect(
+      await rows(`SELECT bool_and(ST_IsValid(geom)) AS valid,
+        bool_and(ST_GeometryType(geom) IN ('POLYGON', 'MULTIPOLYGON')) AS polygonal FROM units`),
+    ).toEqual([{ valid: true, polygonal: true }]);
+  });
+
   test("closeNotches keeps only polygons", async () => {
     const SPUR_A: [number, number][] = [
       [98.0083609620001, 23.47019279700004],
@@ -854,8 +868,16 @@ describe("overlaps", () => {
   // GEOS calls these interiors intersecting, yet their intersection has no polygon.
   test("checkNoOverlaps ignores an empty intersection", async () => {
     await groups([
-      [1, "a", "POLYGON((1.5741966 9.1399968, 1.5629185 9.1723015, 1.5825720526271088 9.1289799834375, 1.5741966 9.1399968))"],
-      [2, "b", "POLYGON((1.598633 9.1078539, 1.5214677 9.1953353, 1.5741966 9.1399968, 1.598633 9.1078539))"],
+      [
+        1,
+        "a",
+        "POLYGON((1.5741966 9.1399968, 1.5629185 9.1723015, 1.5825720526271088 9.1289799834375, 1.5741966 9.1399968))",
+      ],
+      [
+        2,
+        "b",
+        "POLYGON((1.598633 9.1078539, 1.5214677 9.1953353, 1.5741966 9.1399968, 1.598633 9.1078539))",
+      ],
     ]);
     await checkNoOverlaps(conn, "synth");
   });
@@ -921,6 +943,92 @@ describe("invalid edges", () => {
     // Each row holds only its own pair's edges: 1's edge shared with 3 is left out.
     expect(r[0].len).toBeCloseTo(5, 6);
     expect(r[1].len).toBeCloseTo(3, 6);
+  });
+
+  const wktRing = (points: [number, number][]) =>
+    "(" + [...points, points[0]].map(([x, y]) => `${x * 1e-3} ${y * 1e-3}`).join(", ") + ")";
+  // Unit 1's hole touches its shell at (0, 0); unit 3 touches that vertex from outside.
+  const PINCH_SHELL: [number, number][] = [
+    [0, 0],
+    [15, 190],
+    [90, 190],
+    [300, 150],
+    [300, -800],
+    [-700, -800],
+  ];
+  const PINCH_HOLE: [number, number][] = [
+    [0, 0],
+    [130, -65],
+    [220, -5],
+    [205, 20],
+    [140, -13],
+  ];
+  const PINCH_COAST: [number, number][] = [
+    [0, 0],
+    [-50, 100],
+    [-20, 600],
+    [100, 600],
+    [90, 190],
+    [15, 190],
+  ];
+  const pinchUnits = (outside: [number, number][], fids = [1, 2, 3]) =>
+    geomTable("units", [
+      [fids[0], `POLYGON(${wktRing(PINCH_SHELL)}, ${wktRing(PINCH_HOLE)})`],
+      [fids[1], `POLYGON(${wktRing(PINCH_HOLE)})`],
+      [fids[2], `POLYGON(${wktRing(outside)})`],
+    ]);
+
+  test.each([[[1, 2, 3]], [[3, 2, 1]]])(
+    "an edge from a hole touching a shell vertex is not an invalid edge (%j)",
+    async (fids) => {
+      await pinchUnits(PINCH_COAST, fids);
+      const flagged = await scalar<number>(
+        "SELECT ST_Length(ST_CoverageInvalidEdges_Agg(geom, 0)) FROM units",
+      );
+      expect(flagged).toBeGreaterThan(0);
+      expect(await hasInvalidEdges(conn, "units")).toBe(false);
+      expect(await invalidEdgeIssues(conn, "units", "issues")).toBe(0);
+    },
+  );
+
+  test.each([
+    [
+      "near-parallel",
+      [
+        [0, 0],
+        [-700, -799.999995],
+        [-900, -800],
+        [-900, 600],
+        [100, 600],
+        [90, 190],
+        [15, 190],
+      ] as [number, number][],
+    ],
+    [
+      "chord-overlap",
+      [
+        [0, 0],
+        [300, 150],
+        [15, 190],
+      ] as [number, number][],
+    ],
+  ])(
+    "a real defect at a hole touching a shell vertex is an invalid edge (%s)",
+    async (_, outside) => {
+      await pinchUnits(outside);
+      expect(await hasInvalidEdges(conn, "units")).toBe(true);
+      expect(await invalidEdgeIssues(conn, "units", "issues")).toBe(1);
+    },
+  );
+
+  test("a hole within snap tolerance of a matched edge is an invalid edge", async () => {
+    const hole = `(0.2 ${d}, 0.2 0.5, 0.8 0.5, 0.8 ${d}, 0.2 ${d})`;
+    await geomTable("units", [
+      [1, "POLYGON((0 -1, 1 -1, 1 0, 0 0, 0 -1))"],
+      [2, `POLYGON((0 0, 1 0, 1 1, 0 1, 0 0), ${hole})`],
+    ]);
+    expect(await hasInvalidEdges(conn, "units")).toBe(true);
+    expect(await invalidEdgeIssues(conn, "units", "issues")).toBe(1);
   });
 });
 
@@ -996,21 +1104,29 @@ describe("sliver gaps", () => {
 
   test("a compact hole is kept", async () => {
     await geomTable("synth", [
-      [1, "POLYGON((0 0, 3 0, 3 3, 0 3, 0 0), (1.49 1.49, 1.51 1.49, 1.51 1.51, 1.49 1.51, 1.49 1.49))"],
+      [
+        1,
+        "POLYGON((0 0, 3 0, 3 3, 0 3, 0 0), (1.49 1.49, 1.51 1.49, 1.51 1.51, 1.49 1.51, 1.49 1.49))",
+      ],
     ]);
     expect(await mergeSliverGaps(conn, "synth", "iss")).toBe(0);
     expect(await scalar("SELECT count(*) FROM iss")).toBe(0);
   });
 
-  test.each([true, false])("coverage clean merges slivers unless disabled (%s)", async (mergeSlivers) => {
-    await geomTable("synth", [
-      [1, LEFT],
-      [2, RIGHT_NEEDLE],
-    ]);
-    await buildCoverageClean(conn, "synth", "out", { microIssuesTable: "iss", mergeSlivers });
-    expect(await hasAnyHole(conn, "out")).toBe(!mergeSlivers);
-    expect(await rows("SELECT kind FROM iss")).toEqual(mergeSlivers ? [{ kind: "sliver-gap" }] : []);
-  });
+  test.each([true, false])(
+    "coverage clean merges slivers unless disabled (%s)",
+    async (mergeSlivers) => {
+      await geomTable("synth", [
+        [1, LEFT],
+        [2, RIGHT_NEEDLE],
+      ]);
+      await buildCoverageClean(conn, "synth", "out", { microIssuesTable: "iss", mergeSlivers });
+      expect(await hasAnyHole(conn, "out")).toBe(!mergeSlivers);
+      expect(await rows("SELECT kind FROM iss")).toEqual(
+        mergeSlivers ? [{ kind: "sliver-gap" }] : [],
+      );
+    },
+  );
 
   test.each([
     // A held row filling the hole leaves no gap to merge.
@@ -1038,7 +1154,10 @@ describe("sliver gaps", () => {
       await geomTable("synth", rs);
       await coverageCleanRows(conn, "synth", "fid != 2", "iss");
       expect(await scalar("SELECT count(*) FROM iss WHERE kind = 'sliver-gap'")).toBe(slivers);
-      expect(await scalar<number>("SELECT ST_Area(geom) FROM synth WHERE fid = 2")).toBeCloseTo(heldArea, 9);
+      expect(await scalar<number>("SELECT ST_Area(geom) FROM synth WHERE fid = 2")).toBeCloseTo(
+        heldArea,
+        9,
+      );
     },
   );
 });

@@ -56,6 +56,7 @@ type Log = {
   relationship_class: string;
   cluster_id: number;
   match_method: string | null;
+  similarity: number | null;
   code_outcome: string;
 };
 const snake = (r: ChangeRow): Log => ({
@@ -67,10 +68,15 @@ const snake = (r: ChangeRow): Log => ({
   relationship_class: r.relationshipClass,
   cluster_id: r.clusterId,
   match_method: r.matchMethod,
+  similarity: r.similarity,
   code_outcome: r.codeOutcome,
 });
 
-async function codeUpdate(old: File | Row[], neu: File | Row[], opts: Partial<CodeUpdateOptions> = {}) {
+async function codeUpdate(
+  old: File | Row[],
+  neu: File | Row[],
+  opts: Partial<CodeUpdateOptions> = {},
+) {
   const { db: instance } = db();
   const oldFile = old instanceof File ? old : await file(old, "old.parquet");
   const newFile = neu instanceof File ? neu : await file(neu, "new.parquet");
@@ -236,7 +242,13 @@ test("a multilevel cascade rewrites unchanged children under a new parent", asyn
     unit("AA.001", "Province1", "AA.001.001", "District1", "POLYGON((0 0, 1 0, 1 1, 0 1, 0 0))"),
     unit("AA.001", "Province1", "AA.001.002", "District2", "POLYGON((1 0, 2 0, 2 1, 1 1, 1 0))"),
     unit("AA.001", "Province1", "AA.001.003", "District3", "POLYGON((2 0, 3 0, 3 1, 2 1, 2 0))"),
-    unit("AA.002", "Province2", "AA.002.001", "OnlyDistrict", "POLYGON((10 10, 11 10, 11 11, 10 11, 10 10))"),
+    unit(
+      "AA.002",
+      "Province2",
+      "AA.002.001",
+      "OnlyDistrict",
+      "POLYGON((10 10, 11 10, 11 11, 10 11, 10 10))",
+    ),
   ];
   const neu = [
     unit("x", "Province1", "y1", "District1", "POLYGON((0 0, 1 0, 1 1, 0 1, 0 0))"),
@@ -362,9 +374,53 @@ test("a split never reuses a retired number", async () => {
   ]);
 });
 
+test("changelog similarity is each unit's IoU", async () => {
+  const { log } = await allClassesResult();
+  const byClass = Object.fromEntries(log.map((r) => [r.relationship_class, r.similarity]));
+  expect(byClass.unchanged).toBe(1);
+  expect(byClass.modified).toBeGreaterThan(0);
+  expect(byClass.modified).toBeLessThan(0.98);
+  expect(byClass.created).toBeNull();
+  expect(byClass.removed).toBeNull();
+  const merge = where(log, { relationship_class: "merge" });
+  const retired = merge.filter((r) => r.code_outcome === "retired").map((r) => r.similarity!);
+  const fresh = merge.filter((r) => r.code_outcome === "new").map((r) => r.similarity);
+  expect(fresh).toEqual([Math.max(...retired)]);
+  const split = where(log, { relationship_class: "split" });
+  expect(split.every((r) => r.similarity !== null)).toBe(true);
+});
+
+test("new units number by source code, not row order", async () => {
+  const oldRows: Row[] = [
+    { adm1_code: "P1", adm2_code: "P1-01", wkt: square(0, 0) },
+    { adm1_code: "P2", adm2_code: "P2-01", wkt: square(0, 1) },
+    { adm1_code: "P2", adm2_code: "P2-02", wkt: square(1, 1) },
+  ];
+  const old = await codeCreate(oldRows, "AA", "-", "2");
+  const neu: Row[] = [
+    ...oldRows,
+    ...(
+      [
+        [1, "10"],
+        [2, "9"],
+        [3, "2"],
+      ] as const
+    ).map(([x, code]) => ({ adm1_code: "P1", adm2_code: code, wkt: square(x, 0) })),
+  ];
+  await codeUpdate(old.file, neu);
+  const got = await rows<{ c: string }>(`SELECT adm2_code AS c FROM '_export.parquet'
+    ORDER BY ST_YMin(geometry), ST_XMin(geometry)`);
+  expect(got.slice(0, 4).map((r) => r.c)).toEqual(["AA-03-01", "AA-03-04", "AA-03-03", "AA-03-02"]);
+});
+
 test("modified keeps its code without a delimiter", async () => {
   const oldRows: Row[] = [
-    ...[1, 2].map((i) => ({ adm1_code: "51", adm1_name: "A", adm2_code: `0${i}`, wkt: square(i, 0) })),
+    ...[1, 2].map((i) => ({
+      adm1_code: "51",
+      adm1_name: "A",
+      adm2_code: `0${i}`,
+      wkt: square(i, 0),
+    })),
     { adm1_code: "52", adm1_name: "B", adm2_code: "01", wkt: square(1, 1) },
   ];
   const old = await codeCreate(
@@ -437,20 +493,17 @@ test.each([
   ["old", "adm2_code", null, /no code/],
   ["new", "adm2_name", null, /no code/],
   ["new", "adm1_name", "Z", /more than one/],
-] as const)(
-  "a missing code or mixed name raises (%s %s)",
-  async (side, column, value, match) => {
-    const rs = namedTwoParentRows();
-    const old: Row[] = rs.map((r) => ({
-      ...r,
-      adm1_code: `XY${r.adm1_code}`,
-      adm2_code: `XY${r.adm1_code}${r.adm2_code}`,
-    }));
-    const neu = withoutCode2(rs);
-    (side === "old" ? old : neu)[0][column] = value;
-    await expect(codeUpdate(old, neu, { schemaA: CODE, schemaB: CODE })).rejects.toThrow(match);
-  },
-);
+] as const)("a missing code or mixed name raises (%s %s)", async (side, column, value, match) => {
+  const rs = namedTwoParentRows();
+  const old: Row[] = rs.map((r) => ({
+    ...r,
+    adm1_code: `XY${r.adm1_code}`,
+    adm2_code: `XY${r.adm1_code}${r.adm2_code}`,
+  }));
+  const neu = withoutCode2(rs);
+  (side === "old" ? old : neu)[0][column] = value;
+  await expect(codeUpdate(old, neu, { schemaA: CODE, schemaB: CODE })).rejects.toThrow(match);
+});
 
 test("same-named siblings seeded from names raise", async () => {
   const oldRows = namedTwoParentRows();
@@ -482,3 +535,30 @@ test("a template writes the root code at level 0", async () => {
 
 test.todo("the CSV changelog starts with a BOM (export shape)");
 test.todo("each step runs standalone (no TS counterpart)");
+
+test("writes NEW geometry as read when its input clean runs", async () => {
+  const raw = "POLYGON((0 0, 1.000001 0, 1.000001 1, 0 1, 0 0))";
+  const old: Row[] = [
+    { adm1_pcode: "AA.001", adm1_name: "N1", wkt: square(0, 0) },
+    { adm1_pcode: "AA.002", adm1_name: "N2", wkt: square(1, 0) },
+  ];
+  const neu: Row[] = [
+    { adm1_pcode: "x1", adm1_name: "N1", wkt: raw },
+    { adm1_pcode: "x2", adm1_name: "N2", wkt: square(1, 0) },
+  ];
+  await codeUpdate(old, neu, {
+    rootCode: "AA",
+    delimiter: ".",
+    minWidth: "3",
+    schemaA: PCODE,
+    schemaB: PCODE,
+  });
+  expect(await rows("SELECT count(*)::INT AS n FROM cu_b_layer_00")).toEqual([{ n: 2 }]);
+  expect(
+    await rows(
+      "SELECT ST_Equals(geometry, ST_GeomFromText('" +
+        raw +
+        "')) AS same FROM '_export.parquet' WHERE adm1_name = 'N1'",
+    ),
+  ).toEqual([{ same: true }]);
+});

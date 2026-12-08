@@ -34,9 +34,11 @@ from the input.
    [ADR 0030](../adr/0030-voronoi-conditional-per-cell-world-bounds-clip.md).
    A cell holding several distinct points is a degenerate GEOS cell that
    would overlap its neighbours, so `checkCells` fails the run (topo-tools'
-   ADR 0146). Points on each line start at a stable offset because evenly
-   spaced points lined up across lines cause those cells, and points on
-   ±180 or ±90 are dropped because those edges are map cuts.
+   ADR 0146). Points on each line start at an offset hashed from the normalized
+   line because evenly spaced points lined up across lines cause those
+   cells. The hash ignores row order and ring direction (topo-tools' ADR
+   0154). Points on ±180 or ±90 are dropped because those edges are map
+   cuts.
 5. **Merge** (`pipeline/merge.ts`), for each fid, takes its Voronoi cell
    minus nearby other fids' originals and unions it with the part of its
    own original outside the cell, so its coastline is never noded only to

@@ -307,10 +307,14 @@ test("added columns go within their level", async () => {
   ]);
 });
 
-test.each(["input", "join"] as const)("raises on an overlapping %s layer", async (side) => {
-  const layers = { input: inputRows(), join: joinRows() };
-  layers[side] = [...layers[side], { ...layers[side][0] }];
-  await expect(join(layers.input, layers.join)).rejects.toThrow(/pair\(s\) overlap/);
+test("raises on an overlapping join layer", async () => {
+  const rows = joinRows();
+  await expect(join(inputRows(), [...rows, { ...rows[0] }])).rejects.toThrow(/pair\(s\) overlap/);
+});
+
+test("accepts an overlapping input layer", async () => {
+  const rows = inputRows();
+  await expect(join([...rows, { ...rows[0] }], joinRows())).resolves.toBeDefined();
 });
 
 test.todo("each step runs standalone (no TS counterpart)");

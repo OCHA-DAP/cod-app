@@ -1,6 +1,9 @@
 <script lang="ts">
   import { REL_COLORS, REL_ORDER, type RelClass, type TableRow } from "./pipeline";
 
+  // Rounded down so a shown percentage never passes a threshold; 1e-9 absorbs float error.
+  const pct = (v: number) => Math.floor(v * 100 + 1e-9);
+
   let {
     rows = [],
     selectedClusterId = null,
@@ -298,13 +301,13 @@
     <div class="cw-tooltip" style="left:{tooltip.x + 14}px;top:{tooltip.y + 8}px">
       <div class="cw-tooltip-grid">
         {#if tooltip.cov_a != null}
-          <span class="cw-tooltip-pct">{Math.round(tooltip.cov_a * 100)}%</span><span>A in B</span>
+          <span class="cw-tooltip-pct">{pct(tooltip.cov_a)}%</span><span>A in B</span>
         {/if}
         {#if tooltip.cov_b != null}
-          <span class="cw-tooltip-pct">{Math.round(tooltip.cov_b * 100)}%</span><span>B in A</span>
+          <span class="cw-tooltip-pct">{pct(tooltip.cov_b)}%</span><span>B in A</span>
         {/if}
         {#if (tooltip.relClass === "unchanged" || tooltip.relClass === "renamed" || tooltip.relClass === "modified" || tooltip.relClass === "relocated") && tooltip.iou != null}
-          <span class="cw-tooltip-pct">{Math.round(tooltip.iou * 100)}%</span><span>Similarity</span>
+          <span class="cw-tooltip-pct">{pct(tooltip.iou)}%</span><span>Similarity</span>
         {/if}
       </div>
     </div>

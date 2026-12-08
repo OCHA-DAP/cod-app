@@ -360,7 +360,7 @@ const SOURCES: Record<ExportSource, SourceConfig> = {
     ],
   },
   code_update: {
-    table: "cu_b_layer_01",
+    table: "cu_b_out",
     attrTable: "cu_b_attr",
     suffix: "_coded",
     kind: "spatial",
@@ -379,6 +379,7 @@ const SOURCES: Record<ExportSource, SourceConfig> = {
       "relationship_class",
       "cluster_id",
       "match_method",
+      "similarity",
       "code_outcome",
       "reason",
     ],

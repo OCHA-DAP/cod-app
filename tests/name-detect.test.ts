@@ -1,6 +1,7 @@
 import { beforeAll, expect, test } from "vitest";
 import { runNameDetect } from "$lib/tools/name-detect/pipeline";
-import { ready, run } from "./helpers";
+import { createNameMacros } from "$lib/tools/name-detect/pipeline/macros";
+import { ready, run, scalar } from "./helpers";
 
 const SCHEMA = { nameField: "adm{n}_name", codeField: "adm{n}_code" };
 const FILLER = ["Theta", "Iota", "Kappa", "Lambda", "Omicron", "Sigma", "Upsilon", "Phi"];
@@ -33,7 +34,8 @@ const EXPECTED: Record<string, [string, string]> = {
   "encoding-artifact": ["XY0201", "error"],
   "unnormalized-unicode": ["XY0202", "warn"],
   "invisible-character": ["XY0203", "warn"],
-  "case-outlier": ["XY0204", "warn"],
+  "case-outlier": ["XY0104", "warn"],
+  "all-capitals": ["XY0204", "warn"],
   "mixed-script": ["XY0205", "warn"],
   "placeholder-name": ["XY0206", "error"],
   "blank-name": ["XY0207", "error"],
@@ -89,6 +91,7 @@ test("suggested fixes", async () => {
   expect(suggested["XY0201"]).toBe("Ségou");
   expect(suggested["XY0202"]).toBe("Việt");
   expect(suggested["XY0203"]).toBe("Delta");
+  expect(suggested["XY0204"]).toBe("King Fahad Causway");
 });
 
 test("an unsafe repair is flagged without a suggestion", async () => {
@@ -142,10 +145,64 @@ test("accents fold only against unaccented Latin", async () => {
 test("case ignores caseless scripts and acronyms", async () => {
   const mixed = ["Rho", "Chi", "Psi", "Tau", "Beta", "Delta", "Zeta", "Eta", "Mu", "Nu"];
   const acronyms = ["S.P.S.M.", "KCCA", "UEP II", "BARMM"];
-  const found = await reportFor([...mixed, "ქარელის", ...acronyms, "CHARI BAGUIRMI"]);
-  expect(new Set(found.filter(([k]) => k === "case-outlier").map(([, n]) => n))).toEqual(
-    new Set(["CHARI BAGUIRMI"]),
-  );
+  const found = await reportFor([...mixed, "ქარელის", ...acronyms, "CHARI BAGUIRMI", "omega"]);
+  const names = (kind: string) => new Set(found.filter(([k]) => k === kind).map(([, n]) => n));
+  expect(names("all-capitals")).toEqual(new Set(["CHARI BAGUIRMI"]));
+  expect(names("case-outlier")).toEqual(new Set(["omega"]));
+});
+
+test("a capitals column flags its short names too", async () => {
+  const names = ["CHARI BAGUIRMI", "MAYO KEBBI EST", "HADJER LAMIS", "OUADDAÏ", "LAC", "SILA"];
+  const report = (
+    await detect(
+      names.map((n, i): Row => ["XY01", "North", `XY01${String(i).padStart(2, "0")}`, n, ""]),
+    )
+  ).filter((r) => r.kind === "all-capitals");
+  expect(report).toHaveLength(1);
+  expect(report[0].codeA).toBeNull();
+  expect(report[0].reason).toBe("6 of 6 names in this column: all capitals");
+});
+
+test("a capitals suggestion is cleaned first", async () => {
+  const rs: Row[] = [
+    ...FILLER.map((n, i): Row => ["XY01", "North", `XY01${String(i).padStart(2, "0")}`, n, AR(i)]),
+    ["XY01", "North", "XY0199", "SAN  JOSÉ DE  LA MONTAÑA", "سان"],
+  ];
+  const [row] = (await detect(rs)).filter((r) => r.kind === "all-capitals");
+  expect(row.suggested).toBe("San José de la Montaña");
+});
+
+test("an abbreviation column is not flagged", async () => {
+  const found = await reportFor(["WC", "EC", "KZN", "DC12", "NC061", "LIM"]);
+  expect(found.filter(([k]) => k === "all-capitals" || k === "case-outlier")).toEqual([]);
+});
+
+test.each([
+  ["GUÉRA", "Guéra"],
+  ["BARH EL GAZEL", "Barh El Gazel"],
+  ["EL CORAZÓN EL MORRO", "El Corazón El Morro"],
+  ["RETIRO DEL MONTE", "Retiro del Monte"],
+  ["SAN JOSÉ DE LA MONTAÑA", "San José de la Montaña"],
+  ["DE LA CRUZ", "De La Cruz"],
+  ["25 DE DICIEMBRE", "25 de Diciembre"],
+  ["ANSE-À-VEAU", "Anse-à-Veau"],
+  ["SANTA ROSA (CAB. EN LA BOCANA)", "Santa Rosa (Cab. En La Bocana)"],
+  ["PETITE RIVIERE DE L'ARTIBONITE", "Petite Riviere de l'Artibonite"],
+  ["N'DJAMENA", "N'Djamena"],
+  ["N\u2019DJAMENA", "N\u2019Djamena"],
+  ["N\u02bcDJAMENA", "N\u02bcDjamena"],
+  [
+    "\u039f\u0394\u039f\u03a3 \u0391\u0398\u0397\u039d\u0391\u03a3",
+    "\u039f\u03b4\u03bf\u03c2 \u0391\u03b8\u03b7\u03bd\u03b1\u03c2",
+  ],
+  ["KA'AGUY PO'I", "Ka'aguy Po'i"],
+  ["\u0412'\u042f\u0417\u041e\u0412\u0415", "\u0412'\u044f\u0437\u043e\u0432\u0435"],
+  ["1RE SECTION", "1re Section"],
+  ["VILLA II", "Villa II"],
+  ["EX-CIVIL", "Ex-Civil"],
+])("name_title(%s)", async (name, expected) => {
+  await createNameMacros(conn);
+  expect(await scalar(`SELECT name_title('${name.replace(/'/g, "''")}')`)).toBe(expected);
 });
 
 test("a mojibake lookalike is not flagged", async () => {

@@ -1,7 +1,9 @@
 import { beforeAll, expect, test } from "vitest";
 import { runPackagePolygons } from "$lib/tools/package-polygons/pipeline";
 import { runSchemaFill, type TargetSchema } from "$lib/tools/schema-fill/pipeline";
-import { exportColumns, layer, ready, rows } from "./helpers";
+import { detectLevels } from "$lib/tools/schema-fill/pipeline/levels";
+import { DEFAULT_TARGET_SCHEMA } from "$lib/tools/schema-map/pipeline/targetSchema";
+import { exportColumns, layer, ready, rows, run } from "./helpers";
 
 type Row = Record<string, string | number | null>;
 const LEAF_ROWS: Row[] = [
@@ -188,13 +190,13 @@ test("dissolve after fill keeps the depth column", async () => {
   await layer("SELECT * EXCLUDE (geometry), geometry AS geom FROM '_export.parquet'");
   await runPackagePolygons(conn, ADM_CODE);
   await exportColumns("package_polygons_level_2");
-  expect(
-    await rows("SELECT adm2_code, adm_lvl FROM '_export.parquet' ORDER BY adm2_code"),
-  ).toEqual([
-    { adm2_code: "AA01", adm_lvl: 3 },
-    { adm2_code: "AA02", adm_lvl: 2 },
-    { adm2_code: "BB", adm_lvl: 1 },
-  ]);
+  expect(await rows("SELECT adm2_code, adm_lvl FROM '_export.parquet' ORDER BY adm2_code")).toEqual(
+    [
+      { adm2_code: "AA01", adm_lvl: 3 },
+      { adm2_code: "AA02", adm_lvl: 2 },
+      { adm2_code: "BB", adm_lvl: 1 },
+    ],
+  );
 });
 
 test("falls back to level zero when present", async () => {
@@ -315,3 +317,15 @@ test("depth column collision raises", async () => {
 
 test.todo("default output path (file output, no TS counterpart)");
 test.todo("each step runs standalone (no TS counterpart)");
+
+test("detects a layer whose only level is 0", async () => {
+  await layer(
+    "SELECT 'AA' AS adm0_code, 'Country A' AS adm0_name, ST_GeomFromText('POLYGON((0 0, 1 0, 1 1, 0 1, 0 0))') AS geom",
+  );
+  const conn = await ready();
+  expect(await detectLevels(conn, "layer_attr", DEFAULT_TARGET_SCHEMA)).toEqual([0]);
+  await run("ALTER TABLE layer_attr DROP COLUMN adm0_code");
+  await expect(detectLevels(conn, "layer_attr", DEFAULT_TARGET_SCHEMA)).rejects.toThrow(
+    /missing code column for level 0/,
+  );
+});

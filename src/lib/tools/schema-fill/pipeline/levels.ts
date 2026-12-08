@@ -28,12 +28,11 @@ export async function detectLevels(
     const m = pattern.exec(c);
     if (m) found.add(Number(m[1]));
   }
-  const levels = [...found].filter((n) => n >= 1).sort((a, b) => a - b);
-  if (levels.length === 0) {
+  if (found.size === 0) {
     throw new Error(`no "${prefix}"-prefixed level column found in ${table}`);
   }
 
-  const maxLevel = levels[levels.length - 1];
+  const maxLevel = Math.max(...found);
   const missing: number[] = [];
   for (let n = 1; n <= maxLevel; n++) {
     if (
@@ -51,5 +50,8 @@ export async function detectLevels(
 
   const result = Array.from({ length: maxLevel }, (_, i) => i + 1);
   if (columns.has(schema.codeField.replace("{n}", "0"))) result.unshift(0);
+  if (result.length === 0) {
+    throw new Error(`missing code column for level 0: ${schema.codeField.replace("{n}", "0")}`);
+  }
   return result;
 }

@@ -157,7 +157,7 @@ export async function buildChangelogTable(
     CREATE TABLE cu_changelog (
       level INTEGER, old_code VARCHAR, old_name VARCHAR, new_code VARCHAR,
       new_name VARCHAR, relationship_class VARCHAR, cluster_id INTEGER,
-      match_method VARCHAR, code_outcome VARCHAR, reason VARCHAR
+      match_method VARCHAR, similarity DOUBLE, code_outcome VARCHAR, reason VARCHAR
     )
   `);
   if (changelog.length === 0) return;
@@ -167,7 +167,7 @@ export async function buildChangelogTable(
       .slice(i, i + BATCH)
       .map(
         (r) =>
-          `(${r.level}, ${val(r.oldCode)}, ${val(r.oldName)}, ${val(r.newCode)}, ${val(r.newName)}, ${sqlStr(r.relationshipClass)}, ${r.clusterId}, ${val(r.matchMethod)}, ${sqlStr(r.codeOutcome)}, ${sqlStr(r.reason)})`,
+          `(${r.level}, ${val(r.oldCode)}, ${val(r.oldName)}, ${val(r.newCode)}, ${val(r.newName)}, ${sqlStr(r.relationshipClass)}, ${r.clusterId}, ${val(r.matchMethod)}, ${r.similarity ?? "NULL"}, ${sqlStr(r.codeOutcome)}, ${sqlStr(r.reason)})`,
       )
       .join(", ");
     await conn.query(`INSERT INTO cu_changelog VALUES ${values}`);

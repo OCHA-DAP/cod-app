@@ -83,6 +83,12 @@ test.todo(
   "output_renames maps templates and siblings (no TS counterpart: py #83 output templates)",
 );
 test.todo("output_renames rejects collision (no TS counterpart: py #83 output templates)");
+test.todo(
+  "output_renames own template beats sibling and literal names (no TS counterpart: py #313 output columns)",
+);
+test.todo(
+  "check_output_columns rejects mismatched templates (no TS counterpart: py #313 output columns)",
+);
 
 const plain = (m: Map<string, Map<number, string>>) =>
   Object.fromEntries([...m].map(([k, v]) => [k, Object.fromEntries(v)]));
