@@ -1,5 +1,6 @@
 import type { AsyncDuckDB, AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
 import { unzip } from "fflate";
+import { POLE_RING, normalizeLongitudeSql } from "./antimeridian";
 import { CRS, GEOMETRY_TYPE, WORLD_BOUNDS_WKT } from "./constants";
 import { randomId } from "./id";
 import { SHP_EXTS, SINGLE_EXTS, extOf as ext } from "../utils/formats";
@@ -46,19 +47,22 @@ function renameCollidingOgcFid(text: string): string {
 const OUTSIDE_WORLD = "entirely outside world bounds (-180 -90 180 90)";
 const WKB_NAMES = ["geometry", "geom", "wkb_geometry", "the_geom"];
 
-// Normalized geometry expression: fid + MakeValid + Force2D + optional Transform.
+// Source geometry in CRS84 lon/lat, before longitude normalization and repair.
 // ST_Read tags geometry with source CRS; single-arg ST_Transform infers it.
 // read_parquet tags geometry with the GeoParquet CRS; untagged GEOMETRY is taken as WGS84 lon/lat.
 // BLOB means WKB from a Parquet file without GeoParquet metadata; parse explicitly.
-// MakeValid is applied to the source before Transform so invalid input never reaches the projection.
-function loadGeomExpr(geomType: string, quotedCol: string): string {
-  const raw = geomType === "BLOB" ? `ST_GeomFromWKB(${quotedCol})` : quotedCol;
-  // ST_MakeValid can collapse a polygon sliver to a line; keep polygonal parts.
-  const valid = `CASE WHEN ST_Dimension(${raw}) = 2
-    THEN ST_CollectionExtract(ST_MakeValid(${raw}), 3) ELSE ST_MakeValid(${raw}) END`;
+function baseGeomExpr(geomType: string, raw: string): string {
   if (geomType !== "BLOB" && geomType !== "GEOMETRY" && geomType !== GEOMETRY_TYPE)
-    return `ST_Force2D(ST_Transform(${valid}, '${CRS}', true))`;
-  return `ST_SetCRS(ST_Force2D(${valid}), '${CRS}')`;
+    return `ST_Transform(ST_MakeValid(${raw}), '${CRS}', true)`;
+  return `ST_SetCRS(${raw}, '${CRS}')`;
+}
+
+// MakeValid runs after the transform and antimeridian cut, which can break validity;
+// on a polygon input it keeps polygonal parts, since it can collapse a sliver to a line.
+function repairedGeomExpr(label: string): string {
+  const norm = normalizeLongitudeSql("geom", label);
+  return `ST_SetCRS(ST_Force2D(CASE WHEN _poly
+    THEN ST_CollectionExtract(ST_MakeValid(${norm}), 3) ELSE ST_MakeValid(${norm}) END), '${CRS}')`;
 }
 
 // Clips only rows past world bounds: an unconditional intersection rewrites every row.
@@ -251,14 +255,29 @@ export async function loadFile(
   `);
 
   const quotedGeomCol = JSON.stringify(geomCol);
+  const raw = geomType === "BLOB" ? `ST_GeomFromWKB(${quotedGeomCol})` : quotedGeomCol;
+  const label = files.map((f) => f.name).join(", ");
   try {
     await conn.query(`
       CREATE OR REPLACE TABLE ${geomName} AS
       SELECT fid, ${worldClipSql("geom")} AS geom
-      FROM (SELECT fid, ${loadGeomExpr(geomType, quotedGeomCol)} AS geom FROM ${rawName})
+      FROM (
+        SELECT fid, ${repairedGeomExpr(label)} AS geom
+        FROM (
+          SELECT fid, ${baseGeomExpr(geomType, raw)} AS geom, ST_Dimension(${raw}) = 2 AS _poly
+          FROM ${rawName}
+        )
+      )
     `);
   } catch (e) {
-    if (!String(e).includes(OUTSIDE_WORLD)) throw e;
+    const text = String(e);
+    if (text.includes(POLE_RING)) {
+      const row = text.split(POLE_RING)[1].split(" of ")[0];
+      throw new Error(`A ring circles a pole without edges along it, in source row ${row}.`, {
+        cause: e,
+      });
+    }
+    if (!text.includes(OUTSIDE_WORLD)) throw e;
     throw new Error(
       `A feature lies ${OUTSIDE_WORLD}, so the layer may be projected with no usable CRS. Re-export it with its CRS, or reproject it to EPSG:4326.`,
       { cause: e },

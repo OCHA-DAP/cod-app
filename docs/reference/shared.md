@@ -75,11 +75,10 @@ name instead of repeating them.
 ## Loading and normalization
 
 - Loading MUST reproject every input geometry to `OGC:CRS84` (WGS84 lon/lat,
-  a CRS-less source being taken as already in it), run `ST_MakeValid`, force
-  it to 2D and tag it `OGC:CRS84`, before any tool-specific stage runs. A
-  polygon input MUST keep only the polygonal parts of its `ST_MakeValid`
-  repair.
-  Internal tables MUST declare geometry columns with that tag. GeoParquet
+  a CRS-less source being taken as already in it), normalize its
+  longitudes, run `ST_MakeValid`, force it to 2D and tag it `OGC:CRS84`,
+  before any tool-specific stage runs. A polygon input MUST keep only the
+  polygonal parts of its `ST_MakeValid` repair. Internal tables MUST declare geometry columns with that tag. GeoParquet
   output MUST be GeoParquet 2.0 with the default CRS signalled by omitting
   the `geo` metadata's `crs` key.
 - Loading MUST assign a stable `fid` to every feature (`row_number()` over
@@ -91,10 +90,18 @@ name instead of repeating them.
   the geometry column as raw WKB taken as WGS84 lon/lat.
 - GeoParquet bbox covering columns (a `STRUCT` column named `bbox` or
   ending in `_bbox`) MUST be excluded from the loaded attributes.
-- A loaded row whose bounding box goes past [-180, 180] x [-90, 90] MUST be
-  clipped to those bounds, and a row inside them MUST stay byte-identical. A
-  row entirely outside MUST reject the layer with an error naming a missing
-  CRS as the likely cause.
+- Longitude normalization MUST read each polygon edge as the shorter way
+  around the globe. A part crossing 180° MUST be cut at ±180 into separate
+  parts, and a part past ±180 MUST be wrapped into range. A 180 to -180 edge
+  MUST read as a crossing when that closes its ring, else as a band edge
+  along ±180. Edges along a pole MUST take the shift that closes the ring.
+  A part that needs no normalizing MUST stay unchanged. A ring circling a
+  pole without edges along it MUST reject the layer with an error naming
+  the source row.
+- A loaded row whose bounding box goes past [-180, 180] x [-90, 90] after
+  normalization MUST be clipped to those bounds, and a row inside them MUST
+  stay byte-identical. A row entirely outside MUST reject the layer with an
+  error naming a missing CRS as the likely cause.
 - A GeoJSON or GeoJSONL feature carrying a property literally named
   `OGC_FID` MUST have it renamed before loading, to avoid colliding with
   `ST_Read`'s own reserved FID column of the same name.
