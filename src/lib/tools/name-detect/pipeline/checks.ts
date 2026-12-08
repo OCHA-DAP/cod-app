@@ -1,5 +1,6 @@
 import type { AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
 import {
+  CAPS_COLUMN_SHARE,
   CASE_LONG_WORD,
   CASE_SHORT_WORD,
   CODE_IN_NAME_MIN_LENGTH,
@@ -171,25 +172,30 @@ const whitespace = (source: string): string =>
   );
 
 // Only bicameral scripts: Georgian, for one, is stored as lower case letters.
+// Length of each all-caps, non-Roman word in `column`.
+const capsLengths = (column: string): string => `list_transform(list_filter(
+  regexp_split_to_array(${column}, '[^\\p{L}]+'),
+  lambda w: w = upper(w) AND w <> lower(w)
+       AND NOT regexp_matches(w, '${ROMAN_NUMERAL_PATTERN}')), lambda w: length(w))`;
+
+// True for one capitalised word this long or two this short.
+const hasLongCaps = (caps: string): string =>
+  `(list_max(${caps}) >= ${CASE_LONG_WORD} ` +
+  `OR len(list_filter(${caps}, lambda n: n >= ${CASE_SHORT_WORD})) >= 2)`;
+
 function caseOutlier(source: string): string {
-  const caps = `list_transform(list_filter(
-    regexp_split_to_array(name, '[^\\p{L}]+'),
-    lambda w: w = upper(w) AND w <> lower(w)
-         AND NOT regexp_matches(w, '${ROMAN_NUMERAL_PATTERN}')), lambda w: length(w))`;
   return `--sql
     WITH c AS (
       SELECT *,
              regexp_matches(name, '\\p{Lu}') AS has_upper,
              regexp_matches(name, '\\p{Ll}') AS has_lower,
-             ${caps} AS caps
+             ${capsLengths("name")} AS caps
       FROM ${named(source)} WHERE ${lettersIn("name", CONFUSABLE_SCRIPTS)}
     ), o AS (
       -- An acronym is neither mixed case nor an outlier.
       SELECT *, has_upper <> has_lower
                 AND regexp_matches(name, '\\p{L}{${CASE_SHORT_WORD + 1}}')
-                AND (NOT has_upper
-                     OR list_max(caps) >= ${CASE_LONG_WORD}
-                     OR len(list_filter(caps, lambda n: n >= ${CASE_SHORT_WORD})) >= 2)
+                AND (NOT has_upper OR ${hasLongCaps("caps")})
                 AS outlier
       FROM c
     ), share AS (
@@ -197,10 +203,35 @@ function caseOutlier(source: string): string {
       FROM o WHERE (has_upper AND has_lower) OR outlier GROUP BY ALL
     )
     SELECT 'case-outlier', level, name_column, code, name, NULL, NULL, NULL,
-           CASE WHEN has_upper THEN 'all capitals' ELSE 'all lower case' END
-           || ' where the column is mixed case'
+           'all lower case where the column is mixed case'
     FROM o JOIN share USING (level, name_column)
-    WHERE share.mixed >= ${MIXED_CASE_SHARE} AND outlier
+    WHERE share.mixed >= ${MIXED_CASE_SHARE} AND outlier AND NOT has_upper
+  `;
+}
+
+// A column of abbreviations has no long all-caps words, so it isn't flagged.
+function allCapitals(source: string): string {
+  return `--sql
+    WITH c AS (
+      SELECT *, ${capsLengths("name")} AS caps, name_clean(name) AS cleaned
+      FROM ${named(source)}
+      WHERE ${lettersIn("name", CONFUSABLE_SCRIPTS)}
+        AND regexp_matches(name, '\\p{Lu}')
+        AND NOT regexp_matches(name, '\\p{Ll}')
+    ), o AS (
+      SELECT *,
+             coalesce(regexp_matches(name, '\\p{L}{${CASE_SHORT_WORD + 1}}')
+                      AND ${hasLongCaps("caps")}, false) AS long_caps
+      FROM c
+    ), share AS (
+      SELECT level, name_column, avg(long_caps::INT) AS long_share
+      FROM o GROUP BY ALL
+    )
+    SELECT 'all-capitals', level, name_column, code, name, NULL, NULL,
+           name_title(cleaned), 'all capitals'
+    FROM o JOIN share USING (level, name_column)
+    WHERE (long_caps OR long_share >= ${CAPS_COLUMN_SHARE})
+      AND name_title(cleaned) <> cleaned
   `;
 }
 
@@ -244,15 +275,13 @@ const CHECKS: Array<[NameIssueKind, (source: string) => string]> = [
   ["unnormalized-unicode", unnormalized],
   ["whitespace", whitespace],
   ["case-outlier", caseOutlier],
+  ["all-capitals", allCapitals],
   ["mixed-script", mixedScript],
   ["code-in-name", codeInName],
 ];
 
 // Writes `${prefix}_03`, every finding over `${prefix}_02`.
-export async function runNameChecks(
-  conn: AsyncDuckDBConnection,
-  prefix: string,
-): Promise<void> {
+export async function runNameChecks(conn: AsyncDuckDBConnection, prefix: string): Promise<void> {
   const source = `${prefix}_02`;
   const target = `${prefix}_03`;
   await createNameMacros(conn);
@@ -275,6 +304,7 @@ export async function runNameChecks(
     WHERE i.code_a = d.code_a AND i.level = d.level
       AND i.name_column = d.name_column AND i.code_b IS NULL
       AND ((d.kind = 'blank-name' AND i.kind <> 'blank-name')
-           OR (d.kind = 'encoding-artifact' AND i.kind = 'invisible-character'))
+           OR (d.kind = 'encoding-artifact'
+               AND i.kind IN ('invisible-character', 'all-capitals')))
   `);
 }
