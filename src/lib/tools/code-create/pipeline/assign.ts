@@ -3,7 +3,9 @@ import { nextFreeSibling } from "$lib/db/adminColumns";
 import {
   assignNewCodes,
   checkLevelCount,
+  cascadeSortKeys,
   checkUniqueNames,
+  nameColumns,
   quoteIdent,
   quoteLiteral,
   seedCodeFromNames,
@@ -124,6 +126,7 @@ async function prepareSourceCodes(
   conn: AsyncDuckDBConnection,
   table: string,
   levels: Map<number, Level>,
+  embed: boolean,
 ): Promise<Set<number>> {
   const types = new Map(
     (
@@ -141,19 +144,115 @@ async function prepareSourceCodes(
     const qCode = quoteIdent(level.code);
     await conn.query(`ALTER TABLE ${quoteIdent(table)} ALTER ${qCode} TYPE VARCHAR`);
     await conn.query(`UPDATE ${quoteIdent(table)} SET ${qCode} = NULL WHERE trim(${qCode}) = ''`);
-    if (n === 0 || level.seeded) continue;
+    if (n === 0 || level.seeded || !embed) continue;
     const r = (
       await conn.query(`SELECT COUNT(*) AS n FROM ${quoteIdent(table)} WHERE ${qCode} IS NULL`)
     ).toArray()[0] as { n: number | bigint };
     const nulls = Number(r.n);
     if (nulls > 0) {
-      // Ranking would merge every code-less unit under a parent into one.
       throw new Error(
         `level ${n} (${JSON.stringify(level.code)}) has ${nulls} row(s) with no source code`,
       );
     }
   }
   return integers;
+}
+
+// Throws if finest rows without a source code tie on every name under a parent.
+async function checkUncodedTies(
+  conn: AsyncDuckDBConnection,
+  table: string,
+  code: string,
+  names: string[],
+  parentSql: string,
+): Promise<void> {
+  const keys = [`${parentSql}::VARCHAR`, ...names.map((c) => `${quoteIdent(c)}::VARCHAR`)];
+  const repeats = (
+    await conn.query(`--sql
+      SELECT [${keys.join(", ")}] AS k FROM ${quoteIdent(table)}
+      WHERE ${quoteIdent(code)} IS NULL
+      GROUP BY ALL HAVING COUNT(*) > 1 ORDER BY ALL
+    `)
+  ).toArray() as Array<{ k: { toArray(): Array<string | null> } }>;
+  if (repeats.length) {
+    const examples = repeats
+      .slice(0, 5)
+      .map((r) => `'${r.k.toArray().map(String).join(" > ")}'`)
+      .join(", ");
+    throw new Error(
+      `${JSON.stringify(code)}: ${repeats.length} unit(s) with no source code tie on every name under one parent in ${table} (${examples}); merge them or tell them apart`,
+    );
+  }
+}
+
+// Assigns level n's units under each parent, sorted by source code, then names.
+async function rankLevel(
+  conn: AsyncDuckDBConnection,
+  table: string,
+  n: number,
+  level: Level,
+  fmt: CodeFormat,
+  opts: { finest: boolean; parentSql: string; parentColumn: string | null; rootSql: string },
+): Promise<void> {
+  const { parentSql, parentColumn, rootSql } = opts;
+  const qTable = quoteIdent(table);
+  const qCode = quoteIdent(level.code);
+  const stagingName = `${table}_code_lvl${n}`;
+  const staging = quoteIdent(stagingName);
+  const names = nameColumns(await columnNames(conn, table), level.name);
+  if (opts.finest && !level.seeded) {
+    await checkUncodedTies(conn, table, level.code, names, parentSql);
+  }
+  const aliases = names.map((_, i) => `_name${i}`);
+  const nameItems = names.map((c, i) => `, ${quoteIdent(c)}::VARCHAR AS _name${i}`).join("");
+  const nameAggs = aliases.map((a) => `, min(${a}) AS ${a}`).join("");
+  // A coded unit is its code under its parent; names identify only uncoded ones.
+  const uncodedKey = (code: string, cols: string[]) =>
+    `CASE WHEN ${code} IS NULL THEN row(${cols.join(", ")}) END`;
+  const keys = cascadeSortKeys(level.seeded ? null : "orig_code", aliases);
+  const keyItems = keys.map(([alias, sql]) => `, ${sql} AS ${alias}`).join("");
+  const uncoded = aliases.length ? `, ${uncodedKey("orig_code", aliases)}` : "";
+  await conn.query(`--sql
+    CREATE OR REPLACE TEMP TABLE ${staging} AS
+    SELECT ROW_NUMBER() OVER () AS row_id, *, orig_code AS code_val${keyItems}
+      ${uncoded ? `${uncoded} AS _uncoded` : ""}
+    FROM (
+      SELECT orig_code, parent_code, root_code${nameAggs}
+      FROM (
+        SELECT ${qCode} AS orig_code${nameItems}, ${parentSql} AS parent_code,
+               ${rootSql} AS root_code
+        FROM ${qTable}
+      ) r
+      GROUP BY orig_code, parent_code, root_code${uncoded}
+    ) d
+  `);
+  await assignNewCodes(conn, stagingName, {
+    idColumn: "row_id",
+    parentColumn: "parent_code",
+    sortColumns: [...keys.map(([alias]) => alias), "orig_code"],
+    codeColumn: "code_val",
+    fmt,
+    level: n,
+    widthGroupColumn: "root_code",
+  });
+  // A raw value MAY repeat across parents; match on parent too so this
+  // never collides with, or drops, the same value/NULL elsewhere.
+  const parentMatch =
+    parentColumn === null
+      ? "TRUE"
+      : `t.${quoteIdent(parentColumn)}::VARCHAR IS NOT DISTINCT FROM s.parent_code`;
+  const tKey = uncodedKey(
+    `t.${qCode}`,
+    names.map((c) => `t.${quoteIdent(c)}::VARCHAR`),
+  );
+  const nameMatch = names.length ? ` AND ${tKey} IS NOT DISTINCT FROM s._uncoded` : "";
+  await conn.query(`--sql
+    UPDATE ${qTable} t
+    SET ${qCode} = s.code_val
+    FROM ${staging} s
+    WHERE t.${qCode} IS NOT DISTINCT FROM s.orig_code AND ${parentMatch}${nameMatch}
+  `);
+  await conn.query(`DROP TABLE IF EXISTS ${staging}`);
 }
 
 // Without a delimiter, zero-pads integer codes per root; throws if text codes are mixed.
@@ -213,18 +312,11 @@ export async function assignCreateCodes(
   const order = ascending(levels);
   const finest = order[order.length - 1];
   checkLevelCount(fmt, order.filter((n) => n >= 1).length);
-  const integers = await prepareSourceCodes(conn, table, levels);
+  const integers = await prepareSourceCodes(conn, table, levels, sourceCodes === "embed");
   if (sourceCodes === "copy") await copySourceCodes(conn, table, levels);
   for (const n of order) {
     const level = levels.get(n)!;
-    if (!level.seeded) continue;
-    await seedCodeFromNames(conn, table, n, level.code, level.name);
-    if (n === finest) {
-      // Level 0's column may not exist until the root code is written.
-      const parent = levels.get(n - 1)?.code ?? null;
-      const present = parent !== null && (await columnNames(conn, table)).includes(parent);
-      await checkUniqueNames(conn, table, n, level.code, present ? parent : null);
-    }
+    if (level.seeded) await seedCodeFromNames(conn, table, n, level.code, level.name);
   }
   if (sourceCodes === "embed") {
     await stripParentPrefixes(conn, table, levels, fmt, integers, rootSql);
@@ -234,6 +326,10 @@ export async function assignCreateCodes(
     const top = levels.get(1);
     const after = root.name ? [root.name] : [top?.name, top?.code];
     await writeRootCode(conn, table, root.code, rootSql, after);
+  }
+  if (levels.get(finest)!.seeded) {
+    const parent = levels.get(finest - 1)?.code ?? null;
+    await checkUniqueNames(conn, table, finest, levels.get(finest)!.code, parent);
   }
 
   let parentSql = rootSql;
@@ -250,39 +346,12 @@ export async function assignCreateCodes(
       parentColumn = level.code;
       continue;
     }
-    const stagingName = `${table}_code_lvl${n}`;
-    const staging = quoteIdent(stagingName);
-    await conn.query(`--sql
-      CREATE OR REPLACE TEMP TABLE ${staging} AS
-      SELECT ROW_NUMBER() OVER () AS row_id, orig_code, orig_code AS code_val, parent_code,
-        root_code
-      FROM (
-        SELECT DISTINCT ${qCode} AS orig_code, ${parentSql} AS parent_code, ${rootSql} AS root_code
-        FROM ${qTable}
-      ) d
-    `);
-    await assignNewCodes(conn, stagingName, {
-      idColumn: "row_id",
-      parentColumn: "parent_code",
-      sortColumns: ["code_val"],
-      codeColumn: "code_val",
-      fmt,
-      level: n,
-      widthGroupColumn: "root_code",
+    await rankLevel(conn, table, n, level, fmt, {
+      finest: n === finest,
+      parentSql,
+      parentColumn,
+      rootSql,
     });
-    // A raw value MAY repeat across parents; match on parent too so this
-    // never collides with, or drops, the same value/NULL elsewhere.
-    const parentMatch =
-      parentColumn === null
-        ? "TRUE"
-        : `t.${quoteIdent(parentColumn)}::VARCHAR IS NOT DISTINCT FROM s.parent_code`;
-    await conn.query(`--sql
-      UPDATE ${qTable} t
-      SET ${qCode} = s.code_val
-      FROM ${staging} s
-      WHERE t.${qCode} IS NOT DISTINCT FROM s.orig_code AND ${parentMatch}
-    `);
-    await conn.query(`DROP TABLE IF EXISTS ${staging}`);
     parentSql = qCode;
     parentColumn = level.code;
   }

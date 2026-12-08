@@ -105,8 +105,9 @@ prefixed `cw_`) compares two versions of a polygon layer ("Version A" = old,
 - `change` MUST produce a tabular changelog with one row per classified
   pair plus one row per unmatched singleton fid, with columns `code_a`,
   `name_a`, `code_b`, `name_b`, `relationship_class`, `match_method`,
-  `a_in_b` (coverage_a, 3dp), `b_in_a` (coverage_b, 3dp), `similarity`
-  (iou, 3dp), `threshold_match` and `threshold_same` (both `DOUBLE`),
+  `a_in_b` (coverage_a), `b_in_a` (coverage_b), `similarity` (iou), each
+  rounded down to 3 decimals so a value shown at or above a threshold
+  passed it, `threshold_match` and `threshold_same` (both `DOUBLE`),
   `link_by_code`, `link_by_name`, `link_mode`. Rows for a singleton MUST have `NULL` in every column that
   belongs to the side the fid has no counterpart on.
 - `change` MUST produce a spatial overlay layer tagging every Version-B

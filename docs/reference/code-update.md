@@ -115,7 +115,12 @@ parent codes:
 - New numbers MUST start above every code the parent's direct children
   had in OLD at this level, retired codes included, and above every code
   retained this run. No OLD code at the level is ever given to a
-  different unit.
+  different unit. New units under one parent MUST be numbered in the order
+  of `cascadeSortKeys` over NEW's own level column, name column and its
+  numbered siblings, as `code-create` sorts them.
+- `similarity` MUST be the highest IoU among the row's linked pairs, as
+  `change` computes it and rounded down to 3 decimals, and `NULL` on a row
+  with no linked pair (`created`, `removed`).
 - `match_method` MUST be that one pair's own `change`-assigned value
   (`"spatial"` or `"identity"`) for a cluster spanning exactly one old/new
   pair; for a cluster spanning multiple linked pairs (`merge`, `complex`,
@@ -141,7 +146,7 @@ parent codes:
 - `code-update` MUST always write a changelog, even when it would be
   empty, no geometry column: `level`, `old_code`, `old_name`, `new_code`,
   `new_name`, `relationship_class`, `cluster_id`, `match_method`,
-  `code_outcome` (`retained`/`new`/`retired`/`overflow`), `reason`. A
+  `similarity`, `code_outcome` (`retained`/`new`/`retired`/`overflow`), `reason`. A
   `merge` gives N retired rows plus 1 new row; a `complex` cluster gives
   one row per actually-linked old/new pair, never a full N×M
   cross-product; a `removed` code gives one row with `new_code=NULL`; a

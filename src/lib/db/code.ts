@@ -1,4 +1,5 @@
 import type { AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
+import { siblingName } from "./adminColumns";
 
 // Shared hierarchical-code primitive, ported from topo-tools' core.code.
 // A leaf module: no dependency on code-create or code-update.
@@ -145,6 +146,29 @@ export function nextAvailableInteger(
   fmt: CodeFormat,
 ): number {
   return Math.max(0, ...usedIntegers(existingCodes, parentCode, fmt)) + 1;
+}
+
+// `name` and its consecutive numbered siblings present in `columns`.
+export function nameColumns(columns: Iterable<string>, name: string | null): string[] {
+  const present = new Set(columns);
+  if (name === null || !present.has(name)) return [];
+  const found = [name];
+  while (present.has(siblingName(name, found.length))) found.push(siblingName(name, found.length));
+  return found;
+}
+
+// [alias, SQL] sort keys: source code (digit-only by value first), then names.
+// Select them into the table and pass the aliases as assignNewCodes' sortColumns.
+export function cascadeSortKeys(sourceSql: string | null, nameSqls: string[]): [string, string][] {
+  const src = sourceSql ? `(${sourceSql})::VARCHAR` : "NULL::VARCHAR";
+  const digits = `regexp_full_match(${src}, '[0-9]+')`;
+  const value = `coalesce(nullif(ltrim(${src}, '0'), ''), '0')`;
+  return [
+    ["_sort_src_kind", `CASE WHEN ${digits} THEN 0 WHEN ${src} NOTNULL THEN 1 END`],
+    ["_sort_src_len", `CASE WHEN ${digits} THEN length(${value}) END`],
+    ["_sort_src_value", `CASE WHEN ${digits} THEN ${value} ELSE ${src} END`],
+    ...nameSqls.map((sql, i): [string, string] => [`_sort_name${i}`, `(${sql})::VARCHAR`]),
+  ];
 }
 
 export interface AssignNewCodesOptions {

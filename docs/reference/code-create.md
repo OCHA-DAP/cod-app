@@ -40,8 +40,8 @@ shares with `code-update`.
 - Min width MUST be a width list only when it has exactly one entry per
   numbered level, else raise.
 - Every resolved code column MUST be cast to text, with blank values
-  turned into nulls. A non-seeded level `>= 1` with any null source code
-  MUST raise, naming the level and the row count.
+  turned into nulls. Under `embed`, a non-seeded level `>= 1` with any null
+  source code MUST raise, naming the level and the row count.
 - With source codes `copy`, each non-seeded level's source code column
   MUST be copied to its next free numbered sibling (`adm1_pcode1`), placed
   right after it, before any code is assigned. Level 0 gets a sibling only
@@ -54,11 +54,20 @@ shares with `code-update`.
   (or the row's root code column value) on every row, added after level 0's name column (else after level 1's
   columns) when missing. Structural detection MUST NOT add a level 0 column.
 - With source codes `replace` or `copy`, for each level `1..N`,
-  ascending, `code-create` MUST rank that level's distinct source values
-  under their parent level's assigned code (or the root code, for level
-  1), sorted by source value, and overwrite the column with a fresh,
-  sequential, zero-padded code (`assignNewCodes`, see
-  `docs/reference/shared.md`).
+  ascending, `code-create` MUST rank that level's units under their parent
+  level's assigned code (or the root code, for level 1) and overwrite the
+  column with a fresh, sequential, zero-padded code (`assignNewCodes`, see
+  `docs/reference/shared.md`). A unit is one source code under one parent,
+  sorted by the lowest value of each name column. A unit with no source
+  code is one distinct combination of the name column and its consecutive
+  numbered siblings (`adm1_name1`, `adm1_name2`, ...) under one parent.
+- Under `replace` and `copy`, units MUST be sorted by `cascadeSortKeys`:
+  source code first, digit-only codes by numeric value (`2` before `10`)
+  ahead of other codes, which sort as text, then the name column, then
+  each numbered sibling in order, with a missing value last at every step,
+  then the raw source code. A seeded level sorts by its names alone.
+- At the finest level, rows with no source code that share the same names
+  under one parent MUST raise, naming them.
 - With source codes `embed`, each non-seeded level's code MUST be its
   parent's code, then the delimiter, then its own source value. When
   every source code at a level starts with its parent's source code (or

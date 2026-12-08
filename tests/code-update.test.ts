@@ -56,6 +56,7 @@ type Log = {
   relationship_class: string;
   cluster_id: number;
   match_method: string | null;
+  similarity: number | null;
   code_outcome: string;
 };
 const snake = (r: ChangeRow): Log => ({
@@ -67,6 +68,7 @@ const snake = (r: ChangeRow): Log => ({
   relationship_class: r.relationshipClass,
   cluster_id: r.clusterId,
   match_method: r.matchMethod,
+  similarity: r.similarity,
   code_outcome: r.codeOutcome,
 });
 
@@ -370,6 +372,45 @@ test("a split never reuses a retired number", async () => {
     ["AA-01-04", "AA-01-03"],
     ["AA-01-05", "AA-01-03"],
   ]);
+});
+
+test("changelog similarity is each unit's IoU", async () => {
+  const { log } = await allClassesResult();
+  const byClass = Object.fromEntries(log.map((r) => [r.relationship_class, r.similarity]));
+  expect(byClass.unchanged).toBe(1);
+  expect(byClass.modified).toBeGreaterThan(0);
+  expect(byClass.modified).toBeLessThan(0.98);
+  expect(byClass.created).toBeNull();
+  expect(byClass.removed).toBeNull();
+  const merge = where(log, { relationship_class: "merge" });
+  const retired = merge.filter((r) => r.code_outcome === "retired").map((r) => r.similarity!);
+  const fresh = merge.filter((r) => r.code_outcome === "new").map((r) => r.similarity);
+  expect(fresh).toEqual([Math.max(...retired)]);
+  const split = where(log, { relationship_class: "split" });
+  expect(split.every((r) => r.similarity !== null)).toBe(true);
+});
+
+test("new units number by source code, not row order", async () => {
+  const oldRows: Row[] = [
+    { adm1_code: "P1", adm2_code: "P1-01", wkt: square(0, 0) },
+    { adm1_code: "P2", adm2_code: "P2-01", wkt: square(0, 1) },
+    { adm1_code: "P2", adm2_code: "P2-02", wkt: square(1, 1) },
+  ];
+  const old = await codeCreate(oldRows, "AA", "-", "2");
+  const neu: Row[] = [
+    ...oldRows,
+    ...(
+      [
+        [1, "10"],
+        [2, "9"],
+        [3, "2"],
+      ] as const
+    ).map(([x, code]) => ({ adm1_code: "P1", adm2_code: code, wkt: square(x, 0) })),
+  ];
+  await codeUpdate(old.file, neu);
+  const got = await rows<{ c: string }>(`SELECT adm2_code AS c FROM '_export.parquet'
+    ORDER BY ST_YMin(geometry), ST_XMin(geometry)`);
+  expect(got.slice(0, 4).map((r) => r.c)).toEqual(["AA-03-01", "AA-03-04", "AA-03-03", "AA-03-02"]);
 });
 
 test("modified keeps its code without a delimiter", async () => {

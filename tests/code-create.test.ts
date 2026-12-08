@@ -508,16 +508,143 @@ test("an all-blank code column is numbered by name", async () => {
   ]);
 });
 
-test.each(["replace", "copy", "embed"] as const)(
-  "partly missing codes raise (%s)",
+test("embed raises on a missing source code", async () => {
+  const rs = sourceCodedRows();
+  rs[1].adm3_code = "";
+  await expect(codeCreate(rs, "BH", "", "auto", "embed", TEMPLATES)).rejects.toThrow(
+    /1 row\(s\) with no source code/,
+  );
+});
+
+// One adm1 row per [code, name, name1] unit.
+const flatRows = (units: Array<[string | null, string | null, string | null]>): Row[] =>
+  units.map(([code, name, name1], i) => ({
+    adm1_code: code,
+    adm1_name: name,
+    adm1_name1: name1,
+    wkt: strip(i),
+  }));
+const ADM1_NAMES = ["adm1_code", "adm1_name", "adm1_name1"];
+
+test.each(["replace", "copy"] as const)(
+  "units sort by source code then names (%s)",
   async (sourceCodes) => {
-    const rs = sourceCodedRows();
-    rs[1].adm3_code = "";
-    await expect(codeCreate(rs, "BH", "", "auto", sourceCodes, TEMPLATES)).rejects.toThrow(
-      /1 row\(s\) with no source code/,
-    );
+    const units: Array<[string | null, string, string | null]> = [
+      ["10", "Ten", null],
+      [null, "Beta", null],
+      ["a", "Lower", null],
+      ["9", "Nine", null],
+      [null, "Alpha", "y"],
+      ["B7", "Upper", null],
+      ["002", "Two", null],
+      [null, "Alpha", "x"],
+      ["05", "Zed", null],
+      ["5", "Ann", null],
+    ];
+    const { out } = await codeCreate(flatRows(units), "XYZ", ".", "3", sourceCodes, TEMPLATES);
+    expect(fetch(out, ADM1_NAMES, ["adm1_code"])).toEqual([
+      ["XYZ.001", "Two", null],
+      ["XYZ.002", "Ann", null],
+      ["XYZ.003", "Zed", null],
+      ["XYZ.004", "Nine", null],
+      ["XYZ.005", "Ten", null],
+      ["XYZ.006", "Upper", null],
+      ["XYZ.007", "Lower", null],
+      ["XYZ.008", "Alpha", "x"],
+      ["XYZ.009", "Alpha", "y"],
+      ["XYZ.010", "Beta", null],
+    ]);
   },
 );
+
+test("equal sort keys fall back to the raw code", async () => {
+  const units: Array<[string, string, null]> = [
+    ["10", "Same", null],
+    ["010", "Same", null],
+  ];
+  const { out } = await codeCreate(flatRows(units), "XYZ", ".", "3", "copy", TEMPLATES);
+  expect(fetch(out, ["adm1_code", "adm1_code1"])).toEqual([
+    ["XYZ.001", "010"],
+    ["XYZ.002", "10"],
+  ]);
+});
+
+test("a level without any source code numbers by name", async () => {
+  const units: Array<[null, string, null]> = [
+    [null, "Gamma", null],
+    [null, "Alpha", null],
+    [null, "Beta", null],
+  ];
+  const { out } = await codeCreate(flatRows(units), "XYZ", ".", "3", "replace", TEMPLATES);
+  expect(fetch(out, ["adm0_code", "adm1_code", "adm1_name"], ["adm1_code"])).toEqual([
+    ["XYZ", "XYZ.001", "Alpha"],
+    ["XYZ", "XYZ.002", "Beta"],
+    ["XYZ", "XYZ.003", "Gamma"],
+  ]);
+});
+
+test("a shared source code and names stay one unit", async () => {
+  const units: Array<[string, string, null]> = [
+    ["7", "Desert", null],
+    ["7", "Desert", null],
+    ["3", "Town", null],
+  ];
+  const { out } = await codeCreate(flatRows(units), "XYZ", ".", "3", "replace", TEMPLATES);
+  expect(fetch(out, ["adm1_code", "adm1_name"])).toEqual([
+    ["XYZ.001", "Town"],
+    ["XYZ.002", "Desert"],
+    ["XYZ.002", "Desert"],
+  ]);
+});
+
+test("a coded parent with varying names stays one unit", async () => {
+  const rs: Row[] = (
+    [
+      ["North", "1"],
+      ["NORTH", "2"],
+      [null, "3"],
+      ["South", "4"],
+    ] as const
+  ).map(([name1, code2], i) => ({
+    adm1_code: i === 3 ? "02" : "01",
+    adm1_name: name1,
+    adm2_code: code2,
+    adm2_name: `D${code2}`,
+    wkt: strip(i),
+  }));
+  const { out } = await codeCreate(rs, "XYZ", ".", "3", "replace", TEMPLATES);
+  expect(fetch(out, ["adm1_code", "adm2_code"], ["adm2_code"])).toEqual([
+    ["XYZ.001", "XYZ.001.001"],
+    ["XYZ.001", "XYZ.001.002"],
+    ["XYZ.001", "XYZ.001.003"],
+    ["XYZ.002", "XYZ.002.001"],
+  ]);
+});
+
+test("uncoded units differing in any name are no tie", async () => {
+  const units: Array<[string | null, string | null, string | null]> = [
+    [null, "Foo", null],
+    [null, null, "Foo"],
+    ["3", "Town", null],
+  ];
+  const { out } = await codeCreate(flatRows(units), "XYZ", ".", "3", "replace", TEMPLATES);
+  expect(fetch(out, ADM1_NAMES, ["adm1_code"])).toEqual([
+    ["XYZ.001", "Town", null],
+    ["XYZ.002", "Foo", null],
+    ["XYZ.003", null, "Foo"],
+  ]);
+});
+
+test("uncoded units tying on every name raise", async () => {
+  const units: Array<[string | null, string, null]> = [
+    [null, "Dema", null],
+    [null, "Dema", null],
+    ["3", "Town", null],
+  ];
+  await expect(codeCreate(flatRows(units), "XYZ", ".", "3", "replace", TEMPLATES)).rejects.toThrow(
+    /no source code tie on every name/,
+  );
+});
 
 test("integer source codes", async () => {
   const rs = [

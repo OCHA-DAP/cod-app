@@ -51,6 +51,14 @@ gappy, or duplicated across siblings. `code-create`'s `embed` mode is the
 deliberate exception, for government codes that are the identifiers being
 published.
 
+Both tools pass the sort keys from `cascadeSortKeys(sourceSql, nameSqls)`,
+the COD-AB specification's numbering order: a digit-only source code sorts
+by its numeric value (its length without leading zeros, then the digits)
+ahead of any other source code, which sorts as text, and the names break
+ties in column order. Each key is `NULL` where its value is missing, so
+`NULLS LAST` puts a unit with no source code after every coded one under
+the same parent, sorted by its names.
+
 `code-update` passes every OLD code at the level, retired ones included,
 so a number retired in a run is never handed to a different unit in the
 same run (py ADR 0126).

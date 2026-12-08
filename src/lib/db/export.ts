@@ -379,6 +379,7 @@ const SOURCES: Record<ExportSource, SourceConfig> = {
       "relationship_class",
       "cluster_id",
       "match_method",
+      "similarity",
       "code_outcome",
       "reason",
     ],

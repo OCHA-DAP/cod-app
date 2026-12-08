@@ -1,5 +1,13 @@
 import type { AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
-import { assignNewCodes, quoteIdent, rewriteChildCode, type CodeFormat } from "$lib/db/code";
+import {
+  assignNewCodes,
+  cascadeSortKeys,
+  nameColumns,
+  quoteIdent,
+  rewriteChildCode,
+  type CodeFormat,
+} from "$lib/db/code";
+import { roundDown } from "$lib/tools/change/pipeline/classify";
 import type { SideLevels } from "./levels";
 
 const RETAIN_CLASSES = new Set(["unchanged", "renamed"]);
@@ -33,6 +41,7 @@ export interface ChangeRow {
   relationshipClass: string;
   clusterId: number;
   matchMethod: string | null;
+  similarity: number | null;
   codeOutcome: "retained" | "retired" | "new" | "overflow";
   reason: string;
   predecessorCode: string | null;
@@ -94,7 +103,45 @@ interface NewBatchMeta {
   clusterId: number;
   cls: string;
   matchMethod: string | null;
+  similarity: number | null;
   reason?: string;
+}
+
+// The highest IoU among the linked pairs, rounded down, or null.
+function bestSimilarity(
+  pairs: Array<[number, number]>,
+  lookup: Map<string, number>,
+): number | null {
+  const found = pairs.map(([a, b]) => lookup.get(`${a}:${b}`)).filter((v) => v != null);
+  return found.length ? roundDown(Math.max(...found)) : null;
+}
+
+// Adds code_val and the sort cascade from each new unit's NEW row; returns the keys.
+async function addSortKeys(
+  conn: AsyncDuckDBConnection,
+  staging: string,
+  dissolved: string,
+  n: number,
+  side: SideLevels,
+): Promise<string[]> {
+  const desc = (await conn.query(`DESCRIBE ${quoteIdent(dissolved)}`)).toArray() as Array<{
+    column_name: string;
+  }>;
+  const names = nameColumns(
+    desc.map((r) => r.column_name),
+    side.names.get(n) ?? null,
+  );
+  const keys = cascadeSortKeys(
+    `d.${quoteIdent(side.columns.get(n)!)}`,
+    names.map((c) => `d.${quoteIdent(c)}`),
+  );
+  const keyItems = keys.map(([alias, sql]) => `, ${sql} AS ${alias}`).join("");
+  await conn.query(`--sql
+    CREATE OR REPLACE TEMP TABLE ${quoteIdent(staging)} AS
+    SELECT s.*, s.fid_key AS code_val${keyItems}
+    FROM ${quoteIdent(staging)} s LEFT JOIN ${quoteIdent(dissolved)} d ON d.fid = s.b_fid
+  `);
+  return [...keys.map(([alias]) => alias), "fid_key"];
 }
 
 // Clusters whose rewritten code repeats an OLD code or another rewrite.
@@ -160,12 +207,21 @@ export async function assignLevel(
     return code;
   }
 
-  const pairMethodRows = (
-    await conn.query("SELECT a_fid, b_fid, match_method FROM cw_pairs_classified")
-  ).toArray() as Array<{ a_fid: number | bigint; b_fid: number | bigint; match_method: string }>;
+  const pairRows = (
+    await conn.query("SELECT a_fid, b_fid, match_method, iou FROM cw_pairs_classified")
+  ).toArray() as Array<{
+    a_fid: number | bigint;
+    b_fid: number | bigint;
+    match_method: string;
+    iou: number | null;
+  }>;
   const pairMethod = new Map<string, string>();
-  for (const r of pairMethodRows)
-    pairMethod.set(`${Number(r.a_fid)}:${Number(r.b_fid)}`, r.match_method);
+  const pairIou = new Map<string, number>();
+  for (const r of pairRows) {
+    const key = `${Number(r.a_fid)}:${Number(r.b_fid)}`;
+    pairMethod.set(key, r.match_method);
+    if (r.iou !== null) pairIou.set(key, r.iou);
+  }
 
   const bRows = (
     await conn.query("SELECT side, fid, cluster_id, relationship_class FROM cw_polygon_class")
@@ -226,6 +282,7 @@ export async function assignLevel(
         relationshipClass: rel,
         clusterId,
         matchMethod: pairMethod.get(`${aFid}:${bFid}`) ?? null,
+        similarity: bestSimilarity([[aFid, bFid]], pairIou),
         codeOutcome: "retained",
         reason: REASONS[`${rel}:retained`],
         predecessorCode: null,
@@ -245,6 +302,7 @@ export async function assignLevel(
           relationshipClass: rel,
           clusterId,
           matchMethod: null,
+          similarity: null,
           codeOutcome: "retired",
           reason: REASONS["removed:retired"],
           predecessorCode: null,
@@ -268,6 +326,10 @@ export async function assignLevel(
             c.b.map((b): [number, number] => [aFid, b]),
             pairMethod,
           ),
+          similarity: bestSimilarity(
+            c.b.map((b): [number, number] => [aFid, b]),
+            pairIou,
+          ),
           codeOutcome: "retired",
           reason: REASONS[`${rel}:retired`],
           predecessorCode: null,
@@ -288,6 +350,10 @@ export async function assignLevel(
             c.a.map((a): [number, number] => [a, bFid]),
             pairMethod,
           ),
+          similarity: bestSimilarity(
+            c.a.map((a): [number, number] => [a, bFid]),
+            pairIou,
+          ),
         });
       }
       continue;
@@ -305,6 +371,7 @@ export async function assignLevel(
         clusterId,
         cls: rel,
         matchMethod: null,
+        similarity: null,
       });
       continue;
     }
@@ -323,6 +390,7 @@ export async function assignLevel(
         clusterId,
         cls: rel,
         matchMethod: pairMethod.get(`${aFid}:${bFid}`) ?? null,
+        similarity: bestSimilarity([[aFid, bFid]], pairIou),
         reason: collided.has(clusterId) ? COLLIDED_REASON : undefined,
       });
       continue;
@@ -342,6 +410,7 @@ export async function assignLevel(
           clusterId,
           cls: rel,
           matchMethod: pairMethod.get(`${aFid}:${bFid}`) ?? null,
+          similarity: bestSimilarity([[aFid, bFid]], pairIou),
         });
       }
       continue;
@@ -353,16 +422,17 @@ export async function assignLevel(
   if (newBatch.length > 0) {
     const staging = "cu_assign_new";
     await conn.query(
-      `CREATE OR REPLACE TEMP TABLE ${quoteIdent(staging)} (fid_key VARCHAR, code_val VARCHAR, parent_code VARCHAR)`,
+      `CREATE OR REPLACE TEMP TABLE ${quoteIdent(staging)} (fid_key VARCHAR, b_fid BIGINT, parent_code VARCHAR)`,
     );
     const values = newBatch
-      .map(([k, p]) => `(${sqlStr(k)}, ${sqlStr(k)}, ${sqlStr(p)})`)
+      .map(([k, p]) => `(${sqlStr(k)}, ${newBatchMeta.get(k)!.bFid}, ${sqlStr(p)})`)
       .join(", ");
     await conn.query(`INSERT INTO ${quoteIdent(staging)} VALUES ${values}`);
+    const sortColumns = await addSortKeys(conn, staging, `cu_dsl_${n}_b`, n, sideB);
     await assignNewCodes(conn, staging, {
       idColumn: "fid_key",
       parentColumn: "parent_code",
-      sortColumns: ["fid_key"],
+      sortColumns,
       codeColumn: "code_val",
       fmt,
       level: n,
@@ -385,6 +455,7 @@ export async function assignLevel(
         relationshipClass: meta.cls,
         clusterId: meta.clusterId,
         matchMethod: meta.matchMethod,
+        similarity: meta.similarity,
         codeOutcome: "new",
         reason: meta.reason ?? REASONS[`${meta.cls}:new`],
         predecessorCode: meta.predecessor,
