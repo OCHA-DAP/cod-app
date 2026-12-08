@@ -171,7 +171,6 @@ const whitespace = (source: string): string =>
     "name_clean(name)",
   );
 
-// Only bicameral scripts: Georgian, for one, is stored as lower case letters.
 // Length of each all-caps, non-Roman word in `column`.
 const capsLengths = (column: string): string => `list_transform(list_filter(
   regexp_split_to_array(${column}, '[^\\p{L}]+'),
@@ -183,6 +182,7 @@ const hasLongCaps = (caps: string): string =>
   `(list_max(${caps}) >= ${CASE_LONG_WORD} ` +
   `OR len(list_filter(${caps}, lambda n: n >= ${CASE_SHORT_WORD})) >= 2)`;
 
+// Only bicameral scripts: Georgian, for one, is stored as lower case letters.
 function caseOutlier(source: string): string {
   return `--sql
     WITH c AS (

@@ -139,7 +139,6 @@ async function autoDetect(
   return [codeColumns, families, root];
 }
 
-// Dissolves at the finest level, then extracts and classifies its noded boundary network.
 // Swaps (and reverses) a shared row so the left code at its depth sorts first.
 async function canonicalSides(
   conn: AsyncDuckDBConnection,
@@ -240,6 +239,7 @@ export async function orientLeft(
   for (const t of ["tmp1", "tmp2", "tmp3"]) await conn.query(`DROP TABLE "${lines}_${t}"`);
 }
 
+// Dissolves at the finest level, then extracts and classifies its noded boundary network.
 export async function buildBoundaries(
   conn: AsyncDuckDBConnection,
   tableIn: string,
