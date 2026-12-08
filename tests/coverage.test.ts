@@ -13,7 +13,8 @@ import { withDb } from "$lib/db/duckdb.svelte";
 import { hasInvalidEdges, invalidEdgeIssues } from "$lib/db/invalidEdges";
 import { hasNoiseFloorGap } from "$lib/db/coverage";
 import { closeNotches, detectNotches } from "$lib/db/notches";
-import { ready, rows, run, scalar, table } from "./helpers";
+import { loadFixture, ready, rows, run, scalar, table } from "./helpers";
+import sxmMafNotchUrl from "./fixtures/sxm_maf_notch.parquet?url";
 
 let conn: Awaited<ReturnType<typeof ready>>;
 beforeAll(async () => {
@@ -773,6 +774,19 @@ describe("notches", () => {
     expect(overlap).toBeCloseTo(0, 12);
   });
 
+  test("closeNotches survives slivers that pinch on their own edge", async () => {
+    await loadFixture(sxmMafNotchUrl, "sxm_maf_notch.parquet");
+    await run(`CREATE OR REPLACE TABLE units AS
+      SELECT row_number() OVER (ORDER BY a.adm0_id DESC) AS fid, g.geom
+      FROM layer_01 g JOIN layer_attr a USING (fid) ORDER BY fid`);
+    expect(await closeNotches(conn, "units")).toBe(1);
+    expect(await detectNotches(conn, "units", "after")).toBe(0);
+    expect(
+      await rows(`SELECT bool_and(ST_IsValid(geom)) AS valid,
+        bool_and(ST_GeometryType(geom) IN ('POLYGON', 'MULTIPOLYGON')) AS polygonal FROM units`),
+    ).toEqual([{ valid: true, polygonal: true }]);
+  });
+
   test("closeNotches keeps only polygons", async () => {
     const SPUR_A: [number, number][] = [
       [98.0083609620001, 23.47019279700004],
@@ -854,8 +868,16 @@ describe("overlaps", () => {
   // GEOS calls these interiors intersecting, yet their intersection has no polygon.
   test("checkNoOverlaps ignores an empty intersection", async () => {
     await groups([
-      [1, "a", "POLYGON((1.5741966 9.1399968, 1.5629185 9.1723015, 1.5825720526271088 9.1289799834375, 1.5741966 9.1399968))"],
-      [2, "b", "POLYGON((1.598633 9.1078539, 1.5214677 9.1953353, 1.5741966 9.1399968, 1.598633 9.1078539))"],
+      [
+        1,
+        "a",
+        "POLYGON((1.5741966 9.1399968, 1.5629185 9.1723015, 1.5825720526271088 9.1289799834375, 1.5741966 9.1399968))",
+      ],
+      [
+        2,
+        "b",
+        "POLYGON((1.598633 9.1078539, 1.5214677 9.1953353, 1.5741966 9.1399968, 1.598633 9.1078539))",
+      ],
     ]);
     await checkNoOverlaps(conn, "synth");
   });
@@ -996,21 +1018,29 @@ describe("sliver gaps", () => {
 
   test("a compact hole is kept", async () => {
     await geomTable("synth", [
-      [1, "POLYGON((0 0, 3 0, 3 3, 0 3, 0 0), (1.49 1.49, 1.51 1.49, 1.51 1.51, 1.49 1.51, 1.49 1.49))"],
+      [
+        1,
+        "POLYGON((0 0, 3 0, 3 3, 0 3, 0 0), (1.49 1.49, 1.51 1.49, 1.51 1.51, 1.49 1.51, 1.49 1.49))",
+      ],
     ]);
     expect(await mergeSliverGaps(conn, "synth", "iss")).toBe(0);
     expect(await scalar("SELECT count(*) FROM iss")).toBe(0);
   });
 
-  test.each([true, false])("coverage clean merges slivers unless disabled (%s)", async (mergeSlivers) => {
-    await geomTable("synth", [
-      [1, LEFT],
-      [2, RIGHT_NEEDLE],
-    ]);
-    await buildCoverageClean(conn, "synth", "out", { microIssuesTable: "iss", mergeSlivers });
-    expect(await hasAnyHole(conn, "out")).toBe(!mergeSlivers);
-    expect(await rows("SELECT kind FROM iss")).toEqual(mergeSlivers ? [{ kind: "sliver-gap" }] : []);
-  });
+  test.each([true, false])(
+    "coverage clean merges slivers unless disabled (%s)",
+    async (mergeSlivers) => {
+      await geomTable("synth", [
+        [1, LEFT],
+        [2, RIGHT_NEEDLE],
+      ]);
+      await buildCoverageClean(conn, "synth", "out", { microIssuesTable: "iss", mergeSlivers });
+      expect(await hasAnyHole(conn, "out")).toBe(!mergeSlivers);
+      expect(await rows("SELECT kind FROM iss")).toEqual(
+        mergeSlivers ? [{ kind: "sliver-gap" }] : [],
+      );
+    },
+  );
 
   test.each([
     // A held row filling the hole leaves no gap to merge.
@@ -1038,7 +1068,10 @@ describe("sliver gaps", () => {
       await geomTable("synth", rs);
       await coverageCleanRows(conn, "synth", "fid != 2", "iss");
       expect(await scalar("SELECT count(*) FROM iss WHERE kind = 'sliver-gap'")).toBe(slivers);
-      expect(await scalar<number>("SELECT ST_Area(geom) FROM synth WHERE fid = 2")).toBeCloseTo(heldArea, 9);
+      expect(await scalar<number>("SELECT ST_Area(geom) FROM synth WHERE fid = 2")).toBeCloseTo(
+        heldArea,
+        9,
+      );
     },
   );
 });
