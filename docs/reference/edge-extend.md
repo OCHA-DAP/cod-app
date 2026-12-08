@@ -38,8 +38,9 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention, and
   file's own median real-segment length.
 - A single real segment MUST NOT contribute more than a fixed cap's worth
   of interpolated points, independent of the resolved spacing.
-- Points on each line MUST start at a stable per-line offset of up to one
-  spacing, so the same input always gives the same points.
+- Points on each line MUST start at a per-line offset of up to one spacing,
+  derived from the normalized line alone, so the same geometry gives the
+  same points in any row order or ring direction.
 - Generated points MUST NOT lie on x = ±180 or y = ±90: those edges are map
   cuts, not borders.
 - Generated points MUST exclude a buffered zone around every shared

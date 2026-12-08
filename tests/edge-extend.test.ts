@@ -202,6 +202,33 @@ test("points skip map-cut edges", async () => {
   ).toEqual([{ cut: 0, any: true }]);
 });
 
+test("points ignore row order and ring direction", async () => {
+  const cells: string[] = [];
+  for (let x = 0; x < 6; x += 2)
+    for (let y = 0; y < 6; y += 2)
+      cells.push(
+        `POLYGON((${x} ${y}, ${x + 1} ${y}, ${x + 1.2} ${y + 1}, ${x} ${y + 1.1}, ${x} ${y}))`,
+      );
+  const coords = [];
+  for (const [wkts, geom] of [
+    [cells, "ST_GeomFromText(w)"],
+    [[...cells].reverse(), "ST_Reverse(ST_GeomFromText(w))"],
+  ] as const) {
+    await layer(
+      `SELECT id, ${geom} AS geom FROM (VALUES ${wkts
+        .map((w, i) => `(${i}, '${w}')`)
+        .join(", ")}) AS t(id, w)`,
+    );
+    await stageCleanInput(conn, true, true);
+    await stageLines(conn);
+    await buildSegments(conn);
+    await stagePoints(conn, 0.05);
+    coords.push(await rows("SELECT ST_X(geom) AS x, ST_Y(geom) AS y FROM layer_03b ORDER BY 1, 2"));
+  }
+  expect(coords[0].length).toBeGreaterThan(0);
+  expect(coords[1]).toEqual(coords[0]);
+});
+
 // fid 1 has an exclave inside fid 2's cell; fid 3 has no cell.
 const MERGE_ORIGINALS: [number, string][] = [
   [1, "MULTIPOLYGON(((0 0, 1 0, 1 1, 0 1, 0 0)), ((2.2 0.2, 2.6 0.2, 2.6 0.6, 2.2 0.6, 2.2 0.2)))"],
@@ -285,9 +312,11 @@ async function cellTables(cells: [number, string][]) {
   await run(`CREATE OR REPLACE TABLE layer_04_tmp0 AS SELECT * FROM (VALUES
     (1, 1, ST_Point(0.5, 0.5)), (2, 2, ST_Point(1.5, 0.5)),
     (3, 3, ST_Point(1.5, 0.5))) v(point_id, fid, geom)`);
-  await run(`CREATE OR REPLACE TABLE layer_04_tmp1 AS SELECT * FROM (VALUES ${cells
-    .map(([i, w]) => `(${i}, ST_GeomFromText('${w}'))`)
-    .join(", ")}) v(cell_id, geom)`);
+  await run(
+    `CREATE OR REPLACE TABLE layer_04_tmp1 AS SELECT * FROM (VALUES ${cells
+      .map(([i, w]) => `(${i}, ST_GeomFromText('${w}'))`)
+      .join(", ")}) v(cell_id, geom)`,
+  );
   await run(`CREATE OR REPLACE TABLE layer_04_tmp2 AS
     SELECT a.point_id, a.fid, b.cell_id, b.geom, ST_Contains(b.geom, a.geom) AS inside
     FROM layer_04_tmp0 a JOIN layer_04_tmp1 b ON ST_Intersects(a.geom, b.geom)`);
