@@ -122,7 +122,7 @@ def run(tmp: Path) -> None:
     con.execute(f"""
         CREATE TABLE ab AS
         SELECT Location AS iso3, "Admin Level"::INT AS lvl, "P-Code" AS pcode,
-               "Parent P-Code" AS parent
+               "Parent P-Code" AS parent, "Legacy P-Code" AS legacy
         FROM {read_csv(tmp / "global_pcodes.csv")}
         WHERE Location IN (SELECT iso3 FROM gis)
     """)
@@ -211,7 +211,8 @@ def run(tmp: Path) -> None:
             matched AS (
                 SELECT p.iso3, p.lvl AS level, count(*) AS matched
                 FROM (SELECT DISTINCT iso3, lvl, pcode FROM ps WHERE pcode IS NOT NULL) p
-                JOIN ab USING (iso3, lvl, pcode)
+                -- COD-PS keeps the source P-codes, which global-pcodes holds as Legacy P-Code.
+                JOIN ab ON ab.iso3 = p.iso3 AND ab.lvl = p.lvl AND ab.legacy = p.pcode
                 GROUP BY 1, 2
             )
             SELECT iso3, level, a.units AS ab_units, a.parent_share AS ab_share,
