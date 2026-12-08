@@ -117,7 +117,7 @@ CONSTANT = ["version", "updated", "valid_from", "valid_to", *LANG]
 def any_name(i: int, n: int) -> str:
     """SQL of the first adm1 to adm{n} name{i}, NULL at level 0."""
     cols = [f"adm{k}_name{i}" for k in range(1, n + 1)]
-    return f"coalesce({', '.join(cols)})" if cols else "NULL"
+    return f"coalesce({', '.join(cols)})" if cols else "NULL::VARCHAR"
 
 
 def units_sql(work: Path, n: int) -> str:
@@ -128,7 +128,7 @@ def units_sql(work: Path, n: int) -> str:
     cols = ", ".join(level_cols(0))
     return f"""(
         SELECT {cols}, any_value(lang) FILTER (src_lvl IS NOT NULL) AS lang,
-            NULL AS lang1, NULL AS lang2, NULL AS lang3, min(src_lvl) AS src_lvl,
+            NULL::VARCHAR AS lang1, NULL::VARCHAR AS lang2, NULL::VARCHAR AS lang3, min(src_lvl) AS src_lvl,
             ST_Union_Agg(geometry) AS geometry
         FROM read_parquet('{work}/admin1.parquet') GROUP BY {cols}
     )"""

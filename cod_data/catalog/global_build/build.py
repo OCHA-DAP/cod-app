@@ -31,7 +31,7 @@ from cod_data.catalog.common import (
     path_of,
 )
 from cod_data.catalog.digest import row_digests
-from cod_data.catalog.global_build.adm0 import write_parents
+from cod_data.catalog.global_build.adm0 import cut_sql, write_parents
 from cod_data.catalog.global_build.config import (
     ADM0,
     ADM0_LAYERS,
@@ -713,16 +713,82 @@ def _build(
     return iso3, time.perf_counter() - t0, lvl
 
 
+def _add_back(con: duckdb.DuckDBPyConnection, work: Path) -> Path:
+    """filled.parquet with the source units edge_mosaic dropped that touch no other ADM0 or ADM0_CUT unit,
+    in their source geometry less their own ADM0; filled.parquet itself when there are none."""
+    filled, original = work / "filled.parquet", work / "source_original.parquet"
+    if not original.exists():
+        return filled
+    lvl = con.execute(f"SELECT max(src_lvl) FROM '{filled}'").fetchall()[0][0]
+    keys = con.execute(f"SELECT DISTINCT {MATCH_KEY} FROM '{filled}'").fetchall()
+    if lvl is None or len(keys) != 1:
+        return filled
+    deeper = ", ".join(
+        f"adm{lvl}_{c} AS adm{n}_{c}"
+        for n in range(lvl + 1, MAX_LVL + 1)
+        for c in LEVEL_COLS
+    )
+    con.execute(f"""
+        CREATE OR REPLACE TEMP TABLE dropped AS
+        SELECT adm{lvl}_pcode AS pcode, ST_Union_Agg(geometry) AS geometry
+        FROM '{original}'
+        WHERE adm{lvl}_pcode NOT IN (SELECT adm{lvl}_pcode FROM '{filled}')
+        GROUP BY 1;
+        CREATE OR REPLACE TEMP TABLE others AS
+        SELECT geometry, ST_XMin(geometry) AS x0, ST_YMin(geometry) AS y0,
+            ST_XMax(geometry) AS x1, ST_YMax(geometry) AS y1
+        FROM ({cut_sql(work.name.upper())} UNION ALL
+            SELECT geometry FROM '{work.parent.parent / "parents.parquet"}'
+            WHERE adm0_pcode <> '{work.name.upper()}');
+        CREATE OR REPLACE TEMP TABLE back AS
+        WITH d AS (
+            SELECT pcode, geometry, ST_XMin(geometry) AS x0, ST_YMin(geometry) AS y0,
+                ST_XMax(geometry) AS x1, ST_YMax(geometry) AS y1
+            FROM dropped
+        )
+        SELECT d.pcode, ST_Difference(d.geometry,
+            (SELECT ST_Union_Agg(geometry) FROM '{work / "parent.parquet"}')) AS geometry
+        FROM d
+        WHERE NOT EXISTS (
+            SELECT 1 FROM others o
+            WHERE o.x0 <= d.x1 AND o.x1 >= d.x0 AND o.y0 <= d.y1 AND o.y1 >= d.y0
+              AND ST_Intersects(o.geometry, d.geometry)
+        );
+    """)
+    if not con.execute(
+        "SELECT count(*) FROM back WHERE NOT ST_IsEmpty(geometry)"
+    ).fetchall()[0][0]:
+        return filled
+    out = work / "coverage.parquet"
+    write_geoparquet(
+        con,
+        f"""SELECT * FROM '{filled}' UNION ALL BY NAME
+        SELECT o.*{", " + deeper if deeper else ""},
+            '{keys[0][0]}' AS {MATCH_KEY}, s.src_lvl, s.src_lvl AS adm_lvl, b.geometry
+        FROM (SELECT * EXCLUDE (geometry) FROM '{work / "source_original.parquet"}'
+              QUALIFY row_number() OVER (PARTITION BY adm{lvl}_pcode) = 1) o
+        JOIN back b ON b.pcode = o.adm{lvl}_pcode AND NOT ST_IsEmpty(b.geometry)
+        JOIN (SELECT adm{lvl}_pcode, any_value(src_lvl) AS src_lvl FROM '{work / "coded.parquet"}'
+              GROUP BY 1) s USING (adm{lvl}_pcode)""",
+        out,
+    )
+    return out
+
+
 def package_location(work: Path) -> None:
-    """Write admin1 to admin4, points and lines from the filled coverage, or the ADM0 alone."""
+    """Write admin1 to admin4, points and lines from the filled coverage (with the dropped source
+    units add-back keeps), or the ADM0 alone."""
     filled = work / "filled.parquet"
     if not filled.exists():
         con = connect(threads=THREADS)
         _copy_adm0(con, work / "parent.parquet", work)
         con.close()
         return
+    con = connect(threads=THREADS)
+    coverage = _add_back(con, work)
+    con.close()
     package(
-        filled,
+        coverage,
         work / "{x}.parquet",
         name_field=NAME_FIELD,
         code_field=CODE_FIELD,

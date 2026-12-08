@@ -109,6 +109,10 @@ ADM0_SPLIT = {
 ADM0_BUNDLES = Path(__file__).with_name("adm0_bundles.csv")
 # The ADM0 layer the build defaults to, the catalog publishes and the explorer takes names from.
 ADM0 = "gaul"
+# UN map 2019 boundary lines (BNDL), kept local and out of git.
+UNMAP_BNDL = Path("data/unmap/bndl_2019.parquet")
+# Smallest source unit (m²) conform keeps.
+MIN_AREA = 10
 # topo_clean maximum_gap_width (degrees) per iso3, for sources' needle gaps above the default fill.
 GAP_WIDTH = {"BRA": "1e-7"}
 # iso3s whose source fills name1 at every level but leaves name blank below adm1.

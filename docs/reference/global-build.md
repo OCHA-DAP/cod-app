@@ -33,8 +33,12 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
 - The ADM0 parts that `ADM0_CUT` lists MUST be left out before
   edge-matching: each part with more than half its area inside the listed
   source units.
+- After `ADM0_CUT`, the area of the source units that `ADM0_GIVE` lists
+  that lies in other ADM0 units MUST move to the largest unit of the listed
+  iso3. Both sides MUST take the one intersection, so the new edge is shared
+  exactly.
 - The build MUST apply the rows of `adm0_fixes.csv` whose `layer` is the
-  ADM0 layer, after `ADM0_CUT`: a row with a point acts on the one part of
+  ADM0 layer, after `ADM0_GIVE`: a row with a point acts on the one part of
   its `iso3` that contains the point, a row without one on the whole
   `iso3`. A part found by a point MUST move to the largest unit of
   `to_iso3`, taking its name and id, and a whole `iso3` MUST move as its
@@ -72,6 +76,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   MUST be named from the source's ADM0 name column where it has one (WFP),
   else after the ADM0 layer's location.
 - Units with no name MUST be kept, and counted in the run report.
+- Deepest-level units under `MIN_AREA` m² MUST be dropped before coding, so
+  the codes of the units kept run without gaps.
 - A location's depth MUST be its deepest level with more units than the
   level above and at least 99% of level 1's area (`FULL_COVER`), counting
   only units that aren't filler, and below it each next level that
@@ -173,6 +179,12 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   `level` 0, and a unit wholly outside the ADM0
   layer MUST be dropped and listed as `clip-empty` in the location's
   `mosaic_issues.parquet`.
+- The package step MUST add back each deepest-level unit of
+  `source_original.parquet` that edge-matching dropped and that intersects
+  no other ADM0 unit and no `ADM0_CUT` unit, in its source geometry less its
+  own ADM0, with its source fields copied down to admin 4. A location's
+  admin 0 MUST then reach past the ADM0 layer where that layer lacks land
+  the source has. `--repackage` MUST apply it.
 
 ## Codes
 
@@ -272,7 +284,22 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   `adm0_lines` (the outer boundary, `adm_lvl` 0) for each merged location to
   `catalog/iso3/<iso3>/`, polygons cut from the merged layer by
   `adm0_pcode` and points and lines from the location's build, and MUST
-  remove the folder of a location the merge no longer has. Each disputed
+  remove the folder of a location the merge no longer has. `adm0_points`
+  MUST hold only the location's own units, without bundled disputed areas.
+- Each `adm0_lines` piece MUST carry the ADM0 unit across it as `b_*`,
+  where it lies within 1e-8 degrees of that unit's edge, and the UN map
+  2019 BNDL boundary type (`UNMAP_BNDL`, local and gitignored) as
+  `line_code` and its label as `line_type`, where it lies within 1e-6
+  degrees of a UN line other than coastline. A piece with no neighbour
+  MUST be 0 "Coastline". A piece with a neighbour and no UN line MUST take
+  the type of the pieces it touches with the same neighbour when they share
+  one, repeated until no piece changes, and a piece under 3e-6 degrees long
+  the type of the longest piece it touches. A piece still without a type
+  MUST take its neighbour pair's type when all typed pieces of that pair
+  share one. Staging MUST list pieces left without a type in
+  `tmp/global/<adm0>/line_review.csv` and MUST raise when `UNMAP_BNDL` is
+  missing. A change to `UNMAP_BNDL` or to the typing code MUST restage
+  every location. Each disputed
   area that `adm0_bundles.csv` bundles with the location MUST be in its
   layers too, as its own ADM0 units, and named in its description. A
   change to a bundled area's build or name, or to `adm0_bundles.csv`, MUST

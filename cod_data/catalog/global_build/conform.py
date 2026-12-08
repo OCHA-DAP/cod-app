@@ -13,6 +13,7 @@ from cod_data.catalog.global_build.config import (
     FULL_COVER,
     MATCH,
     MERGE,
+    MIN_AREA,
     PARENT,
     PRIMARY_NAME1,
     REMAINDER,
@@ -435,12 +436,13 @@ def stage_sql(
     of every level below skip. Source level n becomes adm{n - skip}, sorted by adm{n}_pcode.
     """
     ctes = []
+    # Units smaller than MIN_AREA m² are digitising artifacts, dropped before coding.
+    small = f"HAVING ST_Area_Spheroid(ST_Union_Agg(r.geometry)) >= {MIN_AREA}"
     for n in range(skip + 1, lvl + 1):
-        geom = "ST_Union_Agg(geometry)" if n == lvl else "NULL::GEOMETRY"
+        geom = "ST_Union_Agg(r.geometry)" if n == lvl else "NULL::GEOMETRY"
         attrs = ", ".join(
-            f"any_value({c}) AS {c}"
+            f"any_value(r.{c}) AS {c}"
             for c in (
-                "parent",
                 "name",
                 "name1",
                 "name2",
@@ -456,11 +458,27 @@ def stage_sql(
                 "copy",
             )
         )
-        ctes.append(
-            f"u{n} AS (SELECT id, {attrs}, count(DISTINCT parent) AS parents, "
-            "CASE WHEN count(*) OVER () > 1 THEN nullif(trim(any_value(part)), '') END AS part, "
-            f"{geom} AS geometry FROM ({units(source, n, iso3)}) GROUP BY id)"
+        up, src = (
+            (
+                f"coalesce(m{n - 1}.cid, r.parent)",
+                f"r{n} r LEFT JOIN m{n - 1} ON r.parent = m{n - 1}.id",
+            )
+            if n > skip + 1
+            else ("r.parent", f"r{n} r")
         )
+        # One unit served as several features (same parent, name and srcid) becomes one.
+        ctes += [
+            f"r{n} AS ({units(source, n, iso3)})",
+            f"""m{n} AS (SELECT id, p, CASE WHEN srcid IS NULL THEN id
+                ELSE min(id) OVER (PARTITION BY p, name, srcid) END AS cid
+                FROM (SELECT r.id, any_value(r.name) AS name, any_value(r.srcid) AS srcid,
+                    any_value({up}) AS p FROM {src} GROUP BY r.id))""",
+            f"""u{n} AS (SELECT m.cid AS id, any_value(m.p) AS parent, {attrs},
+                count(DISTINCT m.p) AS parents,
+                CASE WHEN count(*) OVER () > 1 THEN nullif(trim(any_value(r.part)), '') END AS part,
+                {geom} AS geometry FROM r{n} r JOIN m{n} m USING (id) GROUP BY m.cid
+                {small if n == lvl else ""})""",
+        ]
     joins = " ".join(
         f"LEFT JOIN u{n} ON u{n + 1}.parent = u{n}.id" for n in range(lvl - 1, skip, -1)
     )

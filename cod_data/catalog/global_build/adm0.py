@@ -19,6 +19,9 @@ from cod_data.shared.geoparquet import write_geoparquet
 # ADM0 parts per iso3 left out: those mostly inside these (source, level, unit ids) units.
 # VNM: VNM.016.040 and VNM.023.027, GAUL 2025 admin 2 units 148141 and 147975.
 ADM0_CUT = {"VNM": (("fao", 2, ("148141", "147975")),)}
+# Area of these (source, level, unit ids) units inside other ADM0 units, moved to the iso3.
+# PRY: Nanawa district (INE PY1505), which GAUL and UN Geodata draw in ARG.
+ADM0_GIVE = {"PRY": (("ocha", 2, ("PY1505",)),)}
 # Parts moved to to_iso3 or dropped (empty), each found by a point inside it; no point means the whole iso3.
 ADM0_FIXES = Path(__file__).with_name("adm0_fixes.csv")
 
@@ -47,11 +50,7 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
     if shared:
         raise ValueError(f"{layer}: rows sharing an iso3 and unit id: {shared}")
     for iso3_, cuts in ADM0_CUT.items():
-        units = " UNION ALL ".join(
-            f"SELECT geometry FROM {conform.layer(source, n, iso3_)} "
-            f"WHERE {conform.COLUMNS[source].id.format(n=n)}::VARCHAR IN ({', '.join(f"'{i}'" for i in ids)})"
-            for source, n, ids in cuts
-        )
+        units = _units_sql(cuts, iso3_)
         con.execute(f"""
             CREATE OR REPLACE TEMP TABLE cut AS SELECT ST_Union_Agg(geometry) AS geometry FROM ({units});
             CREATE OR REPLACE TEMP TABLE kept AS
@@ -60,6 +59,21 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
             WHERE ST_Area(ST_Intersection(g, cut.geometry)) <= ST_Area(g) / 2;
             DELETE FROM adm0 WHERE iso3 = '{iso3_}';
             INSERT INTO adm0 SELECT * FROM kept;
+        """)
+    for iso3_, gives in ADM0_GIVE.items():
+        con.execute(f"""
+            CREATE OR REPLACE TEMP TABLE give AS
+            SELECT ST_Union_Agg(geometry) AS geometry FROM ({_units_sql(gives, iso3_)});
+            CREATE OR REPLACE TEMP TABLE taken AS
+            SELECT a.rowid AS rid, ST_Intersection(a.geometry, g.geometry) AS geometry
+            FROM adm0 a, give g WHERE a.iso3 <> '{iso3_}' AND ST_Intersects(a.geometry, g.geometry);
+            -- Both sides take the one intersection, so the new seam is shared exactly.
+            UPDATE adm0 SET geometry = ST_Difference(adm0.geometry, t.geometry)
+            FROM taken t WHERE adm0.rowid = t.rid;
+            UPDATE adm0 SET geometry = ST_Union(geometry, (SELECT ST_Union_Agg(geometry) FROM taken))
+            WHERE iso3 = '{iso3_}' AND area = (SELECT max(area) FROM adm0 WHERE iso3 = '{iso3_}')
+              AND EXISTS (SELECT 1 FROM taken);
+            UPDATE adm0 SET area = ST_Area(geometry);
         """)
     apply_fixes(con, layer)
     con.execute(f"""
@@ -87,6 +101,25 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
         SELECT a.iso3, a.srcid, n.name, a.area, a.geometry
         FROM adm0 a JOIN named n ON n.iso3 = a.iso3 AND n.srcid IS NOT DISTINCT FROM a.srcid
     """)
+
+
+def cut_sql(iso3: str) -> str:
+    """SQL of the geometry of iso3's ADM0_CUT units; no rows when it has none."""
+    cuts = ADM0_CUT.get(iso3)
+    return (
+        _units_sql(cuts, iso3)
+        if cuts
+        else "SELECT NULL::GEOMETRY AS geometry WHERE false"
+    )
+
+
+def _units_sql(units: tuple, iso3: str) -> str:
+    """SQL of the geometry of iso3's (source, level, unit ids) source units."""
+    return " UNION ALL ".join(
+        f"SELECT geometry FROM {conform.layer(source, n, iso3)} "
+        f"WHERE {conform.COLUMNS[source].id.format(n=n)}::VARCHAR IN ({', '.join(f"'{i}'" for i in ids)})"
+        for source, n, ids in units
+    )
 
 
 def apply_fixes(con: duckdb.DuckDBPyConnection, layer: str) -> None:
