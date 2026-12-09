@@ -1,0 +1,16 @@
+authority: Local Government Engineering Department (LGED)
+producer: Local Government Engineering Department (LGED)
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: null
+url: https://gis.lged.gov.bd/Map/Public/published-map
+valid_from: 2026-12-09
+langs: [en]
+fetch: file
+layer: "https://gis.lged.gov.bd/GeoServerGateway/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=lged:up_boundary&outputFormat=application/json&srsName=EPSG:4326"
+levels:
+  1: {code: "left(CASE WHEN bbs = '0' AND upazila = 'KARNAFULI' THEN '201539' ELSE bbs END, 2)", name: div}
+  2: {code: "left(CASE WHEN bbs = '0' AND upazila = 'KARNAFULI' THEN '201539' ELSE bbs END, 4)", name: dist}
+  3: {code: "CASE WHEN bbs = '0' AND upazila = 'KARNAFULI' THEN '201539' ELSE bbs END", name: upazila}
