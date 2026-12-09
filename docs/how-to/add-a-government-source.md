@@ -93,6 +93,7 @@ a unit in an overlap has no land in that layer.
 `fetch: arcgis` reads ArcGIS map and feature services. `fetch: file` reads a
 shapefile, GeoPackage, GeoJSON or FileGDB by URL, bare or in a zip or RAR
 archive. Add `#<layer name>` after the URL when the file holds several layers.
+`fetch: datagovsg` reads a data.gov.sg dataset, with its page URL as `layer`.
 `where` is ArcGIS SQL run by the server for ArcGIS layers, fetched by `arcgis`
 or `browser`, and DuckDB SQL for files, fetched by `file` or `browser`.
 `exclude: [Shape_Area, Km2]` leaves those columns out of every ArcGIS layer

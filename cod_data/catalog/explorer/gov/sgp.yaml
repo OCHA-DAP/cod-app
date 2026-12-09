@@ -1,0 +1,16 @@
+authority: Urban Redevelopment Authority (URA)
+producer: Urban Redevelopment Authority (URA)
+host: government
+endorsement: null
+licence: Singapore Open Data Licence
+licence_url: https://data.gov.sg/open-data-licence
+notice: null
+url: https://data.gov.sg/datasets/d_8594ae9ff96d0c708bc2af633048edfb/view
+valid_from: 2019-12-23
+langs: [en]
+fetch: datagovsg
+layer: https://data.gov.sg/datasets/d_8594ae9ff96d0c708bc2af633048edfb/view
+levels:
+  1: {code: REGION_C, name: REGION_N}
+  2: {code: PLN_AREA_C, name: PLN_AREA_N}
+  3: {code: SUBZONE_C, name: SUBZONE_N}
