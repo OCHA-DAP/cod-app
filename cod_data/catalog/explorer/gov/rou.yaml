@@ -1,0 +1,17 @@
+authority: Agenția Națională de Cadastru și Publicitate Imobiliară (ANCPI)
+producer: Agenția Națională de Cadastru și Publicitate Imobiliară (ANCPI)
+host: government
+endorsement: null
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+notice: null
+url: https://data.gov.ro/dataset/unitati-administrativ-teritoriale-07-03-2024
+valid_from: 2024-02-19
+langs: [ro]
+fetch: file
+layer: https://data.gov.ro/dataset/37639a5a-64d0-4682-b8ab-f7188a28ae8e/resource/7169c5ce-6a88-4fdf-8b78-03069bc09510/download/unitate_administrativa_uat.zip
+levels:
+  1:
+    code: "split_part(localId, '.', 2)"
+    names: {layer: https://data.gov.ro/dataset/37639a5a-64d0-4682-b8ab-f7188a28ae8e/resource/d94e8e1a-297a-4061-ba09-85eff048a35f/download/unitate_administrativa_judet.zip, name: name}
+  2: {code: natCode, name: name, type: natLevName}
