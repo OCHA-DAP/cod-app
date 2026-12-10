@@ -1,0 +1,15 @@
+authority: Azərbaycan Respublikasının Ekologiya və Təbii Sərvətlər Nazirliyi (Ministry of Ecology and Natural Resources)
+producer: Azərbaycan Respublikasının Ekologiya və Təbii Sərvətlər Nazirliyi (Ministry of Ecology and Natural Resources)
+host: government
+endorsement: null
+licence: Creative Commons Attribution
+licence_url: http://www.opendefinition.org/licenses/cc-by
+notice: null
+url: https://opendata.az/@azerbaycan-respublikasinin-ekologiya-ve-tebii-servetler-nazirliyi/azerbaycanin-rayonlari
+valid_from: 2025-07-22
+langs: [az, en]
+fetch: file
+layer: https://admin.opendata.az/dataset/63ad644e-1d3d-4781-a107-be471c84c9cb/resource/dd1042ee-56b4-47a0-972c-fe1e68c24d6d/download/azrbaycan_rayonlar.geojson
+# Baku is served as its city raions; Nasimi has no ID, so its code is its name.
+levels:
+  1: {code: "coalesce(CAST(ID AS VARCHAR), Name_AZ)", name: Name_AZ, name1: Name}
