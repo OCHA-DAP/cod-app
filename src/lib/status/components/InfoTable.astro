@@ -28,6 +28,7 @@ const yearTicks = Array.from(
   { length: Math.floor(year.hi / step) - Math.ceil(year.lo / step) + 1 },
   (_, i) => (Math.ceil(year.lo / step) + i) * step,
 );
+const yearPos = (v: number) => `${((v - year.lo) / (year.hi - year.lo)) * 100}%`;
 
 interface Cell {
   level: number;
@@ -113,7 +114,14 @@ function track(r: InfoRow, kind: "ab" | "ps"): Cell[] {
               <Term term="ps-levels">COD-PS levels</Term>
             </th>
             <th>
-              <Term term="reference-year">Reference year</Term>
+              <span class="refyear-label">
+                <Term term="reference-year">Reference year</Term>
+              </span>
+              <span class="axis" aria-hidden="true">
+                {yearTicks.map((t) => (
+                  <span style={`left: ${yearPos(t)}`}>{t}</span>
+                ))}
+              </span>
             </th>
           </tr>
         </thead>
@@ -220,6 +228,29 @@ function track(r: InfoRow, kind: "ab" | "ps"): Cell[] {
   td {
     padding-top: 0.3rem;
     padding-bottom: 0.3rem;
+  }
+
+  /* The sticky th is the containing block, so the axis sits on the heading's line. */
+  .axis {
+    position: absolute;
+    inset: 50% 0.6rem auto;
+    height: 12px;
+    transform: translateY(-50%);
+    font-size: 10px;
+    font-weight: 400;
+    color: var(--cd-grey--600);
+  }
+
+  .axis span {
+    position: absolute;
+    transform: translateX(-50%);
+  }
+
+  .refyear-label {
+    position: relative;
+    z-index: 1;
+    padding-right: 0.4rem;
+    background: inherit;
   }
 
   .chart :global(.tooltip-body) {
