@@ -178,7 +178,7 @@ SVK,Slovakia,Eastern Europe,eurogeographics,,,,,,,
 UKR,Ukraine,Eastern Europe,eurogeographics,,,,,,,
 ALA,Åland Islands,Northern Europe,eurogeographics,,,,,,,
 DNK,Denmark,Northern Europe,eurogeographics,,,,,,,
-EST,Estonia,Northern Europe,eurogeographics,,,,,,,"2026-12-10 lead run: Maa- ja Ruumiamet EHAK asustusyksus_shp.zip (s3.pilw.io/rp-kemit-kataster/EHAK, linked from geoportaal.maaruum.ee p312, CC BY 4.0, monthly) holds county, municipality and 4,715 settlement units with codes in one layer; a test build gave 15 / 78 / 4,715. Not configured: EST pick is gov (EuroGeographics), so an agency config would change picked data. Draft in tmp/gov-leads/est.yaml.draft."
+EST,Estonia,Northern Europe,configured,Maa- ja Ruumiamet (Estonian Land and Spatial Development Board),https://geoportaal.maaruum.ee/eng/Spatial-Data/Administrative-and-Settlement-Division-p312.html,file,"1 county, 2 municipality, 3 settlement unit",CC BY 4.0,,"2026-12-10 lead run: Maa- ja Ruumiamet EHAK asustusyksus_shp.zip (s3.pilw.io/rp-kemit-kataster/EHAK, linked from geoportaal.maaruum.ee p312, CC BY 4.0, monthly) holds county, municipality and 4,715 settlement units with codes in one layer; a test build gave 15 / 78 / 4,715. Not configured: EST pick is gov (EuroGeographics), so an agency config would change picked data. Draft in tmp/gov-leads/est.yaml.draft.; 2026-12-10: configured with the EHAK settlement-unit shapefile at the user request (15 / 78 / 4,715; Toila sits under Jõhvi), replacing EuroRegionalMap, so the gov pick takes EHAK."
 FIN,Finland,Northern Europe,eurogeographics,,,,,,,
 FRO,Faroe Islands,Northern Europe,eurogeographics,,,,,,,
 GBR,United Kingdom of Great Britain and Northern Ireland,Northern Europe,eurogeographics,,,,,,,
