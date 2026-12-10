@@ -4,6 +4,7 @@ import type { TermSlug } from "$lib/glossary";
 import Term from "$lib/components/Term.astro";
 import Tooltip from "$lib/components/Tooltip.astro";
 import Dumbbell from "./Dumbbell.astro";
+import { yearPos } from "$lib/status/yearScale";
 
 interface Props {
   groups: PlanGroup[];
@@ -28,7 +29,6 @@ const yearTicks = Array.from(
   { length: Math.floor(year.hi / step) - Math.ceil(year.lo / step) + 1 },
   (_, i) => (Math.ceil(year.lo / step) + i) * step,
 );
-const yearPos = (v: number) => `${((v - year.lo) / (year.hi - year.lo)) * 100}%`;
 
 interface Cell {
   level: number;
@@ -119,7 +119,7 @@ function track(r: InfoRow, kind: "ab" | "ps"): Cell[] {
               </span>
               <span class="axis" aria-hidden="true">
                 {yearTicks.map((t) => (
-                  <span style={`left: ${yearPos(t)}`}>{t}</span>
+                  <span style={`left: ${yearPos(t, year.lo, year.hi)}`}>{t}</span>
                 ))}
               </span>
             </th>
@@ -246,11 +246,8 @@ function track(r: InfoRow, kind: "ab" | "ps"): Cell[] {
     transform: translateX(-50%);
   }
 
-  .refyear-label {
-    position: relative;
-    z-index: 1;
-    padding-right: 0.4rem;
-    background: inherit;
+  .axis span.hidden {
+    visibility: hidden;
   }
 
   .chart :global(.tooltip-body) {
@@ -359,3 +356,19 @@ function track(r: InfoRow, kind: "ab" | "ps"): Cell[] {
     display: inline-block;
   }
 </style>
+
+<script>
+  // Hide year labels that would touch the heading or its sort arrow (about 1rem after the text).
+  const fit = (th: HTMLElement) => {
+    const clear = th.querySelector(".refyear-label")!.getBoundingClientRect().right + 16;
+    for (const s of th.querySelectorAll<HTMLElement>(".axis span")) {
+      s.classList.toggle("hidden", s.getBoundingClientRect().left < clear);
+    }
+  };
+  const observer = new ResizeObserver((entries) => {
+    for (const e of entries) fit(e.target as HTMLElement);
+  });
+  for (const label of document.querySelectorAll(".refyear-label")) {
+    observer.observe(label.closest("th")!);
+  }
+</script>

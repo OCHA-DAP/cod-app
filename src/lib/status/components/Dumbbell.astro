@@ -1,4 +1,6 @@
 ---
+import { yearPos } from "$lib/status/yearScale";
+
 interface Props {
   lo: number;
   hi: number;
@@ -8,7 +10,7 @@ interface Props {
 }
 
 const { lo, hi, ticks, ab, ps } = Astro.props;
-const pos = (v: number) => `${((v - lo) / (hi - lo)) * 100}%`;
+const pos = (v: number) => yearPos(v, lo, hi);
 const both = ab !== undefined && ps !== undefined;
 ---
 
