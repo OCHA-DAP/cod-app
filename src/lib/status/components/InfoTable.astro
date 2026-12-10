@@ -4,6 +4,7 @@ import type { TermSlug } from "$lib/glossary";
 import Term from "$lib/components/Term.astro";
 import Tooltip from "$lib/components/Tooltip.astro";
 import Dumbbell from "./Dumbbell.astro";
+import { yearPos } from "$lib/status/yearScale";
 
 interface Props {
   groups: PlanGroup[];
@@ -113,7 +114,14 @@ function track(r: InfoRow, kind: "ab" | "ps"): Cell[] {
               <Term term="ps-levels">COD-PS levels</Term>
             </th>
             <th>
-              <Term term="reference-year">Reference year</Term>
+              <span class="refyear-label">
+                <Term term="reference-year">Reference year</Term>
+              </span>
+              <span class="axis" aria-hidden="true">
+                {yearTicks.map((t) => (
+                  <span style={`left: ${yearPos(t, year.lo, year.hi)}`}>{t}</span>
+                ))}
+              </span>
             </th>
           </tr>
         </thead>
@@ -222,6 +230,26 @@ function track(r: InfoRow, kind: "ab" | "ps"): Cell[] {
     padding-bottom: 0.3rem;
   }
 
+  /* The sticky th is the containing block, so the axis sits on the heading's line. */
+  .axis {
+    position: absolute;
+    inset: 50% 0.6rem auto;
+    height: 12px;
+    transform: translateY(-50%);
+    font-size: 10px;
+    font-weight: 400;
+    color: var(--cd-grey--600);
+  }
+
+  .axis span {
+    position: absolute;
+    transform: translateX(-50%);
+  }
+
+  .axis span.hidden {
+    visibility: hidden;
+  }
+
   .chart :global(.tooltip-body) {
     max-width: none;
   }
@@ -328,3 +356,19 @@ function track(r: InfoRow, kind: "ab" | "ps"): Cell[] {
     display: inline-block;
   }
 </style>
+
+<script>
+  // Hide year labels that would touch the heading or its sort arrow (about 1rem after the text).
+  const fit = (th: HTMLElement) => {
+    const clear = th.querySelector(".refyear-label")!.getBoundingClientRect().right + 16;
+    for (const s of th.querySelectorAll<HTMLElement>(".axis span")) {
+      s.classList.toggle("hidden", s.getBoundingClientRect().left < clear);
+    }
+  };
+  const observer = new ResizeObserver((entries) => {
+    for (const e of entries) fit(e.target as HTMLElement);
+  });
+  for (const label of document.querySelectorAll(".refyear-label")) {
+    observer.observe(label.closest("th")!);
+  }
+</script>
