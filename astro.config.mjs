@@ -38,7 +38,7 @@ function localCatalog() {
 }
 
 export default defineConfig({
-  site: "https://cod.unocha.org",
+  site: process.env.SITE_URL,
   scopedStyleStrategy: "where",
   integrations: [
     starlight({
