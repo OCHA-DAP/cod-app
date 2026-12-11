@@ -14,18 +14,19 @@ sources that have no stable download URL.
 3. Run the step:
 
    ```bash
-   uv run -m cod_data.catalog.run --step eurogeographics --step gov
+   uv run -m cod_data.catalog.run --step eurogeographics
    ```
 
    It rewrites `tmp/catalog/cache/eurogeographics/` when a GeoPackage, an ERM
    country metadata file, `iso3166`, `eurogeographics.py` or the clean code
    is newer than the last ingest, or DuckDB, its spatial extension or
-   topo-tools changed. The `gov` step then dissolves it into the `gov`
-   explorer layers, alongside the agency configs. A new release that adds orders or renames layers makes
-   the step exit with the location and the cause. Adjust `skip`, `merge`,
-   `split` or `extra` in `eurogeographics.py` to match.
+   topo-tools changed, then dissolves each location into the
+   `eurogeographics` explorer layers. A new release that adds orders or
+   renames layers makes the step exit with the location and the cause.
+   Adjust `skip`, `merge`, `split` or `extra` in `eurogeographics.py` to
+   match.
 4. Run `source_metadata`, `comparison` and `bbox`, and rebuild the global layers
-   for `gov` picks.
+   for `eurogeographics` picks.
 
 ## Legacy COD-AB
 

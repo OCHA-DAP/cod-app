@@ -58,6 +58,9 @@ _LANGS = ("lang", "lang1", "lang2", "lang3")
 COLUMNS = {
     "ocha": Columns(**{**_ADM.__dict__, "langs": _LANGS, "country": "adm0_name"}),
     "gov": Columns(**{**_ADM.__dict__, "langs": _LANGS, "type": "adm{n}_type"}),
+    "eurogeographics": Columns(
+        **{**_ADM.__dict__, "langs": _LANGS, "type": "adm{n}_type"}
+    ),
     "wfp": Columns(
         "upper(iso3)",
         "adm{n}_id",
@@ -117,17 +120,22 @@ COLUMNS = {
 SOURCE_LEVELS = {s.name: s.levels for s in BOUNDARY_SOURCES}
 
 
+# Sources with one layer file per location and level, from explorer/gov.py.
+PER_LOCATION = ("gov", "eurogeographics")
+
+
 @cache
-def gov_levels() -> dict[str, tuple[str, int]]:
+def location_levels(source: str) -> dict[str, tuple[str, int]]:
+    """iso3 -> (original layer, deepest level) of each location of a PER_LOCATION source."""
     from cod_data.catalog.explorer.gov import located
 
-    return {k.upper(): (v[0], v[1]) for k, v in located().items()}
+    return {k.upper(): (v[0], v[1]) for k, v in located(source).items()}
 
 
 def source_levels(source: str, iso3: str) -> list[int]:
     """The levels the source has for iso3."""
-    if source == "gov":
-        found = gov_levels().get(iso3)
+    if source in PER_LOCATION:
+        found = location_levels(source).get(iso3)
         return list(range(1, found[1] + 1)) if found else []
     return SOURCE_LEVELS[source]
 
@@ -144,11 +152,12 @@ def _columns(path: str) -> frozenset[str]:
 
 
 def layer(source: str, n: int, iso3: str) -> str:
-    """SQL of the source's raw level-n layer: gov's per location, the others' for every location."""
-    if source == "gov":
+    """SQL of the source's raw level-n layer: per location for PER_LOCATION sources, the
+    others' for every location."""
+    if source in PER_LOCATION:
         from cod_data.catalog.explorer.gov import level_file
 
-        file = level_file(Path(gov_levels()[iso3][0]), n)
+        file = level_file(Path(location_levels(source)[iso3][0]), n)
         if f"adm{n}_type" in _columns(str(file)):
             return f"read_parquet('{file}')"
         # EuroGeographics levels carry no type column.
@@ -158,12 +167,14 @@ def layer(source: str, n: int, iso3: str) -> str:
 
 def every_layer(source: str, n: int) -> str | None:
     """SQL of the source's raw level-n layer for every location, or None if none has it."""
-    if source != "gov":
+    if source not in PER_LOCATION:
         return f"read_parquet('{raw_path(f'{source}_adm{n}')}')"
     from cod_data.catalog.explorer.gov import level_file
 
     files = [
-        f"'{level_file(Path(p), n)}'" for p, lvl in gov_levels().values() if lvl >= n
+        f"'{level_file(Path(p), n)}'"
+        for p, lvl in location_levels(source).values()
+        if lvl >= n
     ]
     return (
         f"read_parquet([{', '.join(files)}], union_by_name = true)" if files else None

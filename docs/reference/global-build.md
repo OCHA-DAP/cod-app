@@ -14,7 +14,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
 - The build MUST read the ADM0 layer named by `--adm0` (`gaul` by
   default, `improved` or `fieldmaps`) from the adm0-app catalog
   (`ADM0_CATALOG`), source layers as downloaded from the explorer catalog's
-  local `.raw/` tier, and gov from each location's dissolved levels.
+  local `.raw/` tier, and gov and EuroGeographics from each location's
+  dissolved levels.
 - Each row of the ADM0 layer MUST be its own ADM0 unit, with the iso3 as
   `adm0_pcode` and the layer's unit id as `adm0_srcid` (`GAUL0_CODE` as
   served for `gaul`). `ADM0_SRCID` MUST set the id of a row sharing its
@@ -332,7 +333,7 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   every SPDX `licence` and for EuroGeographics.
   `notice` MUST hold the attribution text the publisher gives in
   `licences.csv`, null where the publisher gives none.
-  A `gov` row built from EuroGeographics MUST carry `product`
+  An `eurogeographics` row MUST carry `product`
   (`EuroRegionalMap` or `EuroGlobalMap`) and `scale` (250000 or 1000000).
   Every other row MUST leave both null.
 - Published polygons MUST be ordered by `adm{n}_pcode` and points by

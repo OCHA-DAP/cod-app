@@ -2,10 +2,10 @@
 
 The `gov` source holds boundaries published by a location's national mapping
 or statistics agency. Each location is one YAML file in
-`cod_data/catalog/explorer/gov/`, named by its lowercase ISO3 code. European
-locations without a file come from EuroGeographics (see
-`refresh-eurogeographics.md`). A file replaces the EuroGeographics layer for
-its location.
+`cod_data/catalog/explorer/gov/`, named by its lowercase ISO3 code.
+EuroGeographics is a source of its own (see `refresh-eurogeographics.md`), so
+a file for a European location adds a Government layer next to it and leaves
+an `eurogeographics` pick unchanged.
 
 Where no agency layer exists, a config can point at boundaries an
 organization makes with the government, such as SPC's census boundaries or

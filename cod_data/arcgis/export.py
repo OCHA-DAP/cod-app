@@ -235,9 +235,10 @@ def export_location(key: str) -> tuple[str, float]:
     return key, time.perf_counter() - t0
 
 
-def gov_version_date() -> str:
-    """Creation date of the gov admin 1 layer's current catalog version."""
-    v = json.loads((CATALOG / "explorer/gov/gov_adm1/versions.json").read_text())
+def version_date(source: str) -> str:
+    """Creation date of the source's admin 1 layer's current catalog version."""
+    path = CATALOG / f"explorer/{source}/{source}_adm1/versions.json"
+    v = json.loads(path.read_text())
     return next(x for x in v["versions"] if x["version"] == v["current_version"])[
         "created"
     ][:10]
@@ -280,9 +281,11 @@ def metadata_sql(con: duckdb.DuckDBPyConnection, keys: list[str]) -> str:
         "contributor": "sm.publisher",
         "date_source": "sm.valid_from",
         "date_updated": "coalesce(sm.updated, sm.valid_from)",
-        # Gov picks without a date take the gov layers' latest catalog version; FAO its GAUL release year.
+        # Gov and EuroGeographics picks without a date take their layers' latest catalog version;
+        # FAO its GAUL release year.
         "date_valid_on": "coalesce(sm.valid_from, sm.updated, CASE k.pick WHEN 'gov' THEN"
-        f" DATE '{gov_version_date()}' WHEN 'fao' THEN"
+        f" DATE '{version_date('gov')}' WHEN 'eurogeographics' THEN"
+        f" DATE '{version_date('eurogeographics')}' WHEN 'fao' THEN"
         " make_date(regexp_extract(sm.producer, 'GAUL (\\d{4})', 1)::INTEGER, 1, 1) END)",
         "update_frequency": "1",
         "methodology_dataset": "'Boundaries from ' || coalesce(sm.producer, sm.publisher, upper(k.pick))"

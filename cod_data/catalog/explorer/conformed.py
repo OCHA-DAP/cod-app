@@ -87,8 +87,8 @@ def source_adm0_name(source: str, iso3: str) -> str | None:
 
 
 def locations(source: str) -> list[str]:
-    if source == "gov":
-        return sorted(conform.gov_levels())
+    if source in conform.PER_LOCATION:
+        return sorted(conform.location_levels(source))
     c = conform.COLUMNS[source]
     every = " UNION ".join(
         f"SELECT DISTINCT {c.iso3} AS iso3 FROM {conform.layer(source, n, '')}"
@@ -108,10 +108,10 @@ def locations(source: str) -> list[str]:
 
 
 def inputs(source: str, iso3: str) -> list[Path]:
-    if source == "gov":
+    if source in conform.PER_LOCATION:
         from cod_data.catalog.explorer.gov import level_file
 
-        original = Path(conform.gov_levels()[iso3][0])
+        original = Path(conform.location_levels(source)[iso3][0])
         return [level_file(original, n) for n in conform.source_levels(source, iso3)]
     return [
         p
