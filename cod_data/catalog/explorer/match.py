@@ -250,15 +250,16 @@ def converted(record: dict, output: Path) -> dict[str, list | None]:
     con = connect()
     try:
         rows = con.execute(
-            f"SELECT source, level, iso3, matched_count, unmatched_codes FROM '{output}'"
+            "SELECT source, level, iso3, preferred_source, matched_count, unmatched_codes"
+            f" FROM '{output}'"
         ).fetchall()
     finally:
         con.close()
     inputs = {iso3: json.loads(v) for iso3, v in record.get("rows", {}).items()}
     out = {}
     now: dict[str, set[tuple[int, str | None]]] = {}
-    for source, level, iso3, count, codes in rows:
-        if iso3 not in inputs:
+    for source, level, iso3, preferred_source, count, codes in rows:
+        if iso3 not in inputs or inputs[iso3][0] != preferred_source:
             continue
         pick, digests = inputs[iso3]
         preferred = level_digest(digests, pick, level)
