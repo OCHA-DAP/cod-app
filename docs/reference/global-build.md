@@ -237,10 +237,10 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   and MUST make the run exit non-zero.
 - Each location's build MUST record a fingerprint of its data: its rows in
   the ADM0 layer without `adm0_name`, its rows in each of the pick's
-  explorer layers, the cod-ab extended layers (OCHA), the pick's columns and
-  levels and, when a unit other than the ADM0 carries the ADM0 name (a
-  source's filler), that name. The fingerprint MUST NOT include the pick's
-  source name, so renaming a source rebuilds nothing. A run MUST skip a built
+  explorer layers, the cod-ab extended layers (OCHA), the pick's columns,
+  its `BOUNDARY_SOURCES` entry without the name and, when a unit other than
+  the ADM0 carries the ADM0 name (a source's filler), that name. The
+  fingerprint MUST NOT include the pick's source name. A run MUST skip a built
   location whose fingerprint is unchanged, rewriting only its `valid_from`.
 - `--release` MUST also record and compare a release fingerprint: the data
   fingerprint plus the code the build runs (`build.py`, `conform.py`,

@@ -11,6 +11,7 @@ import time
 import uuid
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from concurrent.futures.process import BrokenProcessPool
+from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
 
@@ -875,7 +876,7 @@ def fingerprint(
     if source:
         # What the build reads of the pick, not its name, so a renamed source keeps its builds.
         entry = next(s for s in BOUNDARY_SOURCES if s.name == source)
-        parts.append(f"columns {COLUMNS[source]!r} levels {entry.levels}")
+        parts.append(f"columns {COLUMNS[source]!r} {replace(entry, name='')!r}")
         parts += [f"adm{n} {rows[(source, n)].get(iso3)}" for n in entry.levels]
     if source == "ocha":
         parts += [
