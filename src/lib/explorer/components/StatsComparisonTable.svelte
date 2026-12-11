@@ -26,6 +26,8 @@
   let { iso3 }: Props = $props();
   let stats: SourceStat[] = $state([]);
   let loading = $state(true);
+  let failed = $state(false);
+  let attempt = $state(0);
   const decision = $derived(getDecision(iso3));
   let metadata: SourceMetadata[] = $state([]);
   let iso3166: Iso3166 | null = $state(null);
@@ -81,13 +83,20 @@
 
   $effect(() => {
     const current = iso3;
+    void attempt;
     loading = true;
+    failed = false;
     let cancelled = false;
-    getStatsForCountry(current).then((s) => {
-      if (cancelled) return;
-      stats = s;
-      loading = false;
-    });
+    getStatsForCountry(current).then(
+      (s) => {
+        if (cancelled) return;
+        stats = s;
+        loading = false;
+      },
+      () => {
+        if (!cancelled) failed = true;
+      },
+    );
 
     return () => {
       cancelled = true;
@@ -194,7 +203,11 @@
   });
 </script>
 
-{#if loading}
+{#if failed}
+  <p class="muted">
+    Couldn't load the stats. <button class="link" onclick={() => attempt++}>Try again</button>
+  </p>
+{:else if loading}
   <p class="muted">Loading stats…</p>
 {:else}
   <div class="table-scroll" bind:this={scroller}>
@@ -357,6 +370,16 @@
 {/if}
 
 <style>
+  button.link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--brand-primary--text);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
   .table-scroll {
     overflow-x: auto;
   }

@@ -1,6 +1,5 @@
-import { asyncBufferFromUrl, parquetRead } from "hyparquet";
-import { compressors } from "hyparquet-compressors";
 import { parseCsv } from "$lib/explorer/csv";
+import { readParquet } from "$lib/explorer/parquet/read";
 import { iso3Url } from "$lib/utils/data";
 import { base } from "$lib/utils/paths";
 
@@ -36,7 +35,8 @@ export function codAbOnHdx(): Promise<Map<string, CodMetadata>> {
       for (const r of meta) {
         if (!onHdx.has(r.country_iso3)) continue;
         const prev = latest.get(r.country_iso3);
-        if (!prev || versionNumber(r.version) > versionNumber(prev.version)) latest.set(r.country_iso3, r);
+        if (!prev || versionNumber(r.version) > versionNumber(prev.version))
+          latest.set(r.country_iso3, r);
       }
       return latest;
     },
@@ -46,16 +46,8 @@ export function codAbOnHdx(): Promise<Map<string, CodMetadata>> {
 }
 
 async function readLevels(url: string): Promise<number[]> {
-  const file = await asyncBufferFromUrl({ url });
-  return new Promise((resolve) => {
-    parquetRead({
-      file,
-      columns: ["level"],
-      compressors,
-      rowFormat: "object",
-      onComplete: (rows) => resolve((rows as { level: number }[]).map((r) => r.level)),
-    });
-  });
+  const rows = await readParquet(url, ["level"]);
+  return (rows as { level: number }[]).map((r) => r.level);
 }
 
 export type UnitCount = { own: number; all: number };
