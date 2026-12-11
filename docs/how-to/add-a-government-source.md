@@ -1,8 +1,9 @@
 # Add a government source
 
 The `gov` source holds boundaries published by a location's national mapping
-or statistics agency. Each location is one YAML file in
-`cod_data/catalog/explorer/gov/`, named by its lowercase ISO3 code. European
+or statistics agency, found with `find-a-government-source.md`. Each location
+is one YAML file in `cod_data/catalog/explorer/gov/`, named by its lowercase
+ISO3 code. European
 locations without a file come from EuroGeographics (see
 `refresh-eurogeographics.md`). A file replaces the EuroGeographics layer for
 its location.

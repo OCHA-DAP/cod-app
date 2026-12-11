@@ -1,0 +1,19 @@
+authority: National Land Commission Secretariat, Royal Government of Bhutan
+producer: Geo-Information Division, National Land Commission Secretariat
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: null
+url: https://nsdi.systems.gov.bt/portal/home/item.html?id=34793af818144bc79f7df9243fba2890
+valid_from: 2026-07-30
+langs: [en]
+fetch: arcgis
+layer: https://nsdi.systems.gov.bt/server/rest/services/Hosted/Gewog_Boundary/FeatureServer/0
+levels:
+  1:
+    code: lpad(CAST(dzo_code AS VARCHAR), 2, '0')
+    names:
+      layer: https://nsdi.systems.gov.bt/server/rest/services/Hosted/Dzongkhag_Boundary/FeatureServer/0
+      name: dzongkhag
+  2: {code: gewog_code, name: name_eng}

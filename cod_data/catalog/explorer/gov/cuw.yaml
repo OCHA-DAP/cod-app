@@ -1,0 +1,22 @@
+authority: Gobierno di Kòrsou (Government of Curaçao)
+producer: Gobierno di Kòrsou (Government of Curaçao)
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: null
+url: https://giskorsou.gobiernu.cw/arcgis/rest/services/Map/MapServer
+valid_from: 2023-01-01
+langs: [nl]
+fetch: file
+layer: https://giskorsou.gobiernu.cw/arcgis/rest/services/Map/MapServer/1/query?where=1%3D1&outFields=*&outSR=4326&f=geojson
+# The server refuses paged queries, so each layer comes as one GeoJSON query.
+# Dok, Meiberg and Schottegat zones hold no neighbourhoods.
+levels:
+  1:
+    code: "lpad(CAST(geocd AS VARCHAR), 2, '0')"
+    names:
+      layer: https://giskorsou.gobiernu.cw/arcgis/rest/services/Map/MapServer/0/query?where=1%3D1&outFields=*&outSR=4326&f=geojson
+      where: "Zonecode NOT IN ('13', '45', '46')"
+      name: ZoneNaam
+  2: {code: NBHcode, name: NAME}
