@@ -105,11 +105,16 @@
 
   $effect(() => {
     const current = iso3;
+    void attempt;
     let cancelled = false;
-    getSourceMetadataForCountry(current).then((m) => {
-      if (cancelled) return;
-      metadata = m;
-    });
+    getSourceMetadataForCountry(current).then(
+      (m) => {
+        if (!cancelled) metadata = m;
+      },
+      () => {
+        if (!cancelled) failed = true;
+      },
+    );
 
     return () => {
       cancelled = true;
@@ -118,11 +123,16 @@
 
   $effect(() => {
     const current = iso3;
+    void attempt;
     let cancelled = false;
-    getIso3166ForCountry(current).then((i) => {
-      if (cancelled) return;
-      iso3166 = i;
-    });
+    getIso3166ForCountry(current).then(
+      (i) => {
+        if (!cancelled) iso3166 = i;
+      },
+      () => {
+        if (!cancelled) failed = true;
+      },
+    );
 
     return () => {
       cancelled = true;
@@ -131,11 +141,16 @@
 
   $effect(() => {
     const current = iso3;
+    void attempt;
     let cancelled = false;
-    getMapboxBoundariesForCountry(current).then((m) => {
-      if (cancelled) return;
-      mapboxBoundaries = m;
-    });
+    getMapboxBoundariesForCountry(current).then(
+      (m) => {
+        if (!cancelled) mapboxBoundaries = m;
+      },
+      () => {
+        if (!cancelled) failed = true;
+      },
+    );
 
     return () => {
       cancelled = true;
@@ -144,11 +159,16 @@
 
   $effect(() => {
     const current = iso3;
+    void attempt;
     let cancelled = false;
-    getMatchForCountry(current).then((m) => {
-      if (cancelled) return;
-      matches = m;
-    });
+    getMatchForCountry(current).then(
+      (m) => {
+        if (!cancelled) matches = m;
+      },
+      () => {
+        if (!cancelled) failed = true;
+      },
+    );
 
     return () => {
       cancelled = true;
