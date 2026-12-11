@@ -176,14 +176,9 @@ def location_files(source: str, n: int) -> dict[str, Path]:
     }
 
 
-def every_layer(source: str, n: int) -> str | None:
-    """SQL of the source's raw level-n layer for every location, or None if none has it."""
-    if source not in PER_LOCATION:
-        return f"read_parquet('{raw_path(f'{source}_adm{n}')}')"
-    files = [f"'{f}'" for f in location_files(source, n).values()]
-    return (
-        f"read_parquet([{', '.join(files)}], union_by_name = true)" if files else None
-    )
+def every_layer(source: str, n: int) -> str:
+    """SQL of a source's raw level-n layer for every location, for sources not in PER_LOCATION."""
+    return f"read_parquet('{raw_path(f'{source}_adm{n}')}')"
 
 
 def _sql(template: str, n: int) -> str:

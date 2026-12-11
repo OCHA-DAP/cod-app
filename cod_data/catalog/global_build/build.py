@@ -858,8 +858,7 @@ def digests(
                 for file in location_files(s.name, n).values():
                     out[(s.name, n)] |= row_digests(con, f"read_parquet('{file}')", key)
                 continue
-            rel = every_layer(s.name, n)
-            out[(s.name, n)] = row_digests(con, rel, key) if rel else {}
+            out[(s.name, n)] = row_digests(con, every_layer(s.name, n), key)
     return out
 
 
