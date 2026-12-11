@@ -26,6 +26,8 @@
   let { iso3 }: Props = $props();
   let stats: SourceStat[] = $state([]);
   let loading = $state(true);
+  let failed = $state(false);
+  let attempt = $state(0);
   const decision = $derived(getDecision(iso3));
   let metadata: SourceMetadata[] = $state([]);
   let iso3166: Iso3166 | null = $state(null);
@@ -81,13 +83,20 @@
 
   $effect(() => {
     const current = iso3;
+    void attempt;
     loading = true;
+    failed = false;
     let cancelled = false;
-    getStatsForCountry(current).then((s) => {
-      if (cancelled) return;
-      stats = s;
-      loading = false;
-    });
+    getStatsForCountry(current).then(
+      (s) => {
+        if (cancelled) return;
+        stats = s;
+        loading = false;
+      },
+      () => {
+        if (!cancelled) failed = true;
+      },
+    );
 
     return () => {
       cancelled = true;
@@ -96,11 +105,16 @@
 
   $effect(() => {
     const current = iso3;
+    void attempt;
     let cancelled = false;
-    getSourceMetadataForCountry(current).then((m) => {
-      if (cancelled) return;
-      metadata = m;
-    });
+    getSourceMetadataForCountry(current).then(
+      (m) => {
+        if (!cancelled) metadata = m;
+      },
+      () => {
+        if (!cancelled) failed = true;
+      },
+    );
 
     return () => {
       cancelled = true;
@@ -109,11 +123,16 @@
 
   $effect(() => {
     const current = iso3;
+    void attempt;
     let cancelled = false;
-    getIso3166ForCountry(current).then((i) => {
-      if (cancelled) return;
-      iso3166 = i;
-    });
+    getIso3166ForCountry(current).then(
+      (i) => {
+        if (!cancelled) iso3166 = i;
+      },
+      () => {
+        if (!cancelled) failed = true;
+      },
+    );
 
     return () => {
       cancelled = true;
@@ -122,11 +141,16 @@
 
   $effect(() => {
     const current = iso3;
+    void attempt;
     let cancelled = false;
-    getMapboxBoundariesForCountry(current).then((m) => {
-      if (cancelled) return;
-      mapboxBoundaries = m;
-    });
+    getMapboxBoundariesForCountry(current).then(
+      (m) => {
+        if (!cancelled) mapboxBoundaries = m;
+      },
+      () => {
+        if (!cancelled) failed = true;
+      },
+    );
 
     return () => {
       cancelled = true;
@@ -135,11 +159,16 @@
 
   $effect(() => {
     const current = iso3;
+    void attempt;
     let cancelled = false;
-    getMatchForCountry(current).then((m) => {
-      if (cancelled) return;
-      matches = m;
-    });
+    getMatchForCountry(current).then(
+      (m) => {
+        if (!cancelled) matches = m;
+      },
+      () => {
+        if (!cancelled) failed = true;
+      },
+    );
 
     return () => {
       cancelled = true;
@@ -194,7 +223,11 @@
   });
 </script>
 
-{#if loading}
+{#if failed}
+  <p class="muted">
+    Couldn't load the stats. <button class="link" onclick={() => attempt++}>Try again</button>
+  </p>
+{:else if loading}
   <p class="muted">Loading stats…</p>
 {:else}
   <div class="table-scroll" bind:this={scroller}>
@@ -357,6 +390,16 @@
 {/if}
 
 <style>
+  button.link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--brand-primary--text);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
   .table-scroll {
     overflow-x: auto;
   }

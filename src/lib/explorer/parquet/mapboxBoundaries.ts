@@ -1,6 +1,5 @@
-import { asyncBufferFromUrl, parquetRead } from "hyparquet";
-import { compressors } from "hyparquet-compressors";
 import { referenceUrl } from "$lib/utils/data";
+import { cached, readParquet } from "./read";
 
 export interface MapboxBoundaries {
   iso3: string;
@@ -8,41 +7,29 @@ export interface MapboxBoundaries {
   counts: Record<number, number>;
 }
 
-let mapboxBoundariesPromise: Promise<Map<string, MapboxBoundaries>> | null = null;
-
-export function getAllMapboxBoundaries(): Promise<Map<string, MapboxBoundaries>> {
-  if (!mapboxBoundariesPromise) {
-    mapboxBoundariesPromise = (async () => {
-      const asyncBuffer = await asyncBufferFromUrl({ url: referenceUrl("mapbox_boundaries") });
-      return new Promise<Map<string, MapboxBoundaries>>((resolve) => {
-        parquetRead({
-          file: asyncBuffer,
-          columns: ["iso3", "iso2", "level", "feature_count"],
-          compressors,
-          rowFormat: "object",
-          onComplete(rows) {
-            const map = new Map<string, MapboxBoundaries>();
-            for (const row of rows as Array<{
-              iso3: string;
-              iso2: string;
-              level: number;
-              feature_count: number;
-            }>) {
-              let entry = map.get(row.iso3);
-              if (!entry) {
-                entry = { iso3: row.iso3, iso2: row.iso2, counts: {} };
-                map.set(row.iso3, entry);
-              }
-              entry.counts[row.level] = row.feature_count;
-            }
-            resolve(map);
-          },
-        });
-      });
-    })();
+export const getAllMapboxBoundaries = cached(async (): Promise<Map<string, MapboxBoundaries>> => {
+  const rows = await readParquet(referenceUrl("mapbox_boundaries"), [
+    "iso3",
+    "iso2",
+    "level",
+    "feature_count",
+  ]);
+  const map = new Map<string, MapboxBoundaries>();
+  for (const row of rows as Array<{
+    iso3: string;
+    iso2: string;
+    level: number;
+    feature_count: number;
+  }>) {
+    let entry = map.get(row.iso3);
+    if (!entry) {
+      entry = { iso3: row.iso3, iso2: row.iso2, counts: {} };
+      map.set(row.iso3, entry);
+    }
+    entry.counts[row.level] = row.feature_count;
   }
-  return mapboxBoundariesPromise;
-}
+  return map;
+});
 
 export async function getMapboxBoundariesForCountry(
   iso3: string,
