@@ -172,77 +172,6 @@ def _punch(con: duckdb.DuckDBPyConnection, path: Path, work: Path) -> Path:
     return out
 
 
-def _split_extended(
-    con: duckdb.DuckDBPyConnection,
-    originals: list[Path],
-    parents: Path,
-    work: Path,
-    seed: str | None,
-) -> list[Path]:
-    """Extend an ADM0_SPLIT location's units as one coverage, cut at the pieces (a stray part joins
-    the unit sharing the most boundary); a SEED unit takes every part in its piece."""
-    keys, rows = zip(
-        *(
-            con.execute(
-                f"SELECT any_value({MATCH_KEY}), count(*) FROM '{o}'"
-            ).fetchall()[0]
-            for o in originals
-        ),
-        strict=True,
-    )
-    if seed in keys and rows[keys.index(seed)] != 1:
-        raise ValueError(f"SEED {seed}: its piece holds {rows[keys.index(seed)]} units")
-    combined = work / "split_original.parquet"
-    files = ", ".join(
-        f"'{o}'" for o, k in zip(originals, keys, strict=True) if k != seed
-    )
-    write_geoparquet(con, f"SELECT * FROM read_parquet([{files}])", combined)
-    extended = extend_layer(con, combined, work)
-    con.execute(f"""
-        CREATE OR REPLACE TEMP TABLE e AS
-        SELECT row_number() OVER () AS rid, * FROM '{extended}';
-        -- Parts under 1 m² are float slivers along the cut.
-        CREATE OR REPLACE TEMP TABLE part AS
-        SELECT rid, own, piece, ST_Union_Agg(d.geom) AS g FROM (
-            SELECT e.rid, e.{MATCH_KEY} AS own, p.{MATCH_KEY} AS piece,
-                unnest(ST_Dump(ST_CollectionExtract(ST_Intersection(e.geometry, p.geometry), 3))) AS d
-            FROM e JOIN '{parents}' p ON ST_Intersects(e.geometry, p.geometry)
-        ) WHERE ST_Area_Spheroid(d.geom) >= 1 GROUP BY ALL;
-        CREATE OR REPLACE TEMP TABLE moved AS
-        SELECT f.rid AS from_rid, f.g, arg_max(h.rid, ST_Length(ST_Intersection(f.g, h.g))) AS rid
-        FROM part f JOIN part h ON h.piece = f.piece AND h.own = h.piece AND ST_Intersects(f.g, h.g)
-        WHERE f.own <> f.piece GROUP BY f.rid, f.g;
-    """)
-    stray = con.execute(
-        f"SELECT count(*) FROM part WHERE own <> piece AND piece IS DISTINCT FROM {f"'{seed}'" if seed else 'NULL'} "
-        "AND (rid, g::BLOB) NOT IN (SELECT (from_rid, g::BLOB) FROM moved)"
-    ).fetchall()[0][0]
-    if stray:
-        raise ValueError(f"{work.name}: {stray} parts touch no unit of their piece")
-    out = []
-    for o, key in zip(originals, keys, strict=True):
-        path = work / f"{key.lower()}_split.parquet"
-        query = (
-            f"""
-            SELECT o.* REPLACE (u.geometry AS geometry) FROM '{o}' o,
-                (SELECT ST_Union_Agg(g) AS geometry FROM part WHERE piece = '{key}') u
-        """
-            if key == seed
-            else f"""
-            SELECT e.* EXCLUDE (rid) REPLACE (u.geometry AS geometry)
-            FROM e JOIN (
-                SELECT rid, ST_Union_Agg(g) AS geometry FROM (
-                    SELECT rid, g FROM part WHERE own = piece AND piece = '{key}'
-                    UNION ALL SELECT rid, g FROM moved WHERE rid IN (SELECT rid FROM e WHERE {MATCH_KEY} = '{key}')
-                ) GROUP BY rid
-            ) u USING (rid)
-        """
-        )
-        write_geoparquet(con, query, path)
-        out.append(path)
-    return out
-
-
 def _cod_ab_extended(
     con: duckdb.DuckDBPyConnection,
     iso3: str,
@@ -684,10 +613,6 @@ def _build(
             if current and matched
             else _cod_ab_extended(con, iso3, originals, lvl, work)
             if current
-            else _split_extended(
-                con, originals, parents, work, (SEED.get((iso3, source)) or (None,))[0]
-            )
-            if iso3 in ADM0_SPLIT
             else [extend_layer(con, s, work) for s in shapes]
         )
         for tier, paths in (("original", originals), ("extended", inputs)):
