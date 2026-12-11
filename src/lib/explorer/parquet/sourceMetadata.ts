@@ -10,7 +10,7 @@ export interface SourceMetadata {
   validFrom: string | null;
   // False for a Government layer not verified as government data.
   endorsed: boolean | null;
-  // EuroGeographics product and map scale denominator, Government rows only.
+  // EuroGeographics product and map scale denominator, EuroGeographics rows only.
   product: string | null;
   scale: number | null;
 }

@@ -1,5 +1,6 @@
-"""EuroGeographics admin 1-4 boundaries for the gov source: EuroRegionalMap (ERM_DIR) per country,
-EuroGlobalMap (EGM_DIR) for BGR, BIH, GRL, HUN, ROU and SRB, each ingested from its GeoPackage into CACHE."""
+"""EuroGeographics admin 1-4 boundaries: EuroRegionalMap (ERM_DIR) per country, EuroGlobalMap
+(EGM_DIR) for BGR, BIH, GRL, HUN, ROU and SRB, each ingested from its GeoPackage into CACHE, then
+dissolved per level into eurogeographics_adm1..4."""
 
 import json
 import os
@@ -465,6 +466,11 @@ def main() -> None:
         ingest(product, iso3)
     if both := rows(CACHE, [ERM.src]).keys() & rows(CACHE, [EGM.src]).keys():
         sys.exit(f"EGM locations also in ERM: {sorted(both)}")
+    from cod_data.catalog.explorer.gov import merge
+    from cod_data.catalog.lock import explorer_lock
+
+    with explorer_lock():
+        merge("eurogeographics")
 
 
 if __name__ == "__main__":

@@ -23,6 +23,8 @@ jobs:
        github.event.pull_request.head.repo.full_name == github.repository &&
        github.event.pull_request.user.login != 'dependabot[bot]')
     runs-on: ubuntu-latest
+    env:
+      SITE_URL: https://mango-stone-07b513303.3.azurestaticapps.net
     permissions:
       contents: read
       pull-requests: write
@@ -75,6 +77,7 @@ jobs:
             --arg name "$plugin_name" \
             --arg description "$plugin_description" \
             --arg sha256 "$sha256" \
+            --arg url "$SITE_URL/tools/topo-tools-plugin.zip" \
             '{
               name: "topo-tools",
               owner: { name: "OCHA-DAP" },
@@ -84,7 +87,7 @@ jobs:
                   description: $description,
                   source: {
                     source: "archive",
-                    url: "https://cod.unocha.org/tools/topo-tools-plugin.zip",
+                    url: $url,
                     sha256: $sha256
                   }
                 }

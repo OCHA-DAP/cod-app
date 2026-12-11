@@ -1,5 +1,5 @@
-"""Government boundaries: each location's agency layer from gov/<iso3>.yaml, and EuroGeographics'
-national mapping agency layers, dissolved per level into gov_adm1..4."""
+"""Government boundaries: each location's agency layer from gov/<iso3>.yaml, dissolved per level
+into gov_adm1..4. EuroGeographics' layers go through the same levels into eurogeographics_adm1..4."""
 
 import argparse
 import ast
@@ -524,19 +524,19 @@ def levels_digest() -> str:
     return hashlib.sha256(code.encode()).hexdigest()
 
 
-def located() -> dict[str, tuple[str, int, str, str]]:
-    """key -> rows() entry of each location's original layer, agency configs before
-    EuroGeographics."""
-    eg = rows(EG_CACHE, ["erm", "egm"])
-    agency = rows(CACHE, ["gov"])
-    if both := sorted(eg.keys() & agency.keys()):
-        print(f"agency configs replace EuroGeographics for {both}")
-    return {**eg, **agency}
+# Sources with one original layer per location: cache root and sidecar src values.
+PER_LOCATION = {"gov": (CACHE, ["gov"]), "eurogeographics": (EG_CACHE, ["erm", "egm"])}
 
 
-def level_paths(iso3s: set[str], level: int) -> list[str]:
-    """The level files of those iso3s that reach level."""
-    found = located()
+def located(source: str) -> dict[str, tuple[str, int, str, str]]:
+    """key -> rows() entry of each location's original layer of source."""
+    root, srcs = PER_LOCATION[source]
+    return rows(root, srcs)
+
+
+def level_paths(source: str, iso3s: set[str], level: int) -> list[str]:
+    """The level files of source for those iso3s that reach level."""
+    found = located(source)
     return [
         str(level_file(Path(found[k][0]), level))
         for k in sorted(i.lower() for i in iso3s)
@@ -558,19 +558,19 @@ def refresh_tables() -> None:
     refresh.tables()
 
 
-def merge() -> None:
-    """Write every location's levels, then the conformed gov layers from them."""
-    found = located()
+def merge(source: str) -> None:
+    """Write every location's levels of source, then its conformed layers from them."""
+    found = located(source)
     sources = [found[k] for k in sorted(found)]
     check_all(sources)
     all_levels(sources)
-    conformed.run(["gov"])
+    conformed.run([source])
 
 
 def refresh_locations(iso3s: set[str]) -> None:
     """Write iso3s' levels, conformed files and dev tiles, then every table, leaving
     gov_adm1..4 stale."""
-    found = located()
+    found = located("gov")
     built = [found[k] for k in sorted(i.lower() for i in iso3s) if k in found]
     check_all(built)
     all_levels(built)
@@ -619,7 +619,7 @@ def run() -> None:
     if only:
         refresh_locations(only - failed.keys())
     else:
-        merge()
+        merge("gov")
     if failed:
         sys.exit(f"gov: {len(failed)} locations failed: {failed}")
 

@@ -49,6 +49,7 @@ from cod_data.catalog.global_build.config import (
     VALID_FROM_FILE,
     VERSION_FILE,
 )
+from cod_data.catalog.global_build.conform import PER_LOCATION
 from cod_data.shared import csvfile
 from cod_data.shared.geoparquet import HILBERT, write_geoparquet
 
@@ -278,18 +279,20 @@ def staged_digest(folder: Path, name: str) -> str:
 def source_labels(
     con: duckdb.DuckDBPyConnection, picks: dict[str, str]
 ) -> dict[str, str]:
-    """iso3 -> its pick's attribution: the partner, or for gov the producer via its publisher."""
-    gov = {
-        iso3: producer
+    """iso3 -> its pick's attribution: the partner, or for gov and EuroGeographics the producer
+    via its publisher."""
+    per_location = {
+        (source, iso3): producer
         if not publisher or publisher == producer
         else f"{producer}, via {publisher}"
-        for iso3, producer, publisher in con.execute(
-            f"SELECT iso3, producer, publisher FROM '{path_of('source_metadata')}' WHERE source = 'gov'"
+        for source, iso3, producer, publisher in con.execute(
+            f"SELECT source, iso3, producer, publisher FROM '{path_of('source_metadata')}' "
+            f"WHERE source IN {PER_LOCATION}"
         ).fetchall()
     }
     return {
-        iso3: gov.get(iso3)
-        if pick == "gov"
+        iso3: per_location.get((pick, iso3))
+        if pick in PER_LOCATION
         else PARTNERS.get(pick, {}).get("provider", pick)
         for iso3, pick in picks.items()
         if pick
