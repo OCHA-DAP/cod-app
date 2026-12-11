@@ -165,20 +165,20 @@ def layer(source: str, n: int, iso3: str) -> str:
     return f"read_parquet('{raw_path(f'{source}_adm{n}')}')"
 
 
-def every_layer(source: str, n: int) -> str | None:
-    """SQL of the source's raw level-n layer for every location, or None if none has it."""
-    if source not in PER_LOCATION:
-        return f"read_parquet('{raw_path(f'{source}_adm{n}')}')"
+def location_files(source: str, n: int) -> dict[str, Path]:
+    """iso3 -> level-n file of each location of a PER_LOCATION source that has the level."""
     from cod_data.catalog.explorer.gov import level_file
 
-    files = [
-        f"'{level_file(Path(p), n)}'"
-        for p, lvl in location_levels(source).values()
+    return {
+        iso3: level_file(Path(p), n)
+        for iso3, (p, lvl) in location_levels(source).items()
         if lvl >= n
-    ]
-    return (
-        f"read_parquet([{', '.join(files)}], union_by_name = true)" if files else None
-    )
+    }
+
+
+def every_layer(source: str, n: int) -> str:
+    """SQL of a source's raw level-n layer for every location, for sources not in PER_LOCATION."""
+    return f"read_parquet('{raw_path(f'{source}_adm{n}')}')"
 
 
 def _sql(template: str, n: int) -> str:

@@ -59,12 +59,14 @@ from cod_data.catalog.global_build.config import (
 )
 from cod_data.catalog.global_build.conform import (
     COLUMNS,
+    PER_LOCATION,
     _key,
     build_depth,
     cod_ab,
     cod_ab_path,
     every_layer,
     extended_depth,
+    location_files,
     shifted,
     stage_sql,
     top,
@@ -846,12 +848,17 @@ def digests(
         ("parents", 0): row_digests(con, f"'{parents}'", "adm0_pcode", ("adm0_name",))
     }
     for s in BOUNDARY_SOURCES:
-        if s.name in sources:
-            for n in s.levels:
-                rel = every_layer(s.name, n)
-                out[(s.name, n)] = (
-                    row_digests(con, rel, COLUMNS[s.name].iso3) if rel else {}
-                )
+        if s.name not in sources:
+            continue
+        key = COLUMNS[s.name].iso3
+        for n in s.levels:
+            if s.name in PER_LOCATION:
+                # Each file alone, so one location's columns don't change another's digest.
+                out[(s.name, n)] = {}
+                for file in location_files(s.name, n).values():
+                    out[(s.name, n)] |= row_digests(con, f"read_parquet('{file}')", key)
+                continue
+            out[(s.name, n)] = row_digests(con, every_layer(s.name, n), key)
     return out
 
 
