@@ -20,8 +20,10 @@ from cod_data.catalog.lock import explorer_lock
 from cod_data.shared.geoparquet import TABLE_OPTIONS
 
 MATCH_DB = Path("tmp/catalog/match.duckdb")
-# Each location's pick and conformed row digests that source_match was computed from.
+# Each computed row by the digest of what it compares (pair_key), None when it has no row.
 INPUTS = Path("tmp/catalog/match_inputs.json")
+THRESHOLD = 0.9
+LEVELS = (1, 2, 3, 4)
 
 # units holds one level, so ST_Intersects is the only join key (a spatial join), and
 # the union area is area(s) + area(p) - intersection, with no ST_Union per pair.
@@ -31,7 +33,10 @@ MATCH_QUERY = """
         FROM units WHERE iso3 = ?
     ),
     preferred AS (SELECT geometry, ST_Area_Spheroid(geometry) AS area FROM valid_units WHERE source = ?),
-    others AS (SELECT *, ST_Area_Spheroid(geometry) AS area FROM valid_units WHERE source != ?),
+    others AS (
+        SELECT *, ST_Area_Spheroid(geometry) AS area FROM valid_units
+        WHERE source != ? AND list_contains(?, source)
+    ),
     candidate_sources AS (
         SELECT DISTINCT source, level FROM others WHERE EXISTS (SELECT 1 FROM preferred)
     ),
@@ -72,9 +77,13 @@ def read_decisions() -> list[tuple[str, str]]:
     return [(iso3, preferred_source) for iso3, preferred_source in rows]
 
 
-def build_units_sql(level: int, iso3s: set[str]) -> list[str]:
+def build_units_sql(
+    level: int, iso3s: set[str], names: set[str] | None = None
+) -> list[str]:
     parts = []
     for src in BOUNDARY_SOURCES:
+        if names is not None and src.name not in names:
+            continue
         files = [f for f in location_files(src.name, level) if f.parent.name in iso3s]
         if not files:
             continue
@@ -89,10 +98,18 @@ def build_units_sql(level: int, iso3s: set[str]) -> list[str]:
 
 
 def run_level(
-    level: int, threshold: float, decisions: list[tuple[str, str]]
+    level: int,
+    threshold: float,
+    decisions: list[tuple[str, str]],
+    sources: dict[str, list[str]] | None = None,
 ) -> tuple[list[tuple[str, int, str, str, int, list[str]]], set[str]]:
-    """Match rows for level, and the locations whose query failed."""
-    units_sqls = build_units_sql(level, {iso3 for iso3, _ in decisions})
+    """Match rows for level, of only sources[iso3] when given, and the locations whose query
+    failed."""
+    every = [s.name for s in BOUNDARY_SOURCES]
+    names = None
+    if sources is not None:
+        names = {p for _, p in decisions} | {s for v in sources.values() for s in v}
+    units_sqls = build_units_sql(level, {iso3 for iso3, _ in decisions}, names)
     if not units_sqls:
         print(
             f"[level {level}] no source parquet files found, skipping", file=sys.stderr
@@ -124,6 +141,7 @@ def run_level(
                     iso3,
                     preferred_source,
                     preferred_source,
+                    every if sources is None else sources[iso3],
                     threshold,
                     iso3,
                     preferred_source,
@@ -210,42 +228,120 @@ def match(
     return failures
 
 
+QUERY_DIGEST = hashlib.sha256(MATCH_QUERY.encode()).hexdigest()
+
+
+def pair_key(level: int, preferred: str, compared: str) -> str:
+    """Digest of what one row compares: the query, threshold, level and both level files' rows.
+    Source and pick names stay out, so a renamed source reuses its rows."""
+    parts = f"{QUERY_DIGEST} {THRESHOLD} {level} {preferred} {compared}"
+    return hashlib.sha256(parts.encode()).hexdigest()
+
+
+def level_digest(
+    digests: dict[str, dict[str, str]], source: str, level: int
+) -> str | None:
+    """Row digest of a source's level file in one location's digests, None without one."""
+    return digests.get(source, {}).get(f"{source}_adm{level}.parquet")
+
+
+def converted(record: dict, output: Path) -> dict[str, list | None]:
+    """Results by pair_key from a record of per-location inputs and the rows in output."""
+    con = connect()
+    try:
+        rows = con.execute(
+            f"SELECT source, level, iso3, matched_count, unmatched_codes FROM '{output}'"
+        ).fetchall()
+    finally:
+        con.close()
+    inputs = {iso3: json.loads(v) for iso3, v in record.get("rows", {}).items()}
+    out = {}
+    now: dict[str, set[tuple[int, str | None]]] = {}
+    for source, level, iso3, count, codes in rows:
+        if iso3 not in inputs:
+            continue
+        pick, digests = inputs[iso3]
+        preferred = level_digest(digests, pick, level)
+        compared = level_digest(digests, source, level)
+        # A row from an interrupted run may postdate the record, so both files must still exist,
+        # under any source name.
+        if iso3 not in now:
+            digests_now = {
+                s.name: location_digests(s.name, iso3)
+                for s in BOUNDARY_SOURCES
+                if (CONFORMED / s.name / iso3).is_dir()
+            }
+            now[iso3] = {
+                (n, level_digest(digests_now, s, n))
+                for s in digests_now
+                for n in LEVELS
+            }
+        if (
+            preferred
+            and compared
+            and {(level, preferred), (level, compared)} <= now[iso3]
+        ):
+            out[pair_key(level, preferred, compared)] = [count, codes]
+    return out
+
+
 def update() -> None:
-    """Match the locations whose pick or any source's conformed rows changed since the last
-    run, and drop the rows of locations without a pick."""
+    """Match each location, level and source whose comparison has no stored result, reuse the
+    rest, and drop the rows of locations without a pick."""
     output = path_of("source_match")
-    decisions = read_decisions()
-    code = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     record = (
         json.loads(INPUTS.read_text()) if output.exists() and INPUTS.exists() else {}
     )
-    recorded = record.get("rows", {}) if record.get("code") == code else {}
-    current = {
-        iso3: json.dumps(
-            [
-                pick,
-                {
-                    s.name: location_digests(s.name, iso3)
-                    for s in BOUNDARY_SOURCES
-                    if (CONFORMED / s.name / iso3).is_dir()
-                },
-            ],
-            sort_keys=True,
+    cache = record.get("pairs") or (converted(record, output) if record else {})
+    decisions = read_decisions()
+    picks = dict(decisions)
+    keys, reused, todo = {}, [], {}
+    for iso3, pick in decisions:
+        digests = {
+            s.name: location_digests(s.name, iso3)
+            for s in BOUNDARY_SOURCES
+            if (CONFORMED / s.name / iso3).is_dir()
+        }
+        for level in LEVELS:
+            preferred = level_digest(digests, pick, level)
+            if not preferred:
+                continue
+            for source in digests.keys() - {pick}:
+                if not (compared := level_digest(digests, source, level)):
+                    continue
+                key = keys[(iso3, level, source)] = pair_key(level, preferred, compared)
+                if key not in cache:
+                    todo.setdefault(level, {}).setdefault(iso3, []).append(source)
+                elif cache[key] is not None:
+                    reused.append((source, level, iso3, pick, *cache[key]))
+    computed, failed = [], set()
+    for level, wanted in sorted(todo.items()):
+        print(
+            f"match: level {level}, {len(wanted)} locations to match", file=sys.stderr
         )
-        for iso3, pick in decisions
+        rows, bad = run_level(
+            level, THRESHOLD, [(i, picks[i]) for i in sorted(wanted)], wanted
+        )
+        computed += rows
+        failed |= bad
+    results = {
+        (iso3, level, source): [n, codes]
+        for source, level, iso3, _, n, codes in computed
     }
-    stale = [d for d in decisions if current[d[0]] != recorded.get(d[0])]
-    if output.exists() and (
-        gone := sorted(record.get("rows", {}).keys() - current.keys())
-    ):
-        write_output([], output, f"iso3 NOT IN ({', '.join(repr(i) for i in gone)})")
-    if stale:
-        print(f"match: {len(stale)} locations to match", file=sys.stderr)
-        for iso3 in match(stale, [1, 2, 3, 4], 0.9, output, partial=bool(recorded)):
-            current.pop(iso3)
-    else:
-        print("match: no pick or conformed changes")
-    INPUTS.write_text(json.dumps({"code": code, "rows": current}))
+    pairs = {}
+    for k, key in keys.items():
+        if k in results:
+            pairs[key] = results[k]
+        elif key in cache:
+            pairs[key] = cache[key]
+        elif k[0] not in failed:
+            # Computed without a row: the source has no units the query compares.
+            pairs[key] = None
+    # A failed location keeps its stored rows.
+    keep = " OR ".join(f"iso3 = '{i}'" for i in sorted(failed)) or "false"
+    write_output(reused + computed, output, keep)
+    print(f"match: {len(computed)} rows computed, {len(reused)} reused -> {output}")
+    INPUTS.write_text(json.dumps({"pairs": pairs}))
 
 
 def main() -> None:
