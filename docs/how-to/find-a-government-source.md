@@ -52,8 +52,10 @@ points.
   a token-only agency layer to request from the owner.
 - Cloudflare, a CAPTCHA, a bot-check page or a WAF `Access Denied`: stop
   scripting and add the host to the browser check page.
-- No answer: probe it over at most six regional relays with
-  `relay_probe.sh`, which restores `nl` and disconnects on exit, then log it.
+- No answer: probe it over at most six regional Mullvad relays
+  (`mullvad relay set location <cc>`, `mullvad connect`, then a `curl` of the
+  host), end with `mullvad relay set location nl` and `mullvad disconnect` in
+  the same command, then log it.
 
 ## Reject copies
 
