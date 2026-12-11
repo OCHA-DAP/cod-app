@@ -168,12 +168,7 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   units has a source but no `PARTS` entry, or when its `PARTS` entry lists
   a unit it lacks. A location the ADM0 layer holds as one unit MUST take
   every unit, whatever its `PARTS` entry.
-- An `ADM0_SPLIT` location's units, less its `SEED` unit, MUST be extended
-  as one layer and then cut at the pieces. A unit's part in another piece
-  MUST join the unit there it shares the most boundary with, parts under
-  1 m² MUST be dropped, and the `SEED` unit MUST take every part in its
-  piece. The build MUST raise on a part that touches no unit of its piece,
-  and when the `SEED` unit's piece holds any other unit.
+- An `ADM0_SPLIT` location's units MUST be extended per piece.
 - Units MUST be edge-matched to the ADM0 layer with `edge_mosaic`, with
   its final coverage clean only for `ADM0_SPLIT` locations and picks with matched geometry. ADM0
   area no unit covers MUST become one admin 0 unit per ADM0 unit with
