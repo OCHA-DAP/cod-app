@@ -1,0 +1,16 @@
+authority: Газар зохион байгуулалт, геодези, зураг зүйн газар (ALAGAC)
+producer: Газар зохион байгуулалт, геодези, зураг зүйн газар (ALAGAC)
+host: government
+licence: null
+licence_url: null
+# The geoportal's open data page, theme Хил зааг, layer Баг, хороо.
+url: https://nsdi.gov.mn/open-layer/
+valid_from: 2026-12-10
+langs: [mn]
+fetch: file
+layer: "https://nsdi.gov.mn/api/open-layer/24/118/3165/wfs/?service=WFS&version=2.0.0&request=GetFeature&typeNames=gp_bnd:gp_layer_c_4thorder_administrativeunit_au_view&outputFormat=application/json&srsName=EPSG:4326"
+# Unit codes are the feature ids (aimag 11, soum 1101, bag 110151).
+levels:
+  1: {code: "left(split_part(id, '.', 2), 2)", name: administrativeunitmajorclass}
+  2: {code: "left(split_part(id, '.', 2), 4)", name: administrativeunitsubclass}
+  3: {code: "split_part(id, '.', 2)", name: administrativeunitprimaryclass}

@@ -1,0 +1,17 @@
+authority: Institut Géographique National du Bénin (IGN Bénin)
+producer: Institut Géographique National du Bénin (IGN Bénin)
+host: government
+endorsement: null
+licence: Licence Ouverte / Open Licence 2.0 (Etalab)
+licence_url: https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf
+notice: IGN Bénin
+url: https://www.ign.bj/donnees/limites-des-arrondissements
+valid_from: 2026-09-20
+langs: [fr]
+fetch: file
+layer: https://www.ign.bj/donnees/limites-des-arrondissements/telecharger/3
+# Units carry no codes, so each code joins the names down the hierarchy.
+levels:
+  1: {code: DEPARTEMEN, name: DEPARTEMEN}
+  2: {code: DEPARTEMEN || '-' || COMMUNE, name: COMMUNE}
+  3: {code: DEPARTEMEN || '-' || COMMUNE || '-' || ARRONDISSE, name: ARRONDISSE}

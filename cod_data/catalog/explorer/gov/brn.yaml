@@ -1,0 +1,18 @@
+authority: Survey Department, Ministry of Development
+producer: Survey Department, Ministry of Development
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: null
+url: https://geoportal.survey.gov.bn/
+valid_from: 2024-12-04
+langs: [ms]
+fetch: arcgis
+layer: https://survey.gov.bn/server/rest/services/G2_GDBD_BR10/FeatureServer/12
+levels:
+  1:
+    code: DISTCODE
+    names: {layer: https://survey.gov.bn/server/rest/services/G2_GDBD_BR10/FeatureServer/14, name: DAERAH}
+  # MUKIMCODE repeats (six Kampong Ayer mukims share 'ka', Serasa is blank); names are unique.
+  2: {code: "DISTCODE || ' ' || MUKIM_NAME", name: MUKIM_NAME}

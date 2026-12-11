@@ -1,0 +1,16 @@
+authority: Namibia Statistics Agency (NSA)
+producer: Namibia Statistics Agency (NSA)
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: Namibia Statistics Agency
+url: https://census-atlas.nsa.org.na/
+valid_from: 2023-01-01
+langs: [en]
+fetch: file
+layer: https://census-atlas.nsa.org.na/data/constituency.geojson
+# CONST_NUM is served with stray leading spaces on some rows.
+levels:
+  1: {code: REGION_NUM, name: REGION}
+  2: {code: "REGION_NUM || lpad(trim(CONST_NUM), 2, '0')", name: CONST}

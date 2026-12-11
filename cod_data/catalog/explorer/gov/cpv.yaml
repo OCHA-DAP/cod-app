@@ -1,0 +1,15 @@
+authority: Instituto Nacional de Gestão do Território (INGT)
+producer: Instituto Nacional de Gestão do Território (INGT)
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: INGT
+url: https://idecv.gov.cv/
+valid_from: 2024-09-23
+langs: [pt]
+fetch: arcgis
+layer: https://services5.arcgis.com/bhryxyDX6bMDL3FO/arcgis/rest/services/Divisão_Administrativa_de_Cabo_Verde_teste/FeatureServer/2
+levels:
+  1: {code: nt_conc, name: nom_conc}
+  2: {code: nt_freg, name: nom_freg}

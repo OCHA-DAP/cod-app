@@ -1,0 +1,14 @@
+authority: Govern d'Andorra (Government of Andorra)
+producer: Departament d'Estadística, Govern d'Andorra
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: null
+url: https://www.estadistica.ad/portal/home/item.html?id=4dad14dfeb0b4947a22b0ab336b48720
+valid_from: 2025-01-01
+langs: [ca]
+fetch: arcgis
+layer: https://sig.govern.ad/server/rest/services/Estadistica/Cartografia_base/MapServer/3
+levels:
+  1: {code: Codi, name: Nom}

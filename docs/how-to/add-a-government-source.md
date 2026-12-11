@@ -1,11 +1,11 @@
 # Add a government source
 
 The `gov` source holds boundaries published by a location's national mapping
-or statistics agency. Each location is one YAML file in
-`cod_data/catalog/explorer/gov/`, named by its lowercase ISO3 code.
-EuroGeographics is a source of its own (see `refresh-eurogeographics.md`), so
-a file for a European location adds a Government layer next to it and leaves
-an `eurogeographics` pick unchanged.
+or statistics agency, found with `find-a-government-source.md`. Each location
+is one YAML file in `cod_data/catalog/explorer/gov/`, named by its lowercase
+ISO3 code. EuroGeographics is a source of its own (see
+`refresh-eurogeographics.md`), so a file for a European location adds a
+Government layer next to it and leaves an `eurogeographics` pick unchanged.
 
 Where no agency layer exists, a config can point at boundaries an
 organization makes with the government, such as SPC's census boundaries or
@@ -93,8 +93,10 @@ a unit in an overlap has no land in that layer.
 `fetch: arcgis` reads ArcGIS map and feature services. `fetch: file` reads a
 shapefile, GeoPackage, GeoJSON or FileGDB by URL, bare or in a zip or RAR
 archive. Add `#<layer name>` after the URL when the file holds several layers.
+`fetch: datagovsg` reads a data.gov.sg dataset, with its page URL as `layer`.
 `where` is ArcGIS SQL run by the server for ArcGIS layers, fetched by `arcgis`
-or `browser`, and DuckDB SQL for files, fetched by `file` or `browser`.
+or `browser`, and DuckDB SQL for files, fetched by `file`, `datagovsg` or
+`browser`.
 `exclude: [Shape_Area, Km2]` leaves those columns out of every ArcGIS layer
 fetched for the location. It is needed when a layer declares a field Single
 and holds values past float32 range, which geoparquet-io refuses. RAR archives need `bsdtar` (libarchive) on the path. Another

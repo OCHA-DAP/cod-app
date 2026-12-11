@@ -1,0 +1,14 @@
+authority: Government of Bermuda
+producer: Department of Planning, Government of Bermuda
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: null
+url: https://planning.gov.bm/
+valid_from: 2003-02-23
+langs: [en]
+fetch: arcgis
+layer: https://gis.planning.gov.bm/arcgis/rest/services/PlanningLayers/MapServer/23
+levels:
+  1: {code: PAR_CODE, name: NAME}

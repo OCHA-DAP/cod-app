@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import subprocess
 import zipfile
 from pathlib import Path
@@ -70,6 +71,19 @@ def fetch_file(name: str, layer: str, out: Path, where: str = "1=1") -> Path:
         http.download(url, local, refresh=True)
         FETCHED.add(url)
     return convert(name, local, layer_name, out, where)
+
+
+def fetch_datagovsg(name: str, layer: str, out: Path, where: str = "1=1") -> Path:
+    """Fetch the data.gov.sg dataset whose id (d_...) is in layer into out as served in CRS84,
+    keeping rows matching where. Its API hands out a download URL that expires in an hour."""
+    if not (found := re.search(r"d_[0-9a-f]+", layer)):
+        raise ValueError(f"{name}: no data.gov.sg dataset id in {layer}")
+    dataset = found.group()
+    api = f"https://api-open.data.gov.sg/v1/public/api/datasets/{dataset}/poll-download"
+    url = http.get(api).json()["data"]["url"]
+    local = DOWNLOADS / "files" / f"{dataset}{Path(urlsplit(url).path).suffix}"
+    http.download(url, local, refresh=True)
+    return convert(name, local, "", out, where)
 
 
 def convert(name: str, local: Path, layer_name: str, out: Path, where: str) -> Path:

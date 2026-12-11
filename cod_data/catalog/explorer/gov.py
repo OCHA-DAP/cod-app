@@ -42,7 +42,7 @@ from cod_data.catalog.explorer.dissolve import (
     rows,
 )
 from cod_data.catalog.explorer.eurogeographics import CACHE as EG_CACHE
-from cod_data.catalog.explorer.files import fetch_file
+from cod_data.catalog.explorer.files import fetch_datagovsg, fetch_file
 from cod_data.catalog.global_build import extend
 from cod_data.catalog.global_build.config import THREADS
 from cod_data.catalog.global_build.extend import clean_layer
@@ -56,7 +56,12 @@ CACHE = COD_AB_CACHE.parent / "gov"
 SOURCE = CATALOG / "explorer" / "gov" / "source"
 LEVELS = (1, 2, 3, 4)
 # browser: the server refuses scripts, so gov_browser stores the copy from a browser.
-FETCHERS = {"arcgis": fetch_layer, "file": fetch_file, "browser": None}
+FETCHERS = {
+    "arcgis": fetch_layer,
+    "file": fetch_file,
+    "datagovsg": fetch_datagovsg,
+    "browser": None,
+}
 # What one location can raise without stopping the others.
 FAILURES = (
     ValueError,

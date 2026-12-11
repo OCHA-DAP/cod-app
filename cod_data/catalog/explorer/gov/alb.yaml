@@ -1,0 +1,18 @@
+authority: Instituti i Statistikave (INSTAT)
+producer: Instituti i Statistikave (INSTAT)
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: null
+url: https://instatgis.gov.al/
+valid_from: 2026-04-10
+langs: [sq]
+fetch: arcgis
+layer: https://services7.arcgis.com/E9FE1JuiACmTPbPv/arcgis/rest/services/Administrative_Unit/FeatureServer/8
+# Lakes and lagoons are rows with no admin unit code.
+where: ID_ADMINUNIT IS NOT NULL
+levels:
+  1: {code: ID_PREFECTURE, name: NAME_PREFECTURE}
+  2: {code: ID_MUNICIPALITY, name: NAME_MUNICIPALITY}
+  3: {code: ID_ADMINUNIT, name: NAME_ADMINUNIT}
