@@ -712,11 +712,11 @@ def _build(
             tmp_dir=work,
         )
     con.close()
-    package_location(work)
+    package_location(work, iso3)
     return iso3, time.perf_counter() - t0, lvl
 
 
-def _add_back(con: duckdb.DuckDBPyConnection, work: Path) -> Path:
+def _add_back(con: duckdb.DuckDBPyConnection, work: Path, iso3: str) -> Path:
     """filled.parquet with the source units edge_mosaic dropped that touch no other ADM0 or ADM0_CUT unit,
     in their source geometry less their own ADM0; filled.parquet itself when there are none."""
     filled, original = work / "filled.parquet", work / "source_original.parquet"
@@ -740,9 +740,9 @@ def _add_back(con: duckdb.DuckDBPyConnection, work: Path) -> Path:
         CREATE OR REPLACE TEMP TABLE others AS
         SELECT geometry, ST_XMin(geometry) AS x0, ST_YMin(geometry) AS y0,
             ST_XMax(geometry) AS x1, ST_YMax(geometry) AS y1
-        FROM ({cut_sql(work.name.upper())} UNION ALL
+        FROM ({cut_sql(iso3)} UNION ALL
             SELECT geometry FROM '{work.parent.parent / "parents.parquet"}'
-            WHERE adm0_pcode <> '{work.name.upper()}');
+            WHERE adm0_pcode <> '{iso3}');
         CREATE OR REPLACE TEMP TABLE back AS
         WITH d AS (
             SELECT pcode, geometry, ST_XMin(geometry) AS x0, ST_YMin(geometry) AS y0,
@@ -778,7 +778,7 @@ def _add_back(con: duckdb.DuckDBPyConnection, work: Path) -> Path:
     return out
 
 
-def package_location(work: Path) -> None:
+def package_location(work: Path, iso3: str) -> None:
     """Write admin1 to admin4, points and lines from the filled coverage (with the dropped source
     units add-back keeps), or the ADM0 alone."""
     filled = work / "filled.parquet"
@@ -788,7 +788,7 @@ def package_location(work: Path) -> None:
         con.close()
         return
     con = connect(threads=THREADS)
-    coverage = _add_back(con, work)
+    coverage = _add_back(con, work, iso3)
     con.close()
     package(
         coverage,
@@ -805,7 +805,7 @@ def package_location(work: Path) -> None:
 def repackage(folder: Path) -> tuple[str, float]:
     """Package a built location again in place, under a new build id."""
     t0 = time.perf_counter()
-    package_location(folder)
+    package_location(folder, folder.name.upper())
     (folder / VERSION_FILE).write_text(version("topo-tools"))
     (folder / BUILD_ID_FILE).write_text(uuid.uuid4().hex)
     return folder.name.upper(), time.perf_counter() - t0
