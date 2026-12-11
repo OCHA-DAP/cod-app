@@ -235,11 +235,12 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   process after the pool. A location whose fill also fails MUST count as
   unbuilt. It MUST be listed before the merge,
   and MUST make the run exit non-zero.
-- Each location's build MUST record a fingerprint of its data: its pick,
-  its rows in the ADM0 layer without `adm0_name`, its rows in each of the
-  pick's explorer layers, the cod-ab extended layers (OCHA), the pick's
-  `BOUNDARY_SOURCES` entry and, when a unit other than the ADM0 carries the
-  ADM0 name (a source's filler), that name. A run MUST skip a built
+- Each location's build MUST record a fingerprint of its data: its rows in
+  the ADM0 layer without `adm0_name`, its rows in each of the pick's
+  explorer layers, the cod-ab extended layers (OCHA), the pick's columns and
+  levels and, when a unit other than the ADM0 carries the ADM0 name (a
+  source's filler), that name. The fingerprint MUST NOT include the pick's
+  source name, so renaming a source rebuilds nothing. A run MUST skip a built
   location whose fingerprint is unchanged, rewriting only its `valid_from`.
 - `--release` MUST also record and compare a release fingerprint: the data
   fingerprint plus the code the build runs (`build.py`, `conform.py`,

@@ -867,14 +867,15 @@ def fingerprint(
 ) -> str:
     """Hash of the data a location's build reads; with release, also the build code and engines.
     name is the ADM0 name, for a build where a unit other than the ADM0 carries it."""
-    parts = [f"source {source}", f"parents {rows[('parents', 0)].get(iso3)}"]
+    parts = [f"parents {rows[('parents', 0)].get(iso3)}"]
     if name is not None:
         parts.append(f"adm0_name {name}")
     if release:
         parts += [engine(), *(f"{p.name} {file_hash(p)}" for p in CODE)]
     if source:
+        # What the build reads of the pick, not its name, so a renamed source keeps its builds.
         entry = next(s for s in BOUNDARY_SOURCES if s.name == source)
-        parts.append(repr(entry))
+        parts.append(f"columns {COLUMNS[source]!r} levels {entry.levels}")
         parts += [f"adm{n} {rows[(source, n)].get(iso3)}" for n in entry.levels]
     if source == "ocha":
         parts += [
