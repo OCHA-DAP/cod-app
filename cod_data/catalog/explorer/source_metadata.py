@@ -78,6 +78,28 @@ def partner(
     return f"'{source}', {iso3}, {producer}, p.publisher, p.licence, p.url, {valid_from}, {updated}"
 
 
+def per_location(source: str) -> str:
+    """Metadata rows of a source with one layer per location, from each level 1 file and the
+    location's sidecar in location_sidecars."""
+    level1 = ", ".join(f"'{p}'" for p in level_paths(source, set(located(source)), 1))
+    if not level1:
+        return f"SELECT '{source}', NULL, NULL, NULL, NULL, NULL, NULL::DATE, NULL::DATE WHERE false"
+    url = PARTNERS[source]["source_url"]
+    fallback = f"'{url}'" if url else "NULL"
+    # Rows name their producer for the authority when the two differ.
+    return f"""
+        SELECT '{source}', g.iso3,
+            CASE WHEN s.producer IS NULL OR contains(s.producer, g.producer) THEN coalesce(s.producer, g.producer)
+                ELSE s.producer || ' for ' || g.producer END,
+            s.src_name1, s.src_lic, coalesce(s.url, {fallback}), g.valid_from, NULL::DATE
+        FROM (
+            SELECT iso3, array_to_string(list_sort(list_distinct(list(src_name))), '; ') AS producer,
+                max(src_date) AS valid_from
+            FROM read_parquet([{level1}], union_by_name = true) GROUP BY iso3
+        ) g
+        LEFT JOIN location_sidecars s ON s.source = '{source}' AND s.iso3 = g.iso3"""
+
+
 def main() -> None:
     for path, step in (
         (FAO_ACCESSED, "fao"),
@@ -88,8 +110,6 @@ def main() -> None:
     ):
         if not path.exists():
             raise FileNotFoundError(f"{path} missing: run the {step} step first")
-    # Each location's level 1 file, current after a single-location gov build.
-    gov_level1 = ", ".join(f"'{p}'" for p in level_paths(set(located()), 1))
     con = connect()
     multi = con.execute(f"""
         SELECT iso3 FROM read_parquet('{raw_path("ocha_adm1")}')
@@ -127,12 +147,10 @@ def main() -> None:
                 SELECT iso3, max(valid_on) AS valid_on, any_value(src_name) AS src_name
                 FROM read_parquet('{raw_path("ocha_adm1")}') GROUP BY iso3
             ) v USING (iso3);
-        CREATE TABLE gov_sidecars AS
-            SELECT * FROM (
-                SELECT *, src = 'gov' AS agency FROM {sidecars(EG_CACHE)}
-                UNION ALL BY NAME SELECT *, src = 'gov' AS agency FROM {sidecars(GOV_CACHE)}
-                UNION ALL BY NAME SELECT NULL::BOOLEAN AS endorsed WHERE false
-            ) QUALIFY row_number() OVER (PARTITION BY iso3 ORDER BY agency DESC) = 1;
+        CREATE TABLE location_sidecars AS
+            SELECT 'eurogeographics' AS source, * FROM {sidecars(EG_CACHE)}
+            UNION ALL BY NAME SELECT 'gov' AS source, * FROM {sidecars(GOV_CACHE)}
+            UNION ALL BY NAME SELECT NULL::BOOLEAN AS endorsed WHERE false;
         CREATE TABLE metadata AS
             SELECT 'ocha' AS source, o.iso3, o.producer,
                 CASE WHEN o.legacy THEN l.src_name1 ELSE c.publisher END AS publisher,
@@ -146,19 +164,8 @@ def main() -> None:
             FROM ocha o
             LEFT JOIN read_parquet('{COD_AB_COLLECTIONS}') c USING (iso3)
             LEFT JOIN {sidecars(COD_AB_LEGACY_DIR)} l USING (iso3)
-        UNION ALL
-            -- Agency rows name their producer for the authority when the two differ.
-            SELECT 'gov', g.iso3,
-                CASE WHEN s.producer IS NULL OR contains(s.producer, g.producer) THEN coalesce(s.producer, g.producer)
-                    ELSE s.producer || ' for ' || g.producer END,
-                s.src_name1, s.src_lic,
-                coalesce(s.url, '{PARTNERS["gov"]["source_url"]}'), g.valid_from, NULL::DATE
-            FROM (
-                SELECT iso3, array_to_string(list_sort(list_distinct(list(src_name))), '; ') AS producer,
-                    max(src_date) AS valid_from
-                FROM read_parquet([{gov_level1}], union_by_name = true) GROUP BY iso3
-            ) g
-            LEFT JOIN gov_sidecars s USING (iso3)
+        UNION ALL {per_location("gov")}
+        UNION ALL {per_location("eurogeographics")}
         UNION ALL
             -- Each location's deepest level; geoBoundaries gives only the year it represents.
             SELECT 'geoboundaries', g.iso3, g.source, p.publisher, coalesce(l.licence, g.licence),
@@ -225,18 +232,18 @@ def main() -> None:
         COPY (
             SELECT m.source, m.iso3, m.producer, m.publisher, m.licence,
                 coalesce(g.licence_url, t.licence_url) AS licence_url,
-                CASE WHEN g.agency THEN g.notice ELSE l.notice END AS notice, m.url,
+                CASE WHEN m.source = 'gov' THEN g.notice ELSE l.notice END AS notice, m.url,
                 CASE WHEN m.valid_from > DATE '1900-01-01' THEN m.valid_from END AS valid_from,
                 CASE WHEN m.updated > DATE '1900-01-01' THEN m.updated END AS updated,
                 coalesce(d.selected_source = m.source, false) AS picked,
-                -- EuroGeographics layers come from national mapping agencies.
-                CASE WHEN m.source = 'gov' THEN coalesce(g.endorsed, true) END AS endorsed,
+                -- Both come from national agencies unless a config names a partner host.
+                CASE WHEN m.source IN ('gov', 'eurogeographics') THEN coalesce(g.endorsed, true) END AS endorsed,
                 e.product, e.scale
             FROM metadata m
             LEFT JOIN read_csv('{RAW_DIR / "licence_terms.csv"}', header = true, all_varchar = true) t
                 USING (licence)
             LEFT JOIN licences l ON l.source = m.source
-            LEFT JOIN gov_sidecars g ON m.source = 'gov' AND g.iso3 = m.iso3
+            LEFT JOIN location_sidecars g ON g.source = m.source AND g.iso3 = m.iso3
             LEFT JOIN (VALUES {eg_products}) e(src, product, scale) ON e.src = g.src
             LEFT JOIN {DECISIONS} d ON d.iso3 = m.iso3
             ORDER BY m.source, m.iso3

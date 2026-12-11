@@ -58,6 +58,12 @@ export const ADMIN_SOURCES = [
     labelCode: false,
   },
   {
+    id: "eurogeographics",
+    label: "EuroGeographics",
+    shortLabel: "EG",
+    levels: [1, 2, 3, 4] as AdminLevel[],
+  },
+  {
     id: "gov",
     label: "Government",
     shortLabel: "Gov",
