@@ -1,0 +1,20 @@
+authority: Biroul Național de Statistică al Republicii Moldova
+producer: Biroul Național de Statistică, lau2_2024
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: ©Biroul Național de Statistică
+url: https://geo.statistica.md/
+valid_from: 2026-03-25
+langs: [ro, en]
+fetch: arcgis
+layer: https://services-eu1.arcgis.com/Pqa2pBN0HSNd7QdR/arcgis/rest/services/lau2_2024/FeatureServer/0
+levels:
+  1:
+    code: "lau2_codst[:2]"
+    names:
+      layer: https://services-eu1.arcgis.com/Pqa2pBN0HSNd7QdR/arcgis/rest/services/lau1_2024/FeatureServer/2
+      code: lau1_codst
+      name: lau1_name_ro
+  2: {code: lau2_codst, name: lau2_name_ro, name1: lau2_name_en, type: lau2_type}

@@ -1,0 +1,16 @@
+authority: Úrad geodézie, kartografie a katastra Slovenskej republiky (ÚGKK SR)
+producer: Geodetický a kartografický ústav Bratislava (GKÚ), ZBGIS administratívne hranice
+host: government
+endorsement: null
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+notice: GKÚ Bratislava
+url: https://www.skgeodesy.sk/geoportal-en/zbgis/download
+valid_from: 2026-06-30
+langs: [sk]
+fetch: file
+layer: https://opendata.skgeodesy.sk/static/ZBGIS/usj/ah_gpkg_0.zip#obec_0
+levels:
+  1: {code: IDN2, name: NM2}
+  2: {code: IDN3, name: NM3}
+  3: {code: IDN4, name: NM4}

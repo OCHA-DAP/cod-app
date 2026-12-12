@@ -1,0 +1,24 @@
+authority: Valsts zemes dienests (VZD)
+producer: VZD, Valsts adrešu reģistra telpiskie dati
+host: government
+endorsement: null
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+notice: Valsts zemes dienests
+url: https://data.gov.lv/dati/lv/dataset/varis-atvertie-dati
+valid_from: 2026-12-11
+langs: [lv]
+fetch: file
+layer: https://data.gov.lv/dati/dataset/6b06a7e8-dedf-4705-a47b-2a7c51177473/resource/b643b1b3-223f-4394-9beb-18524f8b0b82/download/aw_shp.zip#Pagasti
+append:
+  - {layer: https://data.gov.lv/dati/dataset/6b06a7e8-dedf-4705-a47b-2a7c51177473/resource/b643b1b3-223f-4394-9beb-18524f8b0b82/download/aw_shp.zip#Pilsetas}
+levels:
+  1:
+    code: ATRIB[:4]
+    names:
+      layer: https://data.gov.lv/dati/dataset/6b06a7e8-dedf-4705-a47b-2a7c51177473/resource/b643b1b3-223f-4394-9beb-18524f8b0b82/download/aw_shp.zip#Novadi
+      code: ATRIB[:4]
+      name: SORT_NOS
+      append:
+        - {layer: https://data.gov.lv/dati/dataset/6b06a7e8-dedf-4705-a47b-2a7c51177473/resource/b643b1b3-223f-4394-9beb-18524f8b0b82/download/aw_shp.zip#Pilsetas, where: VKUR_TIPS = 101}
+  2: {code: ATRIB, name: SORT_NOS}

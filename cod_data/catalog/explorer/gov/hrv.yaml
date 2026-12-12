@@ -1,0 +1,17 @@
+authority: Državna geodetska uprava (DGU)
+producer: DGU, Registar prostornih jedinica (INSPIRE Upravne jedinice)
+host: government
+endorsement: null
+licence: Otvorena dozvola
+licence_url: https://data.gov.hr/otvorena-dozvola
+notice: Državna geodetska uprava
+url: https://geoportal.dgu.hr/services/atom/au/xml
+valid_from: 2026-12-06
+langs: [hr]
+fetch: file
+layer: https://geoportal.dgu.hr/services/atom/INSPIRE_Administrative_Units_(AU).zip#AdministrativeUnit
+where: LocalisedCharacterString = 'Jedinica lokalne samouprave'
+levels:
+  1:
+    within: {layer: https://geoportal.dgu.hr/services/atom/INSPIRE_Administrative_Units_(AU).zip#AdministrativeUnit, where: "LocalisedCharacterString = 'Županija'", code: nationalCode, name: text}
+  2: {code: nationalCode, name: text}

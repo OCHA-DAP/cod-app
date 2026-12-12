@@ -1,0 +1,21 @@
+authority: Агенция по геодезия, картография и кадастър
+producer: Агенция по геодезия, картография и кадастър, INSPIRE Administrative Units
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: © Агенция по геодезия, картография и кадастър
+url: https://inspire.cadastre.bg/arcgis/rest/services/Administrative_Unit/MapServer
+valid_from: 2026-12-12
+langs: [bg]
+fetch: arcgis
+layer: https://inspire.cadastre.bg/arcgis/rest/services/Administrative_Unit/MapServer/4
+levels:
+  1:
+    code: nationalcode
+    names:
+      layer: https://inspire.cadastre.bg/arcgis/rest/services/Administrative_Unit/MapServer/16
+      table: true
+      code: ifcid
+      name: name
+      via: {layer: https://inspire.cadastre.bg/arcgis/rest/services/Administrative_Unit/MapServer/4, code: nationalcode, key: ifcid}

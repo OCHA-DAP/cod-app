@@ -1,0 +1,20 @@
+authority: Główny Urząd Geodezji i Kartografii (GUGiK)
+producer: GUGiK, Państwowy Rejestr Granic, with TERYT codes
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: Główny Urząd Geodezji i Kartografii
+url: https://www.geoportal.gov.pl/pl/dane/panstwowy-rejestr-granic-prg/
+valid_from: 2026-12-03
+langs: [pl]
+fetch: file
+layer: https://opendata.geoportal.gov.pl/prg/granice/00_jednostki_administracyjne.zip#A03_Granice_gmin
+levels:
+  1:
+    code: JPT_KOD_JE[:2]
+    names: {layer: https://opendata.geoportal.gov.pl/prg/granice/00_jednostki_administracyjne.zip#A01_Granice_wojewodztw, code: JPT_KOD_JE, name: JPT_NAZWA_}
+  2:
+    code: JPT_KOD_JE[:4]
+    names: {layer: https://opendata.geoportal.gov.pl/prg/granice/00_jednostki_administracyjne.zip#A02_Granice_powiatow, code: JPT_KOD_JE, name: JPT_NAZWA_}
+  3: {code: JPT_KOD_JE, name: JPT_NAZWA_}

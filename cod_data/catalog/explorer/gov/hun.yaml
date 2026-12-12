@@ -1,0 +1,18 @@
+authority: Lechner Tudásközpont
+producer: Lechner Tudásközpont, INSPIRE Közigazgatási egységek 2025
+host: government
+endorsement: null
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+notice: Lechner Tudásközpont
+url: https://inspire.lechnerkozpont.hu/inspire/atom/DLS_AdministrativeUnits2025.xml
+valid_from: 2025-09-01
+langs: [hu]
+fetch: file
+layer: https://inspire.lechnerkozpont.hu/inspire/atom/data/AdministrativeUnits2025.zip
+where: desn = 'Vármegye'
+levels:
+  1:
+    code: shn[:4]
+    names: {layer: https://inspire.lechnerkozpont.hu/inspire/atom/data/AdministrativeUnits2025.zip, where: "desn = 'Régió'", code: shn, name: namn}
+  2: {code: shn, name: namn}
