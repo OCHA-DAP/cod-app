@@ -1,0 +1,20 @@
+authority: Bundesamt für Kartographie und Geodäsie (BKG)
+producer: BKG, with codes from the Amtlicher Regionalschlüssel
+host: government
+endorsement: null
+licence: Datenlizenz Deutschland, Namensnennung, Version 2.0
+licence_url: https://www.govdata.de/dl-de/by-2-0
+notice: © GeoBasis-DE / BKG
+url: https://gdz.bkg.bund.de/index.php/default/digitale-geodaten/verwaltungsgebiete/verwaltungsgebiete-1-250-000-stand-01-01-vg250-01-01.html
+valid_from: 2026-01-01
+langs: [de]
+fetch: file
+layer: https://daten.gdz.bkg.bund.de/produkte/vg/vg250_ebenen_0101/aktuell/vg250_01-01.utm32s.gpkg.ebenen.zip#vg250_gem
+levels:
+  1:
+    code: "ARS[:2]"
+    names: {layer: https://daten.gdz.bkg.bund.de/produkte/vg/vg250_ebenen_0101/aktuell/vg250_01-01.utm32s.gpkg.ebenen.zip#vg250_lan, where: GF = 4, code: "ARS[:2]", name: GEN}
+  2:
+    code: ARS[:5]
+    names: {layer: https://daten.gdz.bkg.bund.de/produkte/vg/vg250_ebenen_0101/aktuell/vg250_01-01.utm32s.gpkg.ebenen.zip#vg250_krs, where: GF = 4, code: ARS, name: GEN}
+  3: {code: ARS, name: GEN, type: BEZ}

@@ -1,0 +1,15 @@
+authority: Kadaster
+producer: Kadaster, Basisregistratie Kadaster (BRK) Bestuurlijke Gebieden
+host: government
+endorsement: null
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+notice: Kadaster
+url: https://www.pdok.nl/introductie/-/article/bestuurlijke-gebieden
+valid_from: 2026-01-01
+langs: [nl]
+fetch: file
+layer: https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/collections/gemeentegebied/items?f=json&limit=1000
+levels:
+  1: {code: ligt_in_provincie_code, name: ligt_in_provincie_naam}
+  2: {code: code, name: naam}
