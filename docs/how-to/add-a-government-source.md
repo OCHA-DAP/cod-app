@@ -45,6 +45,8 @@ levels:
 ```
 
 `code`, `name`, `name1` and `type` are DuckDB SQL over the layer's columns.
+Quote an expression holding `[`, `{`, `,` or `: ` inside a `{...}` mapping
+(`code: "ARS[:2]"`), which YAML otherwise reads as a list or a broken mapping.
 Build a code from several columns when the served one is only unique within
 its parent. `type` fills `adm<n>_type` with the unit type as the agency names
 it. Take it out of `name` when the agency writes it into each name.
@@ -62,7 +64,40 @@ from another layer's polygons:
 ```
 
 Each dissolved unit is named by the polygon holding its inscribed-circle
-centre. The run fails unless units and polygons match one to one.
+centre. The run fails unless units and polygons match one to one. With a
+`code` in `names`, units take the name of the lookup rows sharing their code
+instead. `append` in `names` adds more lookup layers, as when a parent
+level's units sit in two layers (novads and state cities in Latvia).
+`table: true` reads an ArcGIS lookup table that has no geometry. When the
+lookup rows hang off a key other than the unit code, `via` names a layer
+holding both: its `code` matches the level's code and its `key` the
+lookup's `code`. Bulgaria's cadastre keeps names in such a table, keyed by
+`ifcid`:
+
+```yaml
+names:
+  layer: https://inspire.cadastre.bg/arcgis/rest/services/Administrative_Unit/MapServer/16
+  table: true
+  code: ifcid
+  name: name
+  via: {layer: https://inspire.cadastre.bg/arcgis/rest/services/Administrative_Unit/MapServer/4, code: nationalcode, key: ifcid}
+```
+
+When the deepest layer carries no parent code at all, a level can take its
+code and name from the parent polygons holding each unit's inscribed-circle
+centre:
+
+```yaml
+  1:
+    within:
+      layer: https://example.gov/server/rest/services/Counties/FeatureServer/1
+      code: COUNTY_ID
+      name: COUNTY_NAME
+```
+
+Each deepest-level unit, with all its rows, takes one parent, so a unit the
+agency splits between two parents goes to the one holding its centre. The
+run fails unless every unit falls in exactly one parent polygon.
 
 When the agency splits the deepest units across layers, such as rural units
 in one and urban areas in another, add the other layers' rows with `append`:
@@ -91,15 +126,19 @@ Each unit keeps the part of an overlap nearer its own land. The run fails when
 a unit in an overlap has no land in that layer.
 
 `fetch: arcgis` reads ArcGIS map and feature services. `fetch: file` reads a
-shapefile, GeoPackage, GeoJSON or FileGDB by URL, bare or in a zip or RAR
-archive. Add `#<layer name>` after the URL when the file holds several layers.
+shapefile, GeoPackage, GeoJSON, GML or FileGDB by URL, bare or in a zip, RAR
+or 7z archive. Add `#<layer name>` after the URL when the file holds several
+layers; in an archive of several GeoPackages it picks the one holding that layer.
 `fetch: datagovsg` reads a data.gov.sg dataset, with its page URL as `layer`.
 `where` is ArcGIS SQL run by the server for ArcGIS layers, fetched by `arcgis`
 or `browser`, and DuckDB SQL for files, fetched by `file`, `datagovsg` or
 `browser`.
 `exclude: [Shape_Area, Km2]` leaves those columns out of every ArcGIS layer
 fetched for the location. It is needed when a layer declares a field Single
-and holds values past float32 range, which geoparquet-io refuses. RAR archives need `bsdtar` (libarchive) on the path. Another
+and holds values past float32 range, which geoparquet-io refuses.
+`user_agent: Mozilla/5.0` sends that User-Agent with `arcgis` and `file`
+fetches, for servers that drop clients without a browser one (CNIG, the
+Cyprus land survey). RAR and 7z archives need `bsdtar` (libarchive) on the path. Another
 kind of server needs a new entry in `FETCHERS` in
 `cod_data/catalog/explorer/gov.py`.
 
@@ -111,7 +150,10 @@ product with `where`.
 Each fetch stores the layer as served, with every column, in the catalog at
 `explorer/gov/source/<iso3>/<iso3>.parquet`. `<iso3>_fetch.json` beside it
 records the layer, filter, row count and fetch date. Name lookup layers are
-stored as `<iso3>_names<n>.parquet`, appended layers as
+stored as `<iso3>_names<n>.parquet` (their appended layers as
+`<iso3>_names<n>_<i>.parquet`, their `via` layer as
+`<iso3>_via<n>.parquet`), parent layers for `within` as
+`<iso3>_within<n>.parquet`, appended layers as
 `<iso3>_append<i>.parquet` and the overlaps layer as
 `<iso3>_overlaps.parquet`. The build reads the stored copy. When a fetch fails, the build uses the copy already stored and prints its fetch date,
 as long as that copy came from the same `layer` and `where`.
