@@ -81,11 +81,11 @@ FAILURES = (
 KEYS = {
     "authority", "producer", "host", "endorsement", "licence", "licence_url",
     "notice", "url", "valid_from", "langs", "fetch", "layer", "where", "exclude", "levels",
-    "overlaps", "unassigned", "append", "user_agent",
+    "overlaps", "unassigned", "append", "user_agent", "apikey_env", "split",
 }  # fmt: skip
 OPTIONAL_KEYS = {
     "where", "exclude", "endorsement", "notice", "overlaps", "unassigned", "append",
-    "user_agent",
+    "user_agent", "apikey_env", "split",
 }  # fmt: skip
 LEVEL_KEYS = {"code", "name", "name1", "names", "type", "within"}
 NAMES_KEYS = {"layer", "where", "name", "code", "append", "table", "via"}
@@ -93,6 +93,7 @@ VIA_KEYS = {"layer", "where", "code", "key"}
 WITHIN_KEYS = {"layer", "where", "code", "name"}
 APPEND_KEYS = {"layer", "where"}
 OVERLAPS_KEYS = {"layer", "where", "code"}
+SPLIT_KEYS = {"layer", "where", "min_width"}
 
 
 @dataclass(frozen=True)
@@ -124,6 +125,8 @@ def load(path: Path) -> Config:
         raise ValueError(f"{path.name}: exclude needs fetch arcgis")
     if "user_agent" in raw and raw["fetch"] not in ("arcgis", "file"):
         raise ValueError(f"{path.name}: user_agent needs fetch arcgis or file")
+    if "apikey_env" in raw and raw["fetch"] != "file":
+        raise ValueError(f"{path.name}: apikey_env needs fetch file")
     if not isinstance(raw["valid_from"], date):
         raise TypeError(f"{path.name}: valid_from must be a date")
     levels = raw["levels"]
@@ -174,6 +177,9 @@ def load(path: Path) -> Config:
     over = raw.get("overlaps", {})
     if over and ({"layer", "code"} - over.keys() or over.keys() - OVERLAPS_KEYS):
         raise ValueError(f"{path.name}: overlaps needs layer and code")
+    split = raw.get("split", {})
+    if split and ({"layer", "min_width"} - split.keys() or split.keys() - SPLIT_KEYS):
+        raise ValueError(f"{path.name}: split needs layer and min_width")
     digest = hashlib.sha256(path.read_bytes() + build_code()).hexdigest()
     return Config(iso3, raw, digest)
 
@@ -228,6 +234,10 @@ def fetched(
     tmp = out.with_name(f".{out.name}")
     # Columns left out of every layer, and a User-Agent for servers that refuse the client's.
     extra = {k: cfg.raw[k] for k in ("exclude", "user_agent") if k in cfg.raw}
+    if env := cfg.raw.get("apikey_env"):
+        if not (key := os.environ.get(env)):
+            raise RuntimeError(f"{cfg.iso3}: set {env} in .env")
+        extra["apikey"] = key
     try:
         FETCHERS[fetch or cfg.raw["fetch"]](
             f"gov_{cfg.key}{suffix}", layer, tmp, where, **extra
@@ -377,6 +387,60 @@ def assign_unassigned(con, cfg: Config) -> None:
     print(f"{cfg.iso3}: {n} rows without a code joined to their nearest unit")
 
 
+def split_rows(con, cfg: Config, rows: str) -> str:
+    """Cut rows at the split layer's polygons into a table whose split_ columns carry the
+    polygon's attributes; a piece narrower than min_width joins the touching piece in the
+    same polygon with the longest shared boundary."""
+    spec = cfg.raw["split"]
+    path = fetched(cfg, "_split", spec["layer"], spec.get("where") or "1=1")
+    cols = [r[0] for r in con.execute(f"DESCRIBE {rows}").fetchall()]
+    side = [r[0] for r in con.execute(f"DESCRIBE '{path}'").fetchall()]
+    side = [c for c in side if c != "geometry"]
+    main = [c for c in cols if c != "geometry"]
+    con.execute(f"""
+        CREATE TABLE src AS SELECT row_number() OVER () AS mid, * FROM {rows};
+        CREATE TABLE side AS
+        SELECT row_number() OVER () AS sid,
+            {", ".join(f'"{c}" AS "split_{c}"' for c in side)},
+            ST_MakeValid(geometry) AS geometry
+        FROM read_parquet('{path}');
+        CREATE TABLE piece AS
+        SELECT row_number() OVER () AS pid, m.mid, s.sid,
+            ST_CollectionExtract(ST_Intersection(ST_MakeValid(m.geometry), s.geometry), 3)
+                AS geometry
+        FROM src m JOIN side s ON ST_Intersects(m.geometry, s.geometry);
+        DELETE FROM piece WHERE ST_IsEmpty(geometry);
+    """)
+    lon = con.execute(
+        "SELECT ST_X(ST_Centroid(ST_Extent_Agg(geometry))) FROM piece"
+    ).fetchall()[0][0]
+    utm = f"EPSG:{32601 + int((lon + 180) // 6)}"
+    con.execute(f"""
+        ALTER TABLE piece ADD COLUMN narrow BOOLEAN;
+        UPDATE piece SET narrow = (ST_MaximumInscribedCircle(
+            ST_Transform(geometry, 'OGC:CRS84', '{utm}'))).radius < {spec["min_width"] / 2};
+        CREATE TABLE moved AS
+        SELECT n.pid, arg_max(w.mid, ST_Length(ST_Intersection(
+            ST_Boundary(n.geometry), ST_Boundary(w.geometry)))) AS mid
+        FROM (SELECT * FROM piece WHERE narrow) n
+        JOIN (SELECT * FROM piece WHERE NOT narrow) w
+            ON n.sid = w.sid AND ST_Intersects(n.geometry, w.geometry)
+        GROUP BY n.pid;
+        UPDATE piece SET mid = moved.mid FROM moved WHERE piece.pid = moved.pid;
+        CREATE TABLE cut AS
+        SELECT {", ".join(f'm."{c}"' for c in main)},
+            {", ".join(f's."split_{c}"' for c in side)}, p.geometry
+        FROM piece p JOIN src m USING (mid) JOIN side s USING (sid);
+    """)
+    narrow, joined = con.execute(
+        "SELECT count(*) FILTER (narrow), (SELECT count(*) FROM moved) FROM piece"
+    ).fetchall()[0]
+    print(
+        f"{cfg.iso3}: {narrow} pieces narrower than {spec['min_width']} m, {joined} joined"
+    )
+    return "cut"
+
+
 def split_overlaps(con, cfg: Config, work: Path) -> None:
     """Give each area two deepest-level units share to the unit whose land, from the overlaps
     layer, is nearest, exiting when a unit in an overlap has no land of its own."""
@@ -458,6 +522,9 @@ def build(cfg: Config) -> None:
             if col in v:
                 exprs.append(f"nullif(trim(({v[col]})::VARCHAR), '') AS {col}_{n}")
     con = connect()
+    if "split" in cfg.raw:
+        con.execute(f"CREATE TABLE rows AS {rows}")
+        rows = f"SELECT * FROM {split_rows(con, cfg, 'rows')}"
     con.execute(f"""
         CREATE TABLE leaf AS
         SELECT {", ".join(exprs)}, ST_MakeValid(geometry) AS geometry
@@ -547,7 +614,8 @@ def build_code() -> bytes:
     """The fetch and build functions without docstrings or comments, the modules they call,
     and the engines."""
     funcs = (load, stored, fetch_record, stored_from, write_record, fetched)
-    funcs += (lookup_names, assign_within, assign_unassigned, split_overlaps, build)
+    funcs += (lookup_names, assign_within, assign_unassigned, split_rows)
+    funcs += (split_overlaps, build)
     code = "".join(code_of(inspect.getsource(f)) for f in funcs)
     modules = (arcgis, files, dissolve, geoparquet)
     return (

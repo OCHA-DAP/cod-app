@@ -7,9 +7,10 @@ import subprocess
 import zipfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 import duckdb
+import httpx2
 from geoparquet_io.core.convert import convert_to_geoparquet
 from geoparquet_io.core.reproject import reproject
 
@@ -79,7 +80,12 @@ def layers(path: Path) -> set[str]:
 
 
 def fetch_file(
-    name: str, layer: str, out: Path, where: str = "1=1", user_agent: str | None = None
+    name: str,
+    layer: str,
+    out: Path,
+    where: str = "1=1",
+    user_agent: str | None = None,
+    apikey: str | None = None,
 ) -> Path:
     """Fetch the file at layer (URL, #<layer name> for one of several) into out in CRS84, rows
     matching where, raising on none or a null geometry; user_agent replaces the client's."""
@@ -89,7 +95,17 @@ def fetch_file(
     local = DOWNLOADS / "files" / f"{digest}_{Path(urlsplit(url).path).name}"
     if url not in FETCHED:
         headers = {"User-Agent": user_agent} if user_agent else {}
-        http.download(url, local, refresh=True, headers=headers)
+        # httpx2 params replace the URL's query instead of extending it.
+        get = (
+            f"{url}{'&' if '?' in url else '?'}{urlencode({'apikey': apikey})}"
+            if apikey
+            else url
+        )
+        try:
+            http.download(get, local, refresh=True, headers=headers)
+        except httpx2.HTTPStatusError as e:
+            # The error's URL would carry the key.
+            raise RuntimeError(f"HTTP {e.response.status_code} from {url}") from None
         FETCHED.add(url)
     return convert(name, local, layer_name, out, where)
 

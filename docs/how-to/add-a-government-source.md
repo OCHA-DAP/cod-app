@@ -99,6 +99,24 @@ Each deepest-level unit, with all its rows, takes one parent, so a unit the
 agency splits between two parents goes to the one holding its centre. The
 run fails unless every unit falls in exactly one parent polygon.
 
+When the deepest units cross their parents' borders, such as parishes that
+straddle two municipalities, `split` cuts each row at another layer's polygons
+and offers that layer's columns with a `split_` prefix:
+
+```yaml
+split:
+  layer: https://example.gov/wfs?typeNames=municipalities
+  min_width: 20    # metres across the largest circle that fits in a piece
+levels:
+  1: {code: split_municipality_id, name: split_municipality_name}
+  2: {code: "split_municipality_id || parish_id", name: parish_name}
+```
+
+A piece narrower than `min_width` joins the piece in the same polygon it shares
+the longest boundary with, so slivers where the two layers' lines disagree
+leave no units. Prefix the deepest code with the parent's when the served code
+repeats across parents.
+
 When the agency splits the deepest units across layers, such as rural units
 in one and urban areas in another, add the other layers' rows with `append`:
 
@@ -138,7 +156,9 @@ fetched for the location. It is needed when a layer declares a field Single
 and holds values past float32 range, which geoparquet-io refuses.
 `user_agent: Mozilla/5.0` sends that User-Agent with `arcgis` and `file`
 fetches, for servers that drop clients without a browser one (CNIG, the
-Cyprus land survey). RAR and 7z archives need `bsdtar` (libarchive) on the path. Another
+Cyprus land survey). `apikey_env: DATAFORDELER_APIKEY` adds `apikey=` with
+the value of that `.env` variable to every `file` fetch, and keeps the key out
+of the fetch records and error messages (Denmark's DAGI on Datafordeler). RAR and 7z archives need `bsdtar` (libarchive) on the path. Another
 kind of server needs a new entry in `FETCHERS` in
 `cod_data/catalog/explorer/gov.py`.
 
@@ -154,8 +174,8 @@ stored as `<iso3>_names<n>.parquet` (their appended layers as
 `<iso3>_names<n>_<i>.parquet`, their `via` layer as
 `<iso3>_via<n>.parquet`), parent layers for `within` as
 `<iso3>_within<n>.parquet`, appended layers as
-`<iso3>_append<i>.parquet` and the overlaps layer as
-`<iso3>_overlaps.parquet`. The build reads the stored copy. When a fetch fails, the build uses the copy already stored and prints its fetch date,
+`<iso3>_append<i>.parquet`, the split layer as `<iso3>_split.parquet` and the
+overlaps layer as `<iso3>_overlaps.parquet`. The build reads the stored copy. When a fetch fails, the build uses the copy already stored and prints its fetch date,
 as long as that copy came from the same `layer` and `where`.
 
 ## Servers that refuse scripts
