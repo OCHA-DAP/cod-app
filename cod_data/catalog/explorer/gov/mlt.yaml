@@ -1,0 +1,14 @@
+authority: Transport Malta
+producer: Transport Malta, eGIS Malta Councils
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: ©Transport Malta
+url: https://geoservices.transport.gov.mt/arcgis/rest/services/eGIS_Councils/FeatureServer
+valid_from: 2026-12-12
+langs: [mt, en]
+fetch: arcgis
+layer: https://geoservices.transport.gov.mt/arcgis/rest/services/eGIS_Councils/FeatureServer/1
+levels:
+  1: {code: "lpad(COL_SEQ::VARCHAR, 2, '0')", name: LCName_MT, name1: NAME}

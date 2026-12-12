@@ -1,0 +1,19 @@
+authority: Ελληνική Στατιστική Αρχή (ELSTAT)
+producer: ELSTAT, Ψηφιακά Χαρτογραφικά Δεδομένα (Municipalities 2021, Kallikratis regions and decentralized administrations)
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: ΕΛΣΤΑΤ
+url: https://www.statistics.gr/el/digital-cartographical-data
+valid_from: 2021-01-01
+langs: [el, en]
+fetch: file
+layer: https://www.statistics.gr/documents/20181/1194366/DHMOI_2021.zip/55e3ba79-3475-70b8-5f8a-b912eeee389c
+levels:
+  # The 2013 region files are Windows-1253 without a .cpg; the shift undoes GDAL's Latin-1 read.
+  1:
+    within: {layer: https://www.statistics.gr/documents/20181/1194366/apoke_dioiks.zip/8d4f4b5f-8242-9d72-25ab-c2a8cfae25f8, code: KALCODE, name: "array_to_string(list_transform(string_split(LEKTIKO, ''), lambda ch: CASE WHEN unicode(ch) = 162 THEN 'Ά' WHEN unicode(ch) >= 184 THEN chr(unicode(ch) + 720) ELSE ch END), '')"}
+  2:
+    within: {layer: https://www.statistics.gr/documents/20181/1194366/perifereies.zip/0ba1ee1a-e94d-e1f7-5c8d-09478aaf1b11, code: KALCODE, name: "array_to_string(list_transform(string_split(LEKTIKO, ''), lambda ch: CASE WHEN unicode(ch) = 162 THEN 'Ά' WHEN unicode(ch) >= 184 THEN chr(unicode(ch) + 720) ELSE ch END), '')"}
+  3: {code: CODE, name: NAME_GR, name1: NAME_ENG}

@@ -1,0 +1,20 @@
+authority: Direção-Geral do Território (DGT)
+producer: DGT, Carta Administrativa Oficial de Portugal (CAOP) 2025
+host: government
+endorsement: null
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+notice: Direção-Geral do Território
+url: https://www.dgterritorio.gov.pt/cartografia/cartografia-tematica/caop
+valid_from: 2025-01-01
+langs: [pt]
+fetch: file
+layer: https://geo2.dgterritorio.gov.pt/caop/CAOP_Continente_2025-gpkg.zip#cont_freguesias
+append:
+  - layer: https://geo2.dgterritorio.gov.pt/caop/CAOP_RAM_2025-gpkg.zip#ram_freguesias
+  - layer: https://geo2.dgterritorio.gov.pt/caop/CAOP_RAA_2025-gpkg.zip#raa_cen_ori_freguesias
+  - layer: https://geo2.dgterritorio.gov.pt/caop/CAOP_RAA_2025-gpkg.zip#raa_oci_freguesias
+levels:
+  1: {code: "dtmnfr[:2]", name: distrito_ilha}
+  2: {code: "dtmnfr[:4]", name: municipio}
+  3: {code: dtmnfr, name: freguesia}
