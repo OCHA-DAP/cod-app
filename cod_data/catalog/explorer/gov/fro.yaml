@@ -1,0 +1,14 @@
+authority: Umhvørvisstovan
+producer: Umhvørvisstovan, kommunur
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: ©Umhvørvisstovan
+url: https://gis.us.fo/arcgis/rest/services/fyrisitingarlig_kort/us_kommunur/MapServer
+valid_from: 2026-12-11
+langs: [fo]
+fetch: arcgis
+layer: https://gis.us.fo/arcgis/rest/services/fyrisitingarlig_kort/us_kommunur/MapServer/0
+levels:
+  1: {code: municipality_id, name: municipality}

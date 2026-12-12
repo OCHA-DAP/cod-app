@@ -1,0 +1,14 @@
+authority: Náttúrufræðistofnun (Natural Science Institute of Iceland)
+producer: Náttúrufræðistofnun, IS 50V mörk sveitarfélaga
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: Náttúrufræðistofnun, IS 50V
+url: https://gis.lmi.is/geoserver/wfs?service=WFS&request=GetCapabilities
+valid_from: 2026-09-24
+langs: [is]
+fetch: file
+layer: "https://gis.lmi.is/geoserver/wfs?service=WFS&version=2.0.0&request=GetFeature&outputFormat=application/json&typeNames=IS_50V:mork_sveitarf_svaedi"
+levels:
+  1: {code: nrsveitarfelags, name: sveitarfelag}
