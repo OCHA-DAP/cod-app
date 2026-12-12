@@ -31,7 +31,7 @@ from cod_data.catalog.common import (
     connect,
 )
 from cod_data.catalog.explorer import arcgis, conformed, dissolve, files
-from cod_data.catalog.explorer.arcgis import fetch_layer
+from cod_data.catalog.explorer.arcgis import fetch_layer, fetch_table
 from cod_data.catalog.explorer.dissolve import (
     NAMES,
     TYPED,
@@ -61,6 +61,8 @@ FETCHERS = {
     "file": fetch_file,
     "datagovsg": fetch_datagovsg,
     "browser": None,
+    # A names layer marked table: an ArcGIS table without geometry.
+    "table": fetch_table,
 }
 # What one location can raise without stopping the others.
 FAILURES = (
@@ -85,8 +87,10 @@ OPTIONAL_KEYS = {
     "where", "exclude", "endorsement", "notice", "overlaps", "unassigned", "append",
     "user_agent",
 }  # fmt: skip
-LEVEL_KEYS = {"code", "name", "name1", "names", "type"}
-NAMES_KEYS = {"layer", "where", "name"}
+LEVEL_KEYS = {"code", "name", "name1", "names", "type", "within"}
+NAMES_KEYS = {"layer", "where", "name", "code", "append", "table", "via"}
+VIA_KEYS = {"layer", "where", "code", "key"}
+WITHIN_KEYS = {"layer", "where", "code", "name"}
 APPEND_KEYS = {"layer", "where"}
 OVERLAPS_KEYS = {"layer", "where", "code"}
 
@@ -116,9 +120,10 @@ def load(path: Path) -> Config:
         raise ValueError(f"{path.name}: unknown keys {sorted(extra)}")
     if raw["fetch"] not in FETCHERS:
         raise ValueError(f"{path.name}: fetch {raw['fetch']!r} not in {[*FETCHERS]}")
-    for key in ("exclude", "user_agent"):
-        if key in raw and raw["fetch"] != "arcgis":
-            raise ValueError(f"{path.name}: {key} needs fetch arcgis")
+    if "exclude" in raw and raw["fetch"] != "arcgis":
+        raise ValueError(f"{path.name}: exclude needs fetch arcgis")
+    if "user_agent" in raw and raw["fetch"] not in ("arcgis", "file"):
+        raise ValueError(f"{path.name}: user_agent needs fetch arcgis or file")
     if not isinstance(raw["valid_from"], date):
         raise TypeError(f"{path.name}: valid_from must be a date")
     levels = raw["levels"]
@@ -127,7 +132,15 @@ def load(path: Path) -> Config:
     for n, lvl in levels.items():
         if extra := lvl.keys() - LEVEL_KEYS:
             raise ValueError(f"{path.name}: level {n} unknown keys {sorted(extra)}")
-        if "code" not in lvl or ("name" in lvl) == ("names" in lvl):
+        within = lvl.get("within", {})
+        if within:
+            if lvl.keys() & {"code", "name", "names"}:
+                raise ValueError(f"{path.name}: level {n} within takes no code or name")
+            if {"layer", "code", "name"} - within.keys() or within.keys() - WITHIN_KEYS:
+                raise ValueError(
+                    f"{path.name}: level {n} within needs layer, code, name"
+                )
+        elif "code" not in lvl or ("name" in lvl) == ("names" in lvl):
             raise ValueError(
                 f"{path.name}: level {n} needs code and one of name, names"
             )
@@ -138,6 +151,17 @@ def load(path: Path) -> Config:
         names = lvl.get("names", {})
         if names and ({"layer", "name"} - names.keys() or names.keys() - NAMES_KEYS):
             raise ValueError(f"{path.name}: level {n} names needs layer and name")
+        if names.get("table") and raw["fetch"] != "arcgis":
+            raise ValueError(f"{path.name}: level {n} names table needs fetch arcgis")
+        via = names.get("via", {})
+        if via and (
+            "code" not in names
+            or {"layer", "code", "key"} - via.keys()
+            or via.keys() - VIA_KEYS
+        ):
+            raise ValueError(
+                f"{path.name}: level {n} names via needs a names code and layer, code, key"
+            )
     for extra in raw.get("append", []):
         if (
             not isinstance(extra, dict)
@@ -185,7 +209,9 @@ def write_record(path: Path, layer: str, where: str, fetched: date) -> None:
 USE_STORED = False
 
 
-def fetched(cfg: Config, suffix: str, layer: str, where: str) -> Path:
+def fetched(
+    cfg: Config, suffix: str, layer: str, where: str, fetch: str | None = None
+) -> Path:
     """The stored copy of layer, refreshed from the server unless fetch is browser.
     A failed fetch keeps the stored copy when it came from the same layer and where."""
     out = stored(cfg.key, suffix)
@@ -203,7 +229,9 @@ def fetched(cfg: Config, suffix: str, layer: str, where: str) -> Path:
     # Columns left out of every layer, and a User-Agent for servers that refuse the client's.
     extra = {k: cfg.raw[k] for k in ("exclude", "user_agent") if k in cfg.raw}
     try:
-        FETCHERS[cfg.raw["fetch"]](f"gov_{cfg.key}{suffix}", layer, tmp, where, **extra)
+        FETCHERS[fetch or cfg.raw["fetch"]](
+            f"gov_{cfg.key}{suffix}", layer, tmp, where, **extra
+        )
     except FAILURES as e:
         if not stored_from(out, layer, where):
             tmp.unlink(missing_ok=True)
@@ -222,17 +250,57 @@ def fetched(cfg: Config, suffix: str, layer: str, where: str) -> Path:
 
 
 def lookup_names(con, cfg: Config, n: int) -> None:
-    """Table names<n> (code, name): each level-n unit named by the lookup polygon holding its
-    inscribed-circle centre, exiting unless units and lookup polygons match 1:1."""
+    """Table names<n> (code, name): each level-n unit named by the lookup rows sharing its code
+    when the spec has one, else by the lookup polygon holding its inscribed-circle centre,
+    exiting unless units and lookup codes or polygons match 1:1."""
     spec = cfg.levels[n]["names"]
-    path = fetched(cfg, f"_names{n}", spec["layer"], spec.get("where") or "1=1")
+    fetch = "table" if spec.get("table") else None
+    paths = [
+        fetched(cfg, f"_names{n}", spec["layer"], spec.get("where") or "1=1", fetch)
+    ] + [
+        fetched(cfg, f"_names{n}_{i}", a["layer"], a.get("where") or "1=1", fetch)
+        for i, a in enumerate(spec.get("append", []), 1)
+    ]
+    src = "[" + ", ".join(f"'{p}'" for p in paths) + "], union_by_name = true"
+    if via := spec.get("via"):
+        # The via layer carries both the unit code and the key the names rows hang off.
+        vpath = fetched(cfg, f"_via{n}", via["layer"], via.get("where") or "1=1")
+        con.execute(f"""
+            CREATE TABLE lookup{n} AS SELECT DISTINCT v.code, t.name
+            FROM (SELECT trim(({via["code"]})::VARCHAR) AS code,
+                    trim(({via["key"]})::VARCHAR) AS k FROM read_parquet('{vpath}')) v
+            JOIN (SELECT trim(({spec["code"]})::VARCHAR) AS k,
+                    ({spec["name"]})::VARCHAR AS name FROM read_parquet({src})) t
+            ON t.k = v.k;
+            CREATE TABLE names{n} AS SELECT * FROM lookup{n}
+            WHERE code IN (SELECT DISTINCT c{n} FROM leaf);
+        """)
+    elif "code" in spec:
+        con.execute(f"""
+            CREATE TABLE lookup{n} AS SELECT DISTINCT trim(({spec["code"]})::VARCHAR) AS code,
+                {spec["name"]}::VARCHAR AS name FROM read_parquet({src});
+            CREATE TABLE names{n} AS SELECT * FROM lookup{n}
+            WHERE code IN (SELECT DISTINCT c{n} FROM leaf);
+        """)
+    if "code" in spec:
+        units, lookups, hits, codes = con.execute(f"""
+            SELECT (SELECT count(DISTINCT c{n}) FROM leaf),
+                (SELECT count(DISTINCT code) FROM lookup{n}), count(*), count(DISTINCT code)
+            FROM names{n}
+        """).fetchall()[0]
+        if not units == lookups == hits == codes:
+            sys.exit(
+                f"{cfg.iso3} level {n}: {units} units, {lookups} name codes, "
+                f"{hits} names over {codes} units, not 1:1"
+            )
+        return
     con.execute(f"""
         CREATE TABLE units{n} AS
         SELECT c{n} AS code, (ST_MaximumInscribedCircle(ST_Union_Agg(geometry))).center AS pt
         FROM leaf GROUP BY 1;
         CREATE TABLE lookup{n} AS
         SELECT row_number() OVER () AS lid, {spec["name"]}::VARCHAR AS name, geometry
-        FROM read_parquet('{path}');
+        FROM read_parquet({src});
         CREATE TABLE names{n} AS
         SELECT u.code, l.lid, l.name FROM units{n} u
         JOIN lookup{n} l ON ST_Contains(l.geometry, u.pt);
@@ -247,6 +315,41 @@ def lookup_names(con, cfg: Config, n: int) -> None:
             f"{cfg.iso3} level {n}: {units} units, {lookups} name polygons, "
             f"{hits} matches over {codes} units and {lids} polygons, not 1:1"
         )
+
+
+def assign_within(con, cfg: Config, n: int) -> None:
+    """Give each deepest-level unit the level-n code and name of the parent polygon holding
+    its inscribed-circle centre, exiting unless every unit falls in exactly one."""
+    spec = cfg.levels[n]["within"]
+    path = fetched(cfg, f"_within{n}", spec["layer"], spec.get("where") or "1=1")
+    unit = f"coalesce(c{max(cfg.levels)}, 'row' || rowid)"
+    con.execute(f"""
+        ALTER TABLE leaf ADD COLUMN uid VARCHAR;
+        UPDATE leaf SET uid = {unit};
+        CREATE TABLE parents{n} AS
+        SELECT nullif(trim(({spec["code"]})::VARCHAR), '') AS code,
+            nullif(trim(({spec["name"]})::VARCHAR), '') AS name, geometry
+        FROM read_parquet('{path}');
+        CREATE TABLE within{n} AS
+        SELECT u.uid, p.code, p.name
+        FROM (SELECT uid, (ST_MaximumInscribedCircle(ST_Union_Agg(geometry))).center AS pt
+            FROM leaf GROUP BY uid) u
+        JOIN parents{n} p ON ST_Contains(p.geometry, u.pt);
+    """)
+    units, hits, matched = con.execute(f"""
+        SELECT (SELECT count(DISTINCT uid) FROM leaf), count(*), count(DISTINCT uid)
+        FROM within{n}
+    """).fetchall()[0]
+    if not units == hits == matched:
+        sys.exit(
+            f"{cfg.iso3} level {n}: {units} units, {hits} parent matches over "
+            f"{matched} units, not one parent each"
+        )
+    con.execute(f"""
+        UPDATE leaf SET c{n} = w.code, name_{n} = w.name FROM within{n} w
+        WHERE leaf.uid = w.uid;
+        ALTER TABLE leaf DROP COLUMN uid;
+    """)
 
 
 def assign_unassigned(con, cfg: Config) -> None:
@@ -347,6 +450,9 @@ def build(cfg: Config) -> None:
     langs = [*cfg.raw["langs"], None, None, None, None][:4]
     exprs = []
     for n, v in cfg.levels.items():
+        if "within" in v:
+            exprs.append(f"NULL::VARCHAR AS c{n}, NULL::VARCHAR AS name_{n}")
+            continue
         exprs.append(f"nullif(trim(({v['code']})::VARCHAR), '') AS c{n}")
         for col in ("name", "name1", "type"):
             if col in v:
@@ -357,6 +463,9 @@ def build(cfg: Config) -> None:
         SELECT {", ".join(exprs)}, ST_MakeValid(geometry) AS geometry
         FROM ({rows})
     """)
+    for n, v in cfg.levels.items():
+        if "within" in v:
+            assign_within(con, cfg, n)
     if cfg.raw.get("unassigned"):
         assign_unassigned(con, cfg)
     if nulls := con.execute(
@@ -438,7 +547,7 @@ def build_code() -> bytes:
     """The fetch and build functions without docstrings or comments, the modules they call,
     and the engines."""
     funcs = (load, stored, fetch_record, stored_from, write_record, fetched)
-    funcs += (lookup_names, assign_unassigned, split_overlaps, build)
+    funcs += (lookup_names, assign_within, assign_unassigned, split_overlaps, build)
     code = "".join(code_of(inspect.getsource(f)) for f in funcs)
     modules = (arcgis, files, dissolve, geoparquet)
     return (
