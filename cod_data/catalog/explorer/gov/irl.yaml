@@ -1,0 +1,18 @@
+authority: Tailte Éireann
+producer: Tailte Éireann, National Statutory Boundaries 2026
+host: government
+endorsement: null
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+notice: Tailte Éireann
+url: https://tailte.ie/en/surveying/products/professional-mapping/boundary-data
+valid_from: 2026-01-01
+langs: [en, ga]
+fetch: arcgis
+layer: https://services-eu1.arcgis.com/FH5XCsx8rYXqnjF5/arcgis/rest/services/National_Statutory_Boundaries_-_Electoral_Divisions_Ungeneralised_-_2026/FeatureServer/2
+levels:
+  1:
+    within: {layer: https://services-eu1.arcgis.com/FH5XCsx8rYXqnjF5/arcgis/rest/services/National_Statutory_Boundaries_-_Local_Authorities__Ungeneralised_-_2026/FeatureServer/3, code: "BDY_ID::BIGINT::VARCHAR", name: ENG_NAME_VALUE}
+  2:
+    within: {layer: https://services-eu1.arcgis.com/FH5XCsx8rYXqnjF5/arcgis/rest/services/national_Statutory_Boundaries_-_Local_Electoral_Areas_Ungeneralised_2026/FeatureServer/4, code: "BDY_ID::BIGINT::VARCHAR", name: ENG_NAME_VALUE}
+  3: {code: "BDY_ID::BIGINT::VARCHAR", name: ENG_NAME_VALUE, name1: GLE_NAME_VALUE}
