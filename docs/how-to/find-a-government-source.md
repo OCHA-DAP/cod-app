@@ -58,15 +58,19 @@ points.
 
 ## Stop on a host
 
-- Every folder answers `Token Required`, or the site is login-only: log it as
-  a token-only agency layer to request from the owner.
+- Every folder answers `Token Required`, or the site is login-only: look for
+  a free self-service account first (Datafordeler issues API keys to users
+  who sign up by email, used through `apikey_env`), else log it as a
+  token-only agency layer to request from the owner.
 - Cloudflare, a CAPTCHA, a bot-check page, a WAF `Access Denied`, a plain
   `403 Forbidden` or a `407`: stop scripting and add the host to the browser
   check page. Relays are for hosts that don't answer, never for a refusal.
 - No answer: probe it over at most six regional Mullvad relays
   (`mullvad relay set location <cc>`, `mullvad connect`, then a `curl` of the
   host), end with `mullvad relay set location nl` and `mullvad disconnect` in
-  the same command, then log it.
+  the same command, then log it. A host that answers only from its own
+  country (Datafordeler and Greenland's grunddata.nanoq.gl from Denmark)
+  needs that relay for every fetch, so its builds run by hand.
 
 ## Reject copies
 
