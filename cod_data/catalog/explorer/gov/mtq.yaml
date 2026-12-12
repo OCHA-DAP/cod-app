@@ -1,0 +1,24 @@
+authority: Institut national de l'information géographique et forestière (IGN)
+producer: IGN, with codes from INSEE's Code officiel géographique
+host: government
+endorsement: null
+licence: Licence Ouverte v2.0
+licence_url: https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf
+notice: IGN, ADMIN EXPRESS COG
+url: https://geoservices.ign.fr/adminexpress
+valid_from: 2026-01-01
+langs: [fr]
+fetch: file
+layer: https://data.geopf.fr/telechargement/download/ADMIN-EXPRESS-COG/ADMIN-EXPRESS-COG_4-0__GEOPARQUET_WGS84G_FRA_2026-01-01/commune.parquet
+where: code_insee_du_departement = '972'
+levels:
+  1:
+    code: code_insee_de_la_region
+    names: {layer: https://data.geopf.fr/telechargement/download/ADMIN-EXPRESS-COG/ADMIN-EXPRESS-COG_4-0__GEOPARQUET_WGS84G_FRA_2026-01-01/region.parquet, where: "code_insee = '02'", name: nom_officiel}
+  2:
+    code: code_insee_du_departement
+    names: {layer: https://data.geopf.fr/telechargement/download/ADMIN-EXPRESS-COG/ADMIN-EXPRESS-COG_4-0__GEOPARQUET_WGS84G_FRA_2026-01-01/departement.parquet, where: "code_insee = '972'", name: nom_officiel}
+  3:
+    code: code_insee_de_l_arrondissement
+    names: {layer: https://data.geopf.fr/telechargement/download/ADMIN-EXPRESS-COG/ADMIN-EXPRESS-COG_4-0__GEOPARQUET_WGS84G_FRA_2026-01-01/arrondissement.parquet, where: "code_insee_du_departement = '972'", name: nom_officiel}
+  4: {code: code_insee, name: nom_officiel}
