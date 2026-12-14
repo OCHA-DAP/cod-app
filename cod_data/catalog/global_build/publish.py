@@ -148,9 +148,11 @@ def tile(con: duckdb.DuckDBPyConnection, parquet: Path, layer: str) -> None:
     )
     if not rows:
         # An empty layer isn't published: it carries no data and fails portolan's PTL-DAT-007.
+        # A freshly written empty layer untracks its tiles too, even ones already gone.
+        written = parquet.exists()
         for f in (parquet, pmtiles):
-            if f.exists():
-                f.unlink()
+            if f.exists() or written:
+                f.unlink(missing_ok=True)
                 rm = source_publish.run(
                     CATALOG, "rm", "--keep", str(f.relative_to(CATALOG)), strict=False
                 )
