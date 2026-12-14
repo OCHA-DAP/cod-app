@@ -44,6 +44,7 @@ from cod_data.catalog.global_build.config import (
     FINGERPRINT_FILE,
     GAP_WIDTH,
     LANG,
+    LEGACY_LEVEL,
     LEGACY_OVERLAP,
     LEGACY_SRCID,
     MATCH,
@@ -706,6 +707,11 @@ def _add_back(con: duckdb.DuckDBPyConnection, work: Path, iso3: str) -> Path:
     return out
 
 
+def legacy_level(iso3: str, k: int) -> int:
+    """The legacy OCHA level that iso3's level k matches."""
+    return LEGACY_LEVEL.get(iso3, {}).get(k, k)
+
+
 def _legacy_srcid(con: duckdb.DuckDBPyConnection, coverage: Path, iso3: str) -> Path:
     """coverage with each LEGACY_SRCID unit's adm{k}_srcid set to the P-code of the legacy OCHA
     unit it shares LEGACY_OVERLAP of both areas with, its own area taken on the legacy land."""
@@ -714,10 +720,11 @@ def _legacy_srcid(con: duckdb.DuckDBPyConnection, coverage: Path, iso3: str) -> 
         return coverage
     con.execute(f"CREATE OR REPLACE TEMP TABLE cov AS SELECT * FROM '{coverage}'")
     for k in levels:
+        lk = legacy_level(iso3, k)
         con.execute(f"""
             CREATE OR REPLACE TEMP TABLE leg AS
-            SELECT adm{k}_pcode AS op, ST_MakeValid(geometry) AS g
-            FROM '{raw_path(f"ocha_adm{k}")}' WHERE iso3 = '{iso3}';
+            SELECT adm{lk}_pcode AS op, ST_MakeValid(geometry) AS g
+            FROM '{raw_path(f"ocha_adm{lk}")}' WHERE iso3 = '{iso3}';
             CREATE OR REPLACE TEMP TABLE unit AS
             SELECT u.gp, ST_Intersection(u.g, l.g) AS g FROM (
                 SELECT adm{k}_pcode AS gp, ST_Union_Agg(ST_MakeValid(geometry)) AS g
@@ -734,7 +741,8 @@ def _legacy_srcid(con: duckdb.DuckDBPyConnection, coverage: Path, iso3: str) -> 
         n, units = con.execute(
             "SELECT (SELECT count(*) FROM hit), (SELECT count(*) FROM unit)"
         ).fetchall()[0]
-        print(f"{iso3} adm{k}: {n}/{units} legacy P-codes", flush=True)
+        legacy = f" (legacy adm{lk})" if lk != k else ""
+        print(f"{iso3} adm{k}{legacy}: {n}/{units} legacy P-codes", flush=True)
     out = coverage.with_name("coverage_legacy.parquet")
     write_geoparquet(con, "SELECT * FROM cov", out)
     return out
@@ -854,7 +862,8 @@ def fingerprint(
         parts += [f"adm{n} {rows[(source, n)].get(iso3)}" for n in entry.levels]
     if levels := LEGACY_SRCID.get(iso3):
         parts += [
-            f"legacy adm{k} {rows.get(('ocha', k), {}).get(iso3)}" for k in levels
+            f"legacy adm{k} {rows.get(('ocha', legacy_level(iso3, k)), {}).get(iso3)}"
+            for k in levels
         ]
     if source == "ocha":
         parts += [

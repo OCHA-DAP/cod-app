@@ -190,7 +190,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   `LEGACY_SRCID` lists, where a unit sharing at least `LEGACY_OVERLAP` of
   both its area on the legacy OCHA layer's land and a legacy OCHA unit's
   area with that unit MUST take the legacy unit's P-code, after P-codes are
-  assigned. A `SEED` unit MUST take the `srcid` its config gives.
+  assigned. The legacy unit is at the level `LEGACY_LEVEL` gives, the same
+  level otherwise. A `SEED` unit MUST take the `srcid` its config gives.
 
 ## Outputs
 
