@@ -337,7 +337,10 @@ def _top(
     n = 1
     while n < lvl and stats[n][0] == 1:
         n += 1
-    return max(n - 1, SKIP.get((iso3, source), 0))
+    skip = SKIP.get((iso3, source), 0)
+    if skip >= lvl:
+        raise ValueError(f"SKIP {iso3} {source}: {skip} levels of {lvl}")
+    return max(n - 1, skip)
 
 
 def _by_parent(con: duckdb.DuckDBPyConnection, source: str, iso3: str, n: int) -> bool:
