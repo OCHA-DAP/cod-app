@@ -202,7 +202,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
 - Polygon fields MUST run from the layer's level down to adm0, each level's
   fields in the JSON Schema's order, before `version`.
 - `version` MUST be 1 and `valid_to` MUST be null. `updated` MUST be the
-  day the location was last built, read from its `build_id.txt`, when
+  day the location was last built, the date `build_id.txt` starts with
+  (its modification date when it holds only an id), when
   that day is after `RELEASED` (the day version 1 went to HDX), and null
   otherwise.
   `valid_from` MUST be recorded when the location is built, as its

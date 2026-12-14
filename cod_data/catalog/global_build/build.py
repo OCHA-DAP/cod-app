@@ -574,7 +574,7 @@ def job(
     (work / FINGERPRINT_FILE).write_text(fingerprints[named])
     if releases:
         (work / RELEASE_FILE).write_text(releases[named])
-    (work / BUILD_ID_FILE).write_text(uuid.uuid4().hex)
+    (work / BUILD_ID_FILE).write_text(build_id())
     shutil.rmtree(final, ignore_errors=True)
     work.rename(final)
     return result
@@ -764,12 +764,17 @@ def package_location(work: Path, iso3: str) -> None:
     )
 
 
+def build_id() -> str:
+    """The build day, which the merge stamps as updated, and a unique id."""
+    return f"{time.strftime('%Y-%m-%d')} {uuid.uuid4().hex}"
+
+
 def repackage(folder: Path) -> tuple[str, float]:
     """Package a built location again in place, under a new build id."""
     t0 = time.perf_counter()
     package_location(folder, folder.name.upper())
     (folder / VERSION_FILE).write_text(version("topo-tools"))
-    (folder / BUILD_ID_FILE).write_text(uuid.uuid4().hex)
+    (folder / BUILD_ID_FILE).write_text(build_id())
     return folder.name.upper(), time.perf_counter() - t0
 
 

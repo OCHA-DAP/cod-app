@@ -136,12 +136,20 @@ def units_sql(work: Path, n: int) -> str:
     )"""
 
 
+def build_day(work: Path) -> str:
+    """The day the location was built, from its build id; builds before ids held it, from the file's mtime."""
+    day = (work / BUILD_ID_FILE).read_text().split()[0]
+    if len(day) == 10 and day[4] == "-":
+        return day
+    return date.fromtimestamp((work / BUILD_ID_FILE).stat().st_mtime).isoformat()
+
+
 def polygons_sql(work: Path, n: int, names: dict[str | None, str]) -> str:
     """Level-n polygons in the schema's field order, deepest level first, with spec metadata."""
     cols = level_cols(n)
     valid_from = (work / VALID_FROM_FILE).read_text().strip()
     valid_from = f"DATE '{valid_from}'" if valid_from else "NULL::DATE"
-    built = date.fromtimestamp((work / BUILD_ID_FILE).stat().st_mtime).isoformat()
+    built = build_day(work)
     updated = f"DATE '{built}'" if built > RELEASED else "NULL::DATE"
     # Fill parts of one ADM0 unit share a code and srcid, so they merge into one row.
     # Fill rows carry the ADM0 layer's English names. A location's lang{i} is set on all its
