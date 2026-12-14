@@ -97,8 +97,10 @@ def tile_tools(*, force: bool) -> None:
 @contextmanager
 def timed(stage: str) -> Iterator[None]:
     start = time.monotonic()
-    yield
-    print(f"{stage}: {time.monotonic() - start:.0f}s", flush=True)
+    try:
+        yield
+    finally:
+        print(f"{stage}: {time.monotonic() - start:.0f}s", flush=True)
 
 
 def add_all() -> None:
@@ -136,7 +138,7 @@ def add_all() -> None:
         )
         if parquet:
             add(collection, file_date(parquet))
-    for datetime_, paths in sorted(by_date.items()):
+    for datetime_, paths in by_date.items():
         source_publish.add(CATALOG, *paths, "--datetime", datetime_)
 
 
@@ -202,10 +204,14 @@ def main() -> None:
         fix = source_publish.run(
             CATALOG, "check", "--fix", "--data-scope", "local", strict=False
         )
+    data = fix.get("data") or {}
+    # No findings means check itself errored; passed false with no error finding, a fix failed.
+    if "findings" not in data or (not data["passed"] and not data["error_count"]):
+        raise RuntimeError(f"portolan check --fix failed: {fix.get('errors')}")
     # Global polygons keep P-code order, which PTL-DAT-006 flags in large files.
     if errors := [
         f
-        for f in fix.get("data", {}).get("findings", [])
+        for f in data["findings"]
         if f.get("severity") == "error"
         and not (
             f.get("rule_id") == "PTL-DAT-006"
