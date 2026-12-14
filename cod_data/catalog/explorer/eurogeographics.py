@@ -53,6 +53,8 @@ class Product(NamedTuple):
     merge: dict[str, str]
     split: dict[str, dict[str, tuple[str, str]]]
     extra: dict[str, tuple[str, ...]]
+    # ICC whose uncoded land beside coded siblings is its own unit, coded as the parent.
+    own_land: set[str]
     agencies: Callable[[Path, list[str]], list[str]]
     only: set[str] | None
 
@@ -110,6 +112,7 @@ ERM = Product(
     # ICC whose units under one adm1 code form another country: (iso2, name).
     split={"FI": {"FI72100000": ("AX", "Åland Islands")}},
     extra={},
+    own_land={"LT"},
     agencies=_erm_agencies,
     only=None,
 )
@@ -129,6 +132,7 @@ EGM = Product(
     split={},
     # Serbia is only in the option layers (polygons, then names); optionKS draws Kosovo apart.
     extra={"RS": ("PolbndA_optionKS", "EBM_NAM_optionRS", "EBM_NAM_optionKS")},
+    own_land=set(),
     agencies=lambda _root, iccs: [_EGM_AGENCIES[i] for i in iccs if i in _EGM_AGENCIES],
     only={"BA", "BG", "GL", "HU", "RO", "RS"},
 )
@@ -209,7 +213,7 @@ def _pieces(
     con.execute(
         f"""
         CREATE OR REPLACE TABLE p AS
-        SELECT row_number() OVER () AS pid, NULLIF(SHN0, 'UNK') AS c0, {raw}, geom
+        SELECT row_number() OVER () AS pid, NULLIF(SHN0, 'UNK') AS c0, {raw}, TAA, geom
         FROM k WHERE cc = ? AND TAA <> {coastal}
     """,
         [cc],
@@ -229,6 +233,8 @@ def _pieces(
                 SELECT c{i - 1} FROM p WHERE c{i} IS NOT NULL
             )
         """)
+        if cc in product.own_land:
+            con.execute(f"UPDATE p SET c{i} = c{i - 1} WHERE c{i} IS NULL AND TAA = 1")
         deeper = ", ".join(f"c{j} = n.c{j}" for j in range(i, lvl + 1))
         con.execute(f"""
             UPDATE p SET {deeper}
@@ -263,7 +269,7 @@ def _pieces(
     con.execute(f"""
         INSERT INTO p
         SELECT (SELECT max(pid) FROM p) + row_number() OVER (),
-            {upper}, w.c{lvl}, w.geom
+            {upper}, w.c{lvl}, {coastal}, w.geom
         FROM p5 w
         JOIN (SELECT DISTINCT {", ".join(f"c{j}" for j in range(lvl + 1))} FROM p) u
           ON u.c{lvl} = w.c{lvl}
