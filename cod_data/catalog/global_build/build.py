@@ -723,9 +723,12 @@ def _legacy_srcid(con: duckdb.DuckDBPyConnection, coverage: Path, iso3: str) -> 
                 SELECT adm{k}_pcode AS gp, ST_Union_Agg(ST_MakeValid(geometry)) AS g
                 FROM cov GROUP BY 1) u, (SELECT ST_Union_Agg(g) AS g FROM leg) l;
             CREATE OR REPLACE TEMP TABLE hit AS
-            SELECT u.gp, l.op FROM unit u JOIN leg l ON ST_Intersects(u.g, l.g)
-            WHERE ST_Area_Spheroid(ST_Intersection(u.g, l.g))
-                >= {LEGACY_OVERLAP} * greatest(ST_Area_Spheroid(u.g), ST_Area_Spheroid(l.g));
+            SELECT gp, op FROM (
+                SELECT u.gp, l.op, ST_Area_Spheroid(ST_Intersection(u.g, l.g)) AS a,
+                    greatest(ST_Area_Spheroid(u.g), ST_Area_Spheroid(l.g)) AS big
+                FROM unit u JOIN leg l ON ST_Intersects(u.g, l.g))
+            WHERE a >= {LEGACY_OVERLAP} * big
+            QUALIFY row_number() OVER (PARTITION BY gp ORDER BY a DESC) = 1;
             UPDATE cov SET adm{k}_srcid = hit.op FROM hit WHERE cov.adm{k}_pcode = hit.gp;
         """)
         n, units = con.execute(
@@ -845,7 +848,9 @@ def fingerprint(
         parts.append(f"columns {COLUMNS[source]!r} {replace(entry, name='')!r}")
         parts += [f"adm{n} {rows[(source, n)].get(iso3)}" for n in entry.levels]
     if levels := LEGACY_SRCID.get(iso3):
-        parts += [f"legacy adm{k} {rows[('ocha', k)].get(iso3)}" for k in levels]
+        parts += [
+            f"legacy adm{k} {rows.get(('ocha', k), {}).get(iso3)}" for k in levels
+        ]
     if source == "ocha":
         parts += [
             f"cod-ab adm{n} {file_hash(p)}"
