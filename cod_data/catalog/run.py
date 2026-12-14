@@ -4,6 +4,10 @@ import argparse
 import re
 import runpy
 import sys
+import time
+from collections import defaultdict
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -90,12 +94,22 @@ def tile_tools(*, force: bool) -> None:
             tile_parquet(parquet, pmtiles, parquet.stem)
 
 
-def add(collection: Path, datetime_: str) -> None:
-    rel = collection.relative_to(CATALOG).as_posix()
-    source_publish.add(CATALOG, rel, "--datetime", datetime_)
+@contextmanager
+def timed(stage: str) -> Iterator[None]:
+    start = time.monotonic()
+    try:
+        yield
+    finally:
+        print(f"{stage}: {time.monotonic() - start:.0f}s", flush=True)
 
 
 def add_all() -> None:
+    """Register every collection, one portolan add per datetime."""
+    by_date: dict[str, list[str]] = defaultdict(list)
+
+    def add(collection: Path, datetime_: str) -> None:
+        by_date[datetime_].append(collection.relative_to(CATALOG).as_posix())
+
     # portolan won't register the tiles-only base map, which the push uploads anyway.
     for collection in collections(CATALOG / "explorer"):
         if (collection / f"{collection.name}.parquet").exists():
@@ -124,6 +138,8 @@ def add_all() -> None:
         )
         if parquet:
             add(collection, file_date(parquet))
+    for datetime_, paths in by_date.items():
+        source_publish.add(CATALOG, *paths, "--datetime", datetime_)
 
 
 def main() -> None:
@@ -170,36 +186,42 @@ def main() -> None:
 
     from cod_data.catalog.tools.annotate_nld import annotate_catalog
 
-    run_explorer_step("metadata")
-    annotate_catalog(TOOLS.resolve(), CACHE, metadata_only=True)
-    tile_tools(force=args.force_pmtiles)
-    add_all()
+    with timed("metadata"):
+        run_explorer_step("metadata")
+        annotate_catalog(TOOLS.resolve(), CACHE, metadata_only=True)
+        tile_tools(force=args.force_pmtiles)
+    with timed("add"):
+        add_all()
     from cod_data.catalog.global_build.publish import describe_columns
 
-    describe_columns()
-
-    annotate_catalog(TOOLS.resolve(), CACHE)
-    apply_titles(CATALOG)
-    source_publish.run(CATALOG, "readme")
-    # --fix reports failure while an unfixable warning remains, so the plain check decides.
-    fix = source_publish.run(
-        CATALOG, "check", "--fix", "--data-scope", "local", strict=False
-    )
-    if not fix["success"]:
-        print(f"portolan check --fix: {fix.get('errors')}")
-    check = source_publish.run(CATALOG, "check", "--data-scope", "local", strict=False)
+    with timed("describe"):
+        describe_columns()
+        annotate_catalog(TOOLS.resolve(), CACHE)
+        apply_titles(CATALOG)
+        source_publish.run(CATALOG, "readme")
+    # --fix re-checks after fixing; its findings decide, since it also fails on warnings.
+    with timed("check"):
+        fix = source_publish.run(
+            CATALOG, "check", "--fix", "--data-scope", "local", strict=False
+        )
+    data = fix.get("data") or {}
+    # No findings means check itself errored; passed false with no error finding, a fix failed.
+    if "findings" not in data or (not data["passed"] and not data["error_count"]):
+        raise RuntimeError(f"portolan check --fix failed: {fix.get('errors')}")
     # Global polygons keep P-code order, which PTL-DAT-006 flags in large files.
     if errors := [
-        e
-        for e in check.get("errors", [])
-        if not (
-            e.get("type") == "PTL-DAT-006"
-            and re.search(r"asset 'adm\d_polygons'", e.get("message", ""))
+        f
+        for f in data["findings"]
+        if f.get("severity") == "error"
+        and not (
+            f.get("rule_id") == "PTL-DAT-006"
+            and re.search(r"asset 'adm\d_polygons'", f.get("message", ""))
         )
     ]:
         raise RuntimeError(f"portolan check failed: {errors}")
     if args.push:
-        source_publish.push(CATALOG)
+        with timed("sync"):
+            source_publish.push(CATALOG)
 
 
 if __name__ == "__main__":
