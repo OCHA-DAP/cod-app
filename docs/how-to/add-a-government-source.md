@@ -133,6 +133,20 @@ append:
 Rows join by column name, so a level's `code` and `name` can `coalesce` the
 columns each layer uses.
 
+When the deepest units leave part of their parents uncovered, such as cities
+with no subdivisions, `fill` adds each parent polygon's uncovered area as one
+more row per part, with the parent layer's columns prefixed `fill_`:
+
+```yaml
+fill: {layer: https://example.gov/files/municipalities.json, key: muni_id, min_width: 200}
+levels:
+  3: {code: "coalesce(sub_id, muni_id || '0000')", name: "coalesce(sub_name, fill_muni_name)"}
+```
+
+`key` names the parent code both layers carry. Parts narrower than
+`min_width` metres are left out, so slivers where the two layers' lines
+disagree add no units.
+
 When the agency's deepest units overlap, as island units buffered into the sea
 can, split each shared area by nearest land from another layer the agency
 serves:
@@ -178,7 +192,7 @@ stored as `<iso3>_names<n>.parquet` (their appended layers as
 `<iso3>_names<n>_<i>.parquet`, their `via` layer as
 `<iso3>_via<n>.parquet`), parent layers for `within` as
 `<iso3>_within<n>.parquet`, appended layers as
-`<iso3>_append<i>.parquet`, the split layer as `<iso3>_split.parquet` and the
+`<iso3>_append<i>.parquet`, the split layer as `<iso3>_split.parquet`, the fill layer as `<iso3>_fill.parquet` and the
 overlaps layer as `<iso3>_overlaps.parquet`. The build reads the stored copy. When a fetch fails, the build uses the copy already stored and prints its fetch date,
 as long as that copy came from the same `layer` and `where`.
 
