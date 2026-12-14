@@ -441,6 +441,9 @@ def fill_rows(con, cfg: Config, rows: str) -> str:
         FROM fill_side f LEFT JOIN fill_cover c USING (_key);
         DELETE FROM fill_part WHERE ST_IsEmpty(geometry);
     """)
+    if not con.execute("SELECT count(*) FROM fill_part").fetchall()[0][0]:
+        print(f"{cfg.iso3}: 0 fill parts")
+        return rows
     utm = utm_of(con, "fill_part")
     r = spec["min_width"] / 2
     con.execute(f"""
