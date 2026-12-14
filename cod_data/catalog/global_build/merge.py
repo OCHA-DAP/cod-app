@@ -1,6 +1,7 @@
 """Merge each location's build into the global adm{n}_polygons, points and lines layers."""
 
 import hashlib
+from datetime import date
 from pathlib import Path
 
 import duckdb
@@ -13,6 +14,7 @@ from cod_data.catalog.global_build.config import (
     LANG,
     MAX_LVL,
     PROD_THREADS,
+    RELEASED,
     VALID_FROM_FILE,
     VERSION_FILE,
 )
@@ -139,6 +141,8 @@ def polygons_sql(work: Path, n: int, names: dict[str | None, str]) -> str:
     cols = level_cols(n)
     valid_from = (work / VALID_FROM_FILE).read_text().strip()
     valid_from = f"DATE '{valid_from}'" if valid_from else "NULL::DATE"
+    built = date.fromtimestamp((work / BUILD_ID_FILE).stat().st_mtime).isoformat()
+    updated = f"DATE '{built}'" if built > RELEASED else "NULL::DATE"
     # Fill parts of one ADM0 unit share a code and srcid, so they merge into one row.
     # Fill rows carry the ADM0 layer's English names. A location's lang{i} is set on all its
     # rows when any of its units has a name{i}.
@@ -151,7 +155,7 @@ def polygons_sql(work: Path, n: int, names: dict[str | None, str]) -> str:
         SELECT * EXCLUDE (src_lvl, geometry) REPLACE ({constant}), {AREA} AS area_sqkm,
             least(coalesce(src_lvl::INT, 0), {n}) AS level, geometry
         FROM (
-            SELECT {", ".join(cols)}, 1 AS version, NULL::DATE AS updated,
+            SELECT {", ".join(cols)}, 1 AS version, {updated} AS updated,
                 {valid_from} AS valid_from, NULL::DATE AS valid_to,
                 CASE WHEN src_lvl IS NULL THEN 'en' ELSE lang END AS lang, {", ".join(langs)},
                 src_lvl, ST_Union_Agg(geometry) AS geometry
@@ -201,8 +205,8 @@ def check(con: duckdb.DuckDBPyConnection, path: Path, n: int) -> list[str]:
         )
         + ")"
     ).fetchall()[0][0]
-    errors["version not 1, or updated or valid_to set"] = con.execute(
-        f"SELECT count(*) FROM {t} WHERE version <> 1 OR updated IS NOT NULL OR valid_to IS NOT NULL"
+    errors["version not 1, or valid_to set"] = con.execute(
+        f"SELECT count(*) FROM {t} WHERE version <> 1 OR valid_to IS NOT NULL"
     ).fetchall()[0][0]
     if any(errors.values()):
         raise ValueError(f"{path}: {errors}")
