@@ -68,7 +68,8 @@ centre. The run fails unless units and polygons match one to one. With a
 `code` in `names`, units take the name of the lookup rows sharing their code
 instead. `append` in `names` adds more lookup layers, as when a parent
 level's units sit in two layers (novads and state cities in Latvia).
-`table: true` reads an ArcGIS lookup table that has no geometry. When the
+`table: true` reads an ArcGIS lookup table that has no geometry, so it needs
+`fetch: arcgis` and a `code`. When the
 lookup rows hang off a key other than the unit code, `via` names a layer
 holding both: its `code` matches the level's code and its `key` the
 lookup's `code`. Bulgaria's cadastre keeps names in such a table, keyed by
@@ -112,9 +113,12 @@ levels:
   2: {code: "split_municipality_id || parish_id", name: parish_name}
 ```
 
-A piece narrower than `min_width` joins the piece in the same polygon it shares
-the longest boundary with, so slivers where the two layers' lines disagree
-leave no units. Prefix the deepest code with the parent's when the served code
+Each part of a cut row narrower than `min_width` joins the unit in the same
+polygon it shares the longest boundary with, so slivers where the two layers'
+lines disagree leave no units or stray fragments. A narrow part touching no
+wider part, such as an islet, stays with its unit when that unit has a wider
+part in the polygon, and otherwise joins the nearest one. The run fails when rows fall
+outside the split layer. Prefix the deepest code with the parent's when the served code
 repeats across parents.
 
 When the agency splits the deepest units across layers, such as rural units

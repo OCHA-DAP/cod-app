@@ -137,8 +137,10 @@ def load(path: Path) -> Config:
             raise ValueError(f"{path.name}: level {n} unknown keys {sorted(extra)}")
         within = lvl.get("within", {})
         if within:
-            if lvl.keys() & {"code", "name", "names"}:
-                raise ValueError(f"{path.name}: level {n} within takes no code or name")
+            if lvl.keys() & {"code", "name", "names", "name1", "type"}:
+                raise ValueError(
+                    f"{path.name}: level {n} within takes no code, name, name1 or type"
+                )
             if {"layer", "code", "name"} - within.keys() or within.keys() - WITHIN_KEYS:
                 raise ValueError(
                     f"{path.name}: level {n} within needs layer, code, name"
@@ -154,8 +156,19 @@ def load(path: Path) -> Config:
         names = lvl.get("names", {})
         if names and ({"layer", "name"} - names.keys() or names.keys() - NAMES_KEYS):
             raise ValueError(f"{path.name}: level {n} names needs layer and name")
-        if names.get("table") and raw["fetch"] != "arcgis":
-            raise ValueError(f"{path.name}: level {n} names table needs fetch arcgis")
+        if names.get("table") and (raw["fetch"] != "arcgis" or "code" not in names):
+            raise ValueError(
+                f"{path.name}: level {n} names table needs fetch arcgis and a code"
+            )
+        for extra in names.get("append", []):
+            if (
+                not isinstance(extra, dict)
+                or "layer" not in extra
+                or extra.keys() - APPEND_KEYS
+            ):
+                raise ValueError(
+                    f"{path.name}: level {n} each names append needs layer and at most where"
+                )
         via = names.get("via", {})
         if via and (
             "code" not in names
@@ -180,6 +193,11 @@ def load(path: Path) -> Config:
     split = raw.get("split", {})
     if split and ({"layer", "min_width"} - split.keys() or split.keys() - SPLIT_KEYS):
         raise ValueError(f"{path.name}: split needs layer and min_width")
+    width = split.get("min_width")
+    if split and (
+        isinstance(width, bool) or not isinstance(width, int | float) or width <= 0
+    ):
+        raise ValueError(f"{path.name}: split min_width must be a positive number")
     digest = hashlib.sha256(path.read_bytes() + build_code()).hexdigest()
     return Config(iso3, raw, digest)
 
@@ -234,11 +252,11 @@ def fetched(
     tmp = out.with_name(f".{out.name}")
     # Columns left out of every layer, and a User-Agent for servers that refuse the client's.
     extra = {k: cfg.raw[k] for k in ("exclude", "user_agent") if k in cfg.raw}
-    if env := cfg.raw.get("apikey_env"):
-        if not (key := os.environ.get(env)):
-            raise RuntimeError(f"{cfg.iso3}: set {env} in .env")
-        extra["apikey"] = key
     try:
+        if env := cfg.raw.get("apikey_env"):
+            if not (key := os.environ.get(env)):
+                raise RuntimeError(f"set {env} in .env")
+            extra["apikey"] = key
         FETCHERS[fetch or cfg.raw["fetch"]](
             f"gov_{cfg.key}{suffix}", layer, tmp, where, **extra
         )
@@ -260,9 +278,8 @@ def fetched(
 
 
 def lookup_names(con, cfg: Config, n: int) -> None:
-    """Table names<n> (code, name): each level-n unit named by the lookup rows sharing its code
-    when the spec has one, else by the lookup polygon holding its inscribed-circle centre,
-    exiting unless units and lookup codes or polygons match 1:1."""
+    """Table names<n> (code, name) from lookup rows sharing each level-n code, else from the
+    lookup polygon holding each unit's inscribed-circle centre, exiting unless 1:1."""
     spec = cfg.levels[n]["names"]
     fetch = "table" if spec.get("table") else None
     paths = [
@@ -288,7 +305,7 @@ def lookup_names(con, cfg: Config, n: int) -> None:
     elif "code" in spec:
         con.execute(f"""
             CREATE TABLE lookup{n} AS SELECT DISTINCT trim(({spec["code"]})::VARCHAR) AS code,
-                {spec["name"]}::VARCHAR AS name FROM read_parquet({src});
+                ({spec["name"]})::VARCHAR AS name FROM read_parquet({src});
             CREATE TABLE names{n} AS SELECT * FROM lookup{n}
             WHERE code IN (SELECT DISTINCT c{n} FROM leaf);
         """)
@@ -309,7 +326,7 @@ def lookup_names(con, cfg: Config, n: int) -> None:
         SELECT c{n} AS code, (ST_MaximumInscribedCircle(ST_Union_Agg(geometry))).center AS pt
         FROM leaf GROUP BY 1;
         CREATE TABLE lookup{n} AS
-        SELECT row_number() OVER () AS lid, {spec["name"]}::VARCHAR AS name, geometry
+        SELECT row_number() OVER () AS lid, ({spec["name"]})::VARCHAR AS name, geometry
         FROM read_parquet({src});
         CREATE TABLE names{n} AS
         SELECT u.code, l.lid, l.name FROM units{n} u
@@ -388,9 +405,8 @@ def assign_unassigned(con, cfg: Config) -> None:
 
 
 def split_rows(con, cfg: Config, rows: str) -> str:
-    """Cut rows at the split layer's polygons into a table whose split_ columns carry the
-    polygon's attributes; a piece narrower than min_width joins the touching piece in the
-    same polygon with the longest shared boundary."""
+    """Cut rows at the split layer's polygons, adding its columns as split_<col>; each part
+    narrower than min_width joins the touching unit in its polygon sharing the most boundary."""
     spec = cfg.raw["split"]
     path = fetched(cfg, "_split", spec["layer"], spec.get("where") or "1=1")
     cols = [r[0] for r in con.execute(f"DESCRIBE {rows}").fetchall()]
@@ -398,19 +414,30 @@ def split_rows(con, cfg: Config, rows: str) -> str:
     side = [c for c in side if c != "geometry"]
     main = [c for c in cols if c != "geometry"]
     con.execute(f"""
-        CREATE TABLE src AS SELECT row_number() OVER () AS mid, * FROM {rows};
+        CREATE TABLE src AS SELECT row_number() OVER () AS _mid, * FROM {rows};
         CREATE TABLE side AS
-        SELECT row_number() OVER () AS sid,
+        SELECT row_number() OVER () AS _sid,
             {", ".join(f'"{c}" AS "split_{c}"' for c in side)},
             ST_MakeValid(geometry) AS geometry
         FROM read_parquet('{path}');
-        CREATE TABLE piece AS
-        SELECT row_number() OVER () AS pid, m.mid, s.sid,
+        CREATE TABLE cut_whole AS
+        SELECT m._mid, s._sid,
             ST_CollectionExtract(ST_Intersection(ST_MakeValid(m.geometry), s.geometry), 3)
                 AS geometry
         FROM src m JOIN side s ON ST_Intersects(m.geometry, s.geometry);
-        DELETE FROM piece WHERE ST_IsEmpty(geometry);
+        CREATE TABLE piece AS
+        SELECT row_number() OVER () AS _pid, _mid, _sid, geometry FROM (
+            SELECT _mid, _sid, unnest(ST_Dump(geometry)).geom AS geometry FROM cut_whole)
+        WHERE NOT ST_IsEmpty(geometry);
     """)
+    rows_km2, cut_km2 = con.execute(
+        "SELECT (SELECT sum(ST_Area_Spheroid(geometry)) FROM src) / 1e6, "
+        "(SELECT sum(ST_Area_Spheroid(geometry)) FROM piece) / 1e6"
+    ).fetchall()[0]
+    if rows_km2 - cut_km2 > max(0.01, rows_km2 * 1e-6):
+        sys.exit(
+            f"{cfg.iso3}: {rows_km2 - cut_km2:.2f} km² of rows fall outside the split layer"
+        )
     lon = con.execute(
         "SELECT ST_X(ST_Centroid(ST_Extent_Agg(geometry))) FROM piece"
     ).fetchall()[0][0]
@@ -420,23 +447,29 @@ def split_rows(con, cfg: Config, rows: str) -> str:
         UPDATE piece SET narrow = (ST_MaximumInscribedCircle(
             ST_Transform(geometry, 'OGC:CRS84', '{utm}'))).radius < {spec["min_width"] / 2};
         CREATE TABLE moved AS
-        SELECT n.pid, arg_max(w.mid, ST_Length(ST_Intersection(
-            ST_Boundary(n.geometry), ST_Boundary(w.geometry)))) AS mid
+        SELECT n._pid, arg_max(w._mid, ST_Length(ST_Intersection(
+            ST_Boundary(n.geometry), ST_Boundary(w.geometry)))) AS _mid
         FROM (SELECT * FROM piece WHERE narrow) n
         JOIN (SELECT * FROM piece WHERE NOT narrow) w
-            ON n.sid = w.sid AND ST_Intersects(n.geometry, w.geometry)
-        GROUP BY n.pid;
-        UPDATE piece SET mid = moved.mid FROM moved WHERE piece.pid = moved.pid;
+            ON n._sid = w._sid AND ST_Intersects(n.geometry, w.geometry)
+        GROUP BY n._pid;
+        INSERT INTO moved
+        SELECT n._pid, arg_min(w._mid, ST_Distance(n.geometry, w.geometry))
+        FROM (SELECT * FROM piece WHERE narrow AND _pid NOT IN (SELECT _pid FROM moved)
+            AND (_mid, _sid) NOT IN (SELECT _mid, _sid FROM piece WHERE NOT narrow)) n
+        JOIN (SELECT * FROM piece WHERE NOT narrow) w ON n._sid = w._sid
+        GROUP BY n._pid;
+        UPDATE piece SET _mid = moved._mid FROM moved WHERE piece._pid = moved._pid;
         CREATE TABLE cut AS
         SELECT {", ".join(f'm."{c}"' for c in main)},
             {", ".join(f's."split_{c}"' for c in side)}, p.geometry
-        FROM piece p JOIN src m USING (mid) JOIN side s USING (sid);
+        FROM piece p JOIN src m USING (_mid) JOIN side s USING (_sid);
     """)
     narrow, joined = con.execute(
         "SELECT count(*) FILTER (narrow), (SELECT count(*) FROM moved) FROM piece"
     ).fetchall()[0]
     print(
-        f"{cfg.iso3}: {narrow} pieces narrower than {spec['min_width']} m, {joined} joined"
+        f"{cfg.iso3}: {narrow} parts narrower than {spec['min_width']} m, {joined} joined"
     )
     return "cut"
 

@@ -98,15 +98,18 @@ def fetch_table(
     headers = {"User-Agent": user_agent} if user_agent else {}
     info = get_layer_info(layer, where=where)
     page = info.max_record_count or 1000
+    oid = next(
+        (f["name"] for f in info.fields if f["type"] == "esriFieldTypeOID"), None
+    )
+    if oid is None:
+        raise RuntimeError(f"{layer} has no OID field to page by")
     rows: list[dict] = []
     while len(rows) < info.total_count:
         params = {
             "where": where,
             "outFields": "*",
             "returnGeometry": "false",
-            "orderByFields": next(
-                f["name"] for f in info.fields if f["type"] == "esriFieldTypeOID"
-            ),
+            "orderByFields": oid,
             "resultOffset": len(rows),
             "resultRecordCount": page,
             "f": "json",
