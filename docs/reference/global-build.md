@@ -186,8 +186,11 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
 
 - P-codes MUST follow `src/content/standards/specification/assignment.md`
   (`ISO3.NNN`, sort cascade with digit-only srcids by numeric value). The
-  source's own code MUST be kept in `adm{N}_srcid`. A `SEED` unit MUST take
-  the `srcid` its config gives.
+  source's own code MUST be kept in `adm{N}_srcid`, except at a level
+  `LEGACY_SRCID` lists, where a unit sharing at least `LEGACY_OVERLAP` of
+  both its area on the legacy OCHA layer's land and a legacy OCHA unit's
+  area with that unit MUST take the legacy unit's P-code, after P-codes are
+  assigned. A `SEED` unit MUST take the `srcid` its config gives.
 
 ## Outputs
 

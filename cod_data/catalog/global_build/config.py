@@ -246,3 +246,25 @@ SPLIT_PARTS = {
 SHIFT = {("QAT", "ocha"): ("EPSG:32639", -77, 77)}
 # ADM0 units (adm0_srcid) the source covers, for locations with several; the others get the ADM0 fill.
 PARTS = {"AUS": ["342"]}
+# Levels whose units take the legacy OCHA P-code they match by area as adm{n}_srcid.
+LEGACY_SRCID = {
+    "BOL": (1, 2, 3),
+    "CHN": (1, 2),
+    "DZA": (2,),
+    "GHA": (1, 2),
+    "KHM": (1, 3),
+    "MAR": (1, 2),
+    "MDA": (1,),
+    "MWI": (1, 2, 3),
+    "NAM": (1,),
+    "PAK": (1,),
+    "PAN": (1,),
+    "POL": (1, 2),
+    "SLE": (1, 2, 4),
+    "SVK": (1, 2),
+    "SWZ": (1,),
+    "URY": (2,),
+    "VNM": (1,),
+}
+# Share of both areas a unit and its legacy OCHA unit must hold in common.
+LEGACY_OVERLAP = 0.9
