@@ -9,9 +9,12 @@ url: https://www.registrucentras.lt/atviri-duomenys-ir-statistika/adresu-registr
 valid_from: 2026-12-01
 langs: [lt]
 fetch: file
-layer: https://www.registrucentras.lt/aduomenys/?byla=adr_gra_savivaldybes.json
+layer: https://www.registrucentras.lt/aduomenys/?byla=adr_gra_seniunijos.json
+fill: {layer: "https://www.registrucentras.lt/aduomenys/?byla=adr_gra_savivaldybes.json", key: SAV_KODAS, min_width: 200}
 levels:
   1:
-    code: APS_KODAS
-    names: {layer: "https://www.registrucentras.lt/aduomenys/?byla=adr_gra_apskritys.json", code: APS_KODAS, name: APS_PAV}
-  2: {code: SAV_KODAS, name: SAV_PAV}
+    within: {layer: "https://www.registrucentras.lt/aduomenys/?byla=adr_gra_apskritys.json", code: APS_KODAS, name: APS_PAV}
+  2:
+    code: SAV_KODAS
+    names: {layer: "https://www.registrucentras.lt/aduomenys/?byla=adr_gra_savivaldybes.json", code: SAV_KODAS, name: SAV_PAV}
+  3: {code: "coalesce(SEN_KODAS, SAV_KODAS || '0000')", name: "coalesce(SEN_PAV, fill_SAV_PAV)"}

@@ -81,11 +81,11 @@ FAILURES = (
 KEYS = {
     "authority", "producer", "host", "endorsement", "licence", "licence_url",
     "notice", "url", "valid_from", "langs", "fetch", "layer", "where", "exclude", "levels",
-    "overlaps", "unassigned", "append", "user_agent", "apikey_env", "split",
+    "overlaps", "unassigned", "append", "user_agent", "apikey_env", "split", "fill",
 }  # fmt: skip
 OPTIONAL_KEYS = {
     "where", "exclude", "endorsement", "notice", "overlaps", "unassigned", "append",
-    "user_agent", "apikey_env", "split",
+    "user_agent", "apikey_env", "split", "fill",
 }  # fmt: skip
 LEVEL_KEYS = {"code", "name", "name1", "names", "type", "within"}
 NAMES_KEYS = {"layer", "where", "name", "code", "append", "table", "via"}
@@ -94,6 +94,7 @@ WITHIN_KEYS = {"layer", "where", "code", "name"}
 APPEND_KEYS = {"layer", "where"}
 OVERLAPS_KEYS = {"layer", "where", "code"}
 SPLIT_KEYS = {"layer", "where", "min_width"}
+FILL_KEYS = {"layer", "where", "key", "min_width"}
 
 
 @dataclass(frozen=True)
@@ -193,11 +194,17 @@ def load(path: Path) -> Config:
     split = raw.get("split", {})
     if split and ({"layer", "min_width"} - split.keys() or split.keys() - SPLIT_KEYS):
         raise ValueError(f"{path.name}: split needs layer and min_width")
-    width = split.get("min_width")
-    if split and (
-        isinstance(width, bool) or not isinstance(width, int | float) or width <= 0
+    fill = raw.get("fill", {})
+    if fill and (
+        {"layer", "key", "min_width"} - fill.keys() or fill.keys() - FILL_KEYS
     ):
-        raise ValueError(f"{path.name}: split min_width must be a positive number")
+        raise ValueError(f"{path.name}: fill needs layer, key and min_width")
+    for name, spec in (("split", split), ("fill", fill)):
+        width = spec.get("min_width")
+        if spec and (
+            isinstance(width, bool) or not isinstance(width, int | float) or width <= 0
+        ):
+            raise ValueError(f"{path.name}: {name} min_width must be a positive number")
     digest = hashlib.sha256(path.read_bytes() + build_code()).hexdigest()
     return Config(iso3, raw, digest)
 
@@ -404,6 +411,53 @@ def assign_unassigned(con, cfg: Config) -> None:
     print(f"{cfg.iso3}: {n} rows without a code joined to their nearest unit")
 
 
+def utm_of(con, table: str) -> str:
+    """The northern UTM zone holding the centre of table's extent."""
+    lon = con.execute(
+        f"SELECT ST_X(ST_Centroid(ST_Extent_Agg(geometry))) FROM {table}"
+    ).fetchall()[0][0]
+    return f"EPSG:{32601 + int((lon + 180) // 6)}"
+
+
+def fill_rows(con, cfg: Config, rows: str) -> str:
+    """Add to rows each fill polygon's area outside the rows sharing its key, one row per part at
+    least min_width across, with the fill layer's columns as fill_<col>."""
+    spec = cfg.raw["fill"]
+    key = spec["key"]
+    path = fetched(cfg, "_fill", spec["layer"], spec.get("where") or "1=1")
+    side = [r[0] for r in con.execute(f"DESCRIBE '{path}'").fetchall()]
+    side = [c for c in side if c != "geometry"]
+    con.execute(f"""
+        CREATE TABLE fill_side AS
+        SELECT "{key}"::VARCHAR AS _key, {", ".join(f'"{c}" AS "fill_{c}"' for c in side)},
+            ST_MakeValid(geometry) AS geometry
+        FROM read_parquet('{path}');
+        CREATE TABLE fill_cover AS
+        SELECT "{key}"::VARCHAR AS _key, ST_Union_Agg(ST_MakeValid(geometry)) AS geometry
+        FROM {rows} GROUP BY 1;
+        CREATE TABLE fill_part AS
+        SELECT * EXCLUDE (geometry), unnest(ST_Dump(ST_CollectionExtract(coalesce(
+            ST_Difference(f.geometry, c.geometry), f.geometry), 3))).geom AS geometry
+        FROM fill_side f LEFT JOIN fill_cover c USING (_key);
+        DELETE FROM fill_part WHERE ST_IsEmpty(geometry);
+    """)
+    utm = utm_of(con, "fill_part")
+    r = spec["min_width"] / 2
+    con.execute(f"""
+        CREATE TABLE fill_m AS SELECT *, ST_Transform(geometry, 'OGC:CRS84', '{utm}') AS m
+        FROM fill_part;
+        DELETE FROM fill_m WHERE ST_Area(m) < pi() * {r * r};
+        DELETE FROM fill_m WHERE (ST_MaximumInscribedCircle(m)).radius < {r};
+        CREATE TABLE filled AS SELECT * FROM {rows} UNION ALL BY NAME
+        SELECT _key AS "{key}", * EXCLUDE (_key, m) FROM fill_m;
+    """)
+    n, km2 = con.execute(
+        "SELECT count(*), coalesce(sum(ST_Area(m)), 0) / 1e6 FROM fill_m"
+    ).fetchall()[0]
+    print(f"{cfg.iso3}: {n} fill parts, {km2:.1f} km²")
+    return "filled"
+
+
 def split_rows(con, cfg: Config, rows: str) -> str:
     """Cut rows at the split layer's polygons, adding its columns as split_<col>; each part
     narrower than min_width joins the touching unit in its polygon sharing the most boundary."""
@@ -439,10 +493,7 @@ def split_rows(con, cfg: Config, rows: str) -> str:
             f"{cfg.iso3}: rows cover {rows_km2:.2f} km², their cut {cut_km2:.2f} km²; "
             "rows fall outside the split layer or its polygons overlap"
         )
-    lon = con.execute(
-        "SELECT ST_X(ST_Centroid(ST_Extent_Agg(geometry))) FROM piece"
-    ).fetchall()[0][0]
-    utm = f"EPSG:{32601 + int((lon + 180) // 6)}"
+    utm = utm_of(con, "piece")
     con.execute(f"""
         ALTER TABLE piece ADD COLUMN narrow BOOLEAN;
         UPDATE piece SET narrow = (ST_MaximumInscribedCircle(
@@ -558,9 +609,14 @@ def build(cfg: Config) -> None:
             if col in v:
                 exprs.append(f"nullif(trim(({v[col]})::VARCHAR), '') AS {col}_{n}")
     con = connect()
-    if "split" in cfg.raw:
+    if "split" in cfg.raw or "fill" in cfg.raw:
         con.execute(f"CREATE TABLE rows AS {rows}")
-        rows = f"SELECT * FROM {split_rows(con, cfg, 'rows')}"
+        table = "rows"
+        if "split" in cfg.raw:
+            table = split_rows(con, cfg, table)
+        if "fill" in cfg.raw:
+            table = fill_rows(con, cfg, table)
+        rows = f"SELECT * FROM {table}"
     con.execute(f"""
         CREATE TABLE leaf AS
         SELECT {", ".join(exprs)}, ST_MakeValid(geometry) AS geometry
@@ -650,7 +706,14 @@ def build_code() -> bytes:
     """The fetch and build functions without docstrings or comments, the modules they call,
     and the engines."""
     funcs = (load, stored, fetch_record, stored_from, write_record, fetched)
-    funcs += (lookup_names, assign_within, assign_unassigned, split_rows)
+    funcs += (
+        lookup_names,
+        assign_within,
+        assign_unassigned,
+        utm_of,
+        fill_rows,
+        split_rows,
+    )
     funcs += (split_overlaps, build)
     code = "".join(code_of(inspect.getsource(f)) for f in funcs)
     modules = (arcgis, files, dissolve, geoparquet)
