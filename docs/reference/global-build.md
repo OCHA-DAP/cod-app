@@ -201,7 +201,11 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   units there with their own `level`, copying their fields down.
 - Polygon fields MUST run from the layer's level down to adm0, each level's
   fields in the JSON Schema's order, before `version`.
-- `version` MUST be 1, and `updated` and `valid_to` MUST be null.
+- `version` MUST be 1 and `valid_to` MUST be null. `updated` MUST be the
+  day the location was last built, the date `build_id.txt` starts with
+  (its modification date when it holds only an id), when
+  that day is after `RELEASED` (the day version 1 went to HDX), and null
+  otherwise.
   `valid_from` MUST be recorded when the location is built, as its
   `valid_from` in the explorer's `source_metadata`: the latest
   `valid_on` for OCHA (`source_metadata` MUST raise when a location has more than
@@ -220,7 +224,7 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   without its `lang{i}`, fields out of the JSON Schema's order, a location with more than one value,
   or a mix of null and non-null, in `version`, `updated`, `valid_from`,
   `valid_to`, `lang` or `lang1` to `lang3`, and `version` other than 1 or
-  a set `updated` or `valid_to`.
+  a set `valid_to`.
   It MUST report nulls in fields the JSON Schema types as not null. It MUST
   replace the layers only after every layer passes.
 - Staging MUST fill each global and iso3 collection's `table:columns`

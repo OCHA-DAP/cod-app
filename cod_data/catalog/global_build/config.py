@@ -13,6 +13,8 @@ RELEASE_FILE = "release.txt"
 NAMED_FILE = "adm0_named.txt"
 # Unique per build, so a forced rebuild reaches the merge and staging.
 BUILD_ID_FILE = "build_id.txt"
+# Day version 1 went to HDX; a location built after it carries its build day as updated.
+RELEASED = "2026-12-08"
 # Row groups small enough for DuckDB to compress them in parallel.
 GLOBAL_ROW_GROUP = "32MB"
 ADM0_CATALOG = Path(os.environ.get("ADM0_CATALOG", "../adm0-app/catalog"))
