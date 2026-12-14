@@ -431,12 +431,13 @@ def split_rows(con, cfg: Config, rows: str) -> str:
         WHERE NOT ST_IsEmpty(geometry);
     """)
     rows_km2, cut_km2 = con.execute(
-        "SELECT (SELECT sum(ST_Area_Spheroid(geometry)) FROM src) / 1e6, "
+        "SELECT (SELECT sum(ST_Area_Spheroid(ST_MakeValid(geometry))) FROM src) / 1e6, "
         "(SELECT sum(ST_Area_Spheroid(geometry)) FROM piece) / 1e6"
     ).fetchall()[0]
-    if rows_km2 - cut_km2 > max(0.01, rows_km2 * 1e-6):
+    if abs(rows_km2 - cut_km2) > max(0.01, rows_km2 * 1e-6):
         sys.exit(
-            f"{cfg.iso3}: {rows_km2 - cut_km2:.2f} km² of rows fall outside the split layer"
+            f"{cfg.iso3}: rows cover {rows_km2:.2f} km², their cut {cut_km2:.2f} km²; "
+            "rows fall outside the split layer or its polygons overlap"
         )
     lon = con.execute(
         "SELECT ST_X(ST_Centroid(ST_Extent_Agg(geometry))) FROM piece"
@@ -447,12 +448,14 @@ def split_rows(con, cfg: Config, rows: str) -> str:
         UPDATE piece SET narrow = (ST_MaximumInscribedCircle(
             ST_Transform(geometry, 'OGC:CRS84', '{utm}'))).radius < {spec["min_width"] / 2};
         CREATE TABLE moved AS
-        SELECT n._pid, arg_max(w._mid, ST_Length(ST_Intersection(
-            ST_Boundary(n.geometry), ST_Boundary(w.geometry)))) AS _mid
-        FROM (SELECT * FROM piece WHERE narrow) n
-        JOIN (SELECT * FROM piece WHERE NOT narrow) w
-            ON n._sid = w._sid AND ST_Intersects(n.geometry, w.geometry)
-        GROUP BY n._pid;
+        SELECT _pid, arg_max(_mid, len) AS _mid FROM (
+            SELECT n._pid, w._mid, ST_Length(ST_Intersection(
+                ST_Boundary(n.geometry), ST_Boundary(w.geometry))) AS len
+            FROM (SELECT * FROM piece WHERE narrow) n
+            JOIN (SELECT * FROM piece WHERE NOT narrow) w
+                ON n._sid = w._sid AND ST_Intersects(n.geometry, w.geometry))
+        WHERE len > 0
+        GROUP BY _pid;
         INSERT INTO moved
         SELECT n._pid, arg_min(w._mid, ST_Distance(n.geometry, w.geometry))
         FROM (SELECT * FROM piece WHERE narrow AND _pid NOT IN (SELECT _pid FROM moved)

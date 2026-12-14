@@ -115,10 +115,10 @@ levels:
 
 Each part of a cut row narrower than `min_width` joins the unit in the same
 polygon it shares the longest boundary with, so slivers where the two layers'
-lines disagree leave no units or stray fragments. A narrow part touching no
+lines disagree leave no units or stray fragments. A narrow part sharing no edge with a
 wider part, such as an islet, stays with its unit when that unit has a wider
 part in the polygon, and otherwise joins the nearest one. The run fails when rows fall
-outside the split layer. Prefix the deepest code with the parent's when the served code
+outside the split layer or its polygons overlap. Prefix the deepest code with the parent's when the served code
 repeats across parents.
 
 When the agency splits the deepest units across layers, such as rural units
