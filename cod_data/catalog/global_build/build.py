@@ -30,6 +30,7 @@ from cod_data.catalog.common import (
     DECISIONS,
     connect,
     path_of,
+    raw_path,
 )
 from cod_data.catalog.digest import row_digests
 from cod_data.catalog.global_build.adm0 import cut_sql, write_parents
@@ -43,6 +44,8 @@ from cod_data.catalog.global_build.config import (
     FINGERPRINT_FILE,
     GAP_WIDTH,
     LANG,
+    LEGACY_OVERLAP,
+    LEGACY_SRCID,
     MATCH,
     MATCH_KEY,
     MAX_LVL,
@@ -703,6 +706,37 @@ def _add_back(con: duckdb.DuckDBPyConnection, work: Path, iso3: str) -> Path:
     return out
 
 
+def _legacy_srcid(con: duckdb.DuckDBPyConnection, coverage: Path, iso3: str) -> Path:
+    """coverage with each LEGACY_SRCID unit's adm{k}_srcid set to the P-code of the legacy OCHA
+    unit it shares LEGACY_OVERLAP of both areas with, its own area taken on the legacy land."""
+    levels = LEGACY_SRCID.get(iso3, ())
+    if not levels:
+        return coverage
+    con.execute(f"CREATE OR REPLACE TEMP TABLE cov AS SELECT * FROM '{coverage}'")
+    for k in levels:
+        con.execute(f"""
+            CREATE OR REPLACE TEMP TABLE leg AS
+            SELECT adm{k}_pcode AS op, ST_MakeValid(geometry) AS g
+            FROM '{raw_path(f"ocha_adm{k}")}' WHERE iso3 = '{iso3}';
+            CREATE OR REPLACE TEMP TABLE unit AS
+            SELECT u.gp, ST_Intersection(u.g, l.g) AS g FROM (
+                SELECT adm{k}_pcode AS gp, ST_Union_Agg(ST_MakeValid(geometry)) AS g
+                FROM cov GROUP BY 1) u, (SELECT ST_Union_Agg(g) AS g FROM leg) l;
+            CREATE OR REPLACE TEMP TABLE hit AS
+            SELECT u.gp, l.op FROM unit u JOIN leg l ON ST_Intersects(u.g, l.g)
+            WHERE ST_Area_Spheroid(ST_Intersection(u.g, l.g))
+                >= {LEGACY_OVERLAP} * greatest(ST_Area_Spheroid(u.g), ST_Area_Spheroid(l.g));
+            UPDATE cov SET adm{k}_srcid = hit.op FROM hit WHERE cov.adm{k}_pcode = hit.gp;
+        """)
+        n, units = con.execute(
+            "SELECT (SELECT count(*) FROM hit), (SELECT count(*) FROM unit)"
+        ).fetchall()[0]
+        print(f"{iso3} adm{k}: {n}/{units} legacy P-codes", flush=True)
+    out = coverage.with_name("coverage_legacy.parquet")
+    write_geoparquet(con, "SELECT * FROM cov", out)
+    return out
+
+
 def package_location(work: Path, iso3: str) -> None:
     """Write admin1 to admin4, points and lines from the filled coverage (with the dropped source
     units add-back keeps), or the ADM0 alone."""
@@ -713,7 +747,7 @@ def package_location(work: Path, iso3: str) -> None:
         con.close()
         return
     con = connect(threads=THREADS)
-    coverage = _add_back(con, work, iso3)
+    coverage = _legacy_srcid(con, _add_back(con, work, iso3), iso3)
     con.close()
     package(
         coverage,
@@ -810,6 +844,8 @@ def fingerprint(
         entry = next(s for s in BOUNDARY_SOURCES if s.name == source)
         parts.append(f"columns {COLUMNS[source]!r} {replace(entry, name='')!r}")
         parts += [f"adm{n} {rows[(source, n)].get(iso3)}" for n in entry.levels]
+    if levels := LEGACY_SRCID.get(iso3):
+        parts += [f"legacy adm{k} {rows[('ocha', k)].get(iso3)}" for k in levels]
     if source == "ocha":
         parts += [
             f"cod-ab adm{n} {file_hash(p)}"
