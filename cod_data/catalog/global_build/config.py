@@ -271,5 +271,7 @@ LEGACY_SRCID = {
 }
 # The legacy OCHA level a location's level matches, where they differ.
 LEGACY_LEVEL = {"ROU": {1: 2}}
+# Leading source levels left out: groupings above the units ISO 3166-2 lists.
+SKIP = {("RUS", "ocha"): 1, ("SYC", "ocha"): 2}
 # Share of both areas a unit and its legacy OCHA unit must hold in common.
 LEGACY_OVERLAP = 0.9

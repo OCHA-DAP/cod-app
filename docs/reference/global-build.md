@@ -90,8 +90,9 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   current COD-AB pick it MUST NOT exceed the deeper of the deepest level that has a cod-ab
   extended layer and the deepest level `MATCH` lists for it, and only units under that
   extended layer's units MUST be kept. Above the depth, the
-  leading levels with a single unit MUST be left out, so a partner pick's
-  ADM1 is its first level with more than one unit.
+  leading levels with a single unit, and the leading levels `SKIP` gives for
+  the location and source, MUST be left out, so a partner pick's ADM1 is its
+  first level with more than one unit that `SKIP` doesn't list.
 - A unit that isn't filler and has no units below MUST be copied down to
   each deeper level, keeping its own level as its `level`, with its fields
   repeated at each deeper level. A unit that `REMAINDER` lists for a
