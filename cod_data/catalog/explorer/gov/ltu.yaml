@@ -1,0 +1,17 @@
+authority: Registrų centras
+producer: Registrų centras, Adresų registras (ADR) administracinių vienetų ribos
+host: government
+endorsement: null
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+notice: VĮ Registrų centras
+url: https://www.registrucentras.lt/atviri-duomenys-ir-statistika/adresu-registro-pirminiai-duomenys-raw-data
+valid_from: 2026-12-01
+langs: [lt]
+fetch: file
+layer: https://www.registrucentras.lt/aduomenys/?byla=adr_gra_savivaldybes.json
+levels:
+  1:
+    code: APS_KODAS
+    names: {layer: "https://www.registrucentras.lt/aduomenys/?byla=adr_gra_apskritys.json", code: APS_KODAS, name: APS_PAV}
+  2: {code: SAV_KODAS, name: SAV_PAV}

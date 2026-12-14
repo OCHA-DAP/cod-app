@@ -1,0 +1,22 @@
+authority: Office for National Statistics (ONS)
+producer: ONS Open Geography, from Ordnance Survey Boundary-Line and OSNI boundaries
+host: government
+endorsement: null
+licence: Open Government Licence v3.0
+licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+notice: Source, Office for National Statistics licensed under the Open Government Licence v.3.0. Contains OS data © Crown copyright and database right 2026
+url: https://geoportal.statistics.gov.uk/
+valid_from: 2026-12-01
+langs: [en, cy]
+fetch: arcgis
+layer: https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/LAD_DEC_2026_UK_BFE/FeatureServer/0
+levels:
+  1:
+    within: {layer: https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/Countries_December_2025_Boundaries_UK_BFE/FeatureServer/0, code: CTRY25CD, name: CTRY25NM}
+  # London's boroughs under the Greater London Authority and Northern Ireland as one unit, as EuroGeographics groups them.
+  2:
+    within:
+      layer: https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/Counties_and_Unitary_Authorities_December_2025_Boundaries_UK_BFE/FeatureServer/0
+      code: "CASE WHEN CTYUA25CD LIKE 'E09%' THEN 'E61000001' WHEN CTYUA25CD LIKE 'N09%' THEN 'N92000002' ELSE CTYUA25CD END"
+      name: "CASE WHEN CTYUA25CD LIKE 'E09%' THEN 'Greater London Authority' WHEN CTYUA25CD LIKE 'N09%' THEN 'Northern Ireland' ELSE CTYUA25NM END"
+  3: {code: LAD26CD, name: LAD26NM, name1: LAD26NMW}

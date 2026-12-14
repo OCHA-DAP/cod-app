@@ -1,0 +1,20 @@
+authority: Český úřad zeměměřický a katastrální (ČÚZK)
+producer: ČÚZK, Registr územní identifikace, adres a nemovitostí (RÚIAN)
+host: government
+endorsement: null
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+notice: ČÚZK
+url: https://services.cuzk.gov.cz/shp/stat/epsg-5514/
+valid_from: 2026-12-11
+langs: [cs]
+fetch: file
+layer: https://services.cuzk.gov.cz/shp/stat/epsg-5514/1.zip#OBCE_P
+levels:
+  1:
+    code: VUSC_KOD
+    names: {layer: https://services.cuzk.gov.cz/shp/stat/epsg-5514/1.zip#VUSC_P, code: KOD, name: NAZEV}
+  2:
+    code: OKRES_KOD
+    names: {layer: https://services.cuzk.gov.cz/shp/stat/epsg-5514/1.zip#OKRESY_P, code: KOD, name: NAZEV}
+  3: {code: KOD, name: NAZEV}

@@ -1,0 +1,26 @@
+authority: SPF Finances / FOD Financiën, Administration générale de la Documentation patrimoniale
+producer: FPS Finance, AU-RefSit reference situation of the administrative units
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: SPF Finances - AGDP
+url: https://opendata.fin.belgium.be/download/datasets/
+valid_from: 2026-05-22
+langs: [nl, fr]
+fetch: file
+layer: https://opendata.fin.belgium.be/download/datasets/AU-RefSit_20260522_shp_3812_01000.zip#Apn_AdMu
+levels:
+  1:
+    code: AdReKey
+    names: {layer: https://opendata.fin.belgium.be/download/datasets/AU-RefSit_20260522_shp_3812_01000.zip#Apn_AdRe, code: AdReKey, name: "CASE WHEN AdReKey = '02000' THEN NameDUT ELSE NameFRE END"}
+  2:
+    code: AdPrKey
+    names: {layer: https://opendata.fin.belgium.be/download/datasets/AU-RefSit_20260522_shp_3812_01000.zip#Apn_AdPr, code: AdPrKey, name: "CASE WHEN AdReKey = '02000' THEN NameDUT ELSE NameFRE END"}
+  3:
+    code: AdArKey
+    names: {layer: https://opendata.fin.belgium.be/download/datasets/AU-RefSit_20260522_shp_3812_01000.zip#Apn_AdAr, code: AdArKey, name: "CASE WHEN AdReKey = '02000' THEN NameDUT ELSE NameFRE END"}
+  4:
+    code: AdMuKey
+    name: "CASE upper(LangCode[1]) WHEN 'D' THEN NameDUT WHEN 'G' THEN NameGER ELSE NameFRE END"
+    name1: "CASE LangCode[2] WHEN 'd' THEN NameDUT WHEN 'f' THEN NameFRE WHEN 'g' THEN NameGER END"

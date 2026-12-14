@@ -1,0 +1,18 @@
+authority: Τμήμα Κτηματολογίου και Χωρομετρίας (Department of Lands and Surveys)
+producer: Department of Lands and Surveys, Administrative Boundaries
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: Department of Lands and Surveys, Cyprus
+url: https://portal.dls.moi.gov.cy/en/alles-ypiresies/katalogos-apis/
+valid_from: 2026-12-11
+langs: [el]
+fetch: arcgis
+user_agent: Mozilla/5.0
+layer: https://eservices.dls.moi.gov.cy/arcgis/rest/services/National/AdminBoundaries_Indexes_GR/MapServer/11
+levels:
+  1:
+    code: DIST_CODE
+    names: {layer: https://eservices.dls.moi.gov.cy/arcgis/rest/services/National/AdminBoundaries_Indexes_GR/MapServer/10, code: DIST_CODE, name: DIST_NM_G}
+  2: {code: "DIST_CODE::VARCHAR || lpad(VIL_CODE::VARCHAR, 4, '0')", name: VIL_NM_G}

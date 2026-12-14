@@ -1,0 +1,17 @@
+authority: Administration du cadastre et de la topographie (ACT)
+producer: ACT, Limites administratives du Grand-Duché de Luxembourg
+host: government
+endorsement: null
+licence: CC0 1.0
+licence_url: https://creativecommons.org/publicdomain/zero/1.0/
+notice: Administration du cadastre et de la topographie
+url: https://data.public.lu/fr/datasets/limites-administratives-du-grand-duche-de-luxembourg/
+valid_from: 2026-12-05
+langs: [fr]
+fetch: file
+layer: https://download.data.public.lu/resources/limites-administratives-du-grand-duche-de-luxembourg/20261205-041955/limadmin-shp.zip#LIMADM_COMMUNES
+levels:
+  1:
+    code: LAU2[:2]
+    names: {layer: https://download.data.public.lu/resources/limites-administratives-du-grand-duche-de-luxembourg/20261205-041955/limadmin-shp.zip#LIMADM_CANTONS, code: LAU1, name: CANTON}
+  2: {code: LAU2, name: COMMUNE}

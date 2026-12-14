@@ -1,0 +1,21 @@
+authority: Агенција за катастар на недвижности
+producer: Агенција за катастар на недвижности, Векторски формати на административни граници
+host: government
+endorsement: null
+licence: CC BY
+licence_url: http://www.opendefinition.org/licenses/cc-by
+notice: Агенција за катастар на недвижности
+url: https://data.gov.mk/dataset/https-e-uslugi-katastar-gov-mk-administrativeborders
+valid_from: 2026-11-12
+langs: [mk, en]
+fetch: file
+layer: https://data.gov.mk/dataset/42e75d58-0d06-493f-be5f-cf94476e1d63/resource/df83f8f1-ad04-4438-bdd9-823e9044c186/download/naseleni_mesta.gml
+where: Code IS NOT NULL
+levels:
+  1:
+    within:
+      layer: https://data.gov.mk/dataset/42e75d58-0d06-493f-be5f-cf94476e1d63/resource/bb355b9a-29f8-40e8-9d7c-96b92e76ea00/download/lokalna_samouprava.geojson
+      where: MaticenBro IS NOT NULL
+      code: MaticenBro
+      name: NAMEMK
+  2: {code: Identifica, name: Ime_MK_1, name1: Ime_EN_1}

@@ -1,0 +1,14 @@
+authority: Institut national de l'information géographique et forestière (IGN)
+producer: IGN, with codes from INSEE's Code officiel géographique
+host: government
+endorsement: null
+licence: Licence Ouverte v2.0
+licence_url: https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf
+notice: IGN, ADMIN EXPRESS COG
+url: https://geoservices.ign.fr/adminexpress
+valid_from: 2026-01-01
+langs: [fr]
+fetch: file
+layer: https://data.geopf.fr/telechargement/download/ADMIN-EXPRESS-COG/ADMIN-EXPRESS-COG_4-0__GPKG_RGAF09UTM20_MAF_2026-01-01/ADMIN-EXPRESS-COG_4-0__GPKG_RGAF09UTM20_MAF_2026-01-01.7z#collectivite_territoriale
+levels:
+  1: {code: code_insee, name: nom_officiel}

@@ -1,0 +1,20 @@
+authority: Klimadatastyrelsen
+producer: Klimadatastyrelsen, DAGI 10
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: ©Klimadatastyrelsen
+url: https://datafordeler.dk/dataoversigt/
+valid_from: 2026-12-12
+langs: [da]
+fetch: file
+apikey_env: DATAFORDELER_APIKEY
+layer: https://wfs.datafordeler.dk/DAGIM/DAGI_10MULTIGEOM_GMLSFP/1.0.0/WFS?service=WFS&version=2.0.0&request=GetFeature&typeNames=dagi10:Sogneinddeling
+split: {layer: "https://wfs.datafordeler.dk/DAGIM/DAGI_10MULTIGEOM_GMLSFP/1.0.0/WFS?service=WFS&version=2.0.0&request=GetFeature&typeNames=dagi10:Kommuneinddeling", min_width: 20}
+levels:
+  1:
+    code: split_regionskode::VARCHAR
+    names: {layer: "https://wfs.datafordeler.dk/DAGIM/DAGI_10MULTIGEOM_GMLSFP/1.0.0/WFS?service=WFS&version=2.0.0&request=GetFeature&typeNames=dagi10:Regionsinddeling", code: regionskode::VARCHAR, name: navn}
+  2: {code: split_kommunekode, name: split_navn}
+  3: {code: "split_kommunekode || sognekode::VARCHAR", name: navn}

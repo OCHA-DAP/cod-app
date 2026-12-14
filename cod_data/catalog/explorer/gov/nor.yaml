@@ -1,0 +1,17 @@
+authority: Kartverket
+producer: Kartverket, Administrative enheter kommuner og fylker
+host: government
+endorsement: null
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+notice: © Kartverket
+url: https://kartkatalog.geonorge.no/metadata/administrative-enheter-kommuner/041f1e6e-bdbc-4091-b48f-8a5990f3cc5b
+valid_from: 2026-01-01
+langs: [nb]
+fetch: file
+layer: https://nedlasting.geonorge.no/geonorge/Basisdata/Kommuner/FGDB/Basisdata_0000_Norge_25833_Kommuner_FGDB.zip#kommune
+levels:
+  1:
+    code: kommunenummer[:2]
+    names: {layer: https://nedlasting.geonorge.no/geonorge/Basisdata/Fylker/FGDB/Basisdata_0000_Norge_25833_Fylker_FGDB.zip#fylke, code: fylkesnummer, name: fylkesnavn}
+  2: {code: kommunenummer, name: kommunenavn}

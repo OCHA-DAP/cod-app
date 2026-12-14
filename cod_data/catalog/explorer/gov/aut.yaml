@@ -1,0 +1,21 @@
+authority: Bundesamt für Eich- und Vermessungswesen (BEV)
+producer: BEV, Verwaltungsgrenzen (VGD) INSPIRE, with Statistik Austria municipality codes
+host: government
+endorsement: null
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+notice: © BEV
+url: https://data.bev.gv.at/geonetwork/srv/eng/catalog.search#/metadata/d39a9211-af60-445d-a0a7-1e89e4617b78
+valid_from: 2026-04-01
+langs: [de]
+fetch: file
+layer: https://data.bev.gv.at/download/Verwaltungsgrenzen/gpkg/20260401/AT_INSPIRE_BEV_AU_AB_epsg3416_20260402.gpkg#AU_flat_view
+where: nationalLevel = '4thOrder'
+levels:
+  1:
+    code: nationalCode[:1]
+    names: {layer: https://data.bev.gv.at/download/Verwaltungsgrenzen/gpkg/20260401/AT_INSPIRE_BEV_AU_AB_epsg3416_20260402.gpkg#AU_flat_view, where: "nationalLevel = '2ndOrder'", code: nationalCode, name: text}
+  2:
+    code: nationalCode[:3]
+    names: {layer: https://data.bev.gv.at/download/Verwaltungsgrenzen/gpkg/20260401/AT_INSPIRE_BEV_AU_AB_epsg3416_20260402.gpkg#AU_flat_view, where: "nationalLevel = '3rdOrder'", code: nationalCode, name: text}
+  3: {code: nationalCode, name: text}

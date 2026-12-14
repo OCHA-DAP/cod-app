@@ -1,0 +1,21 @@
+authority: Instituto Geográfico Nacional (IGN)
+producer: IGN, Base de Datos de Divisiones Administrativas de España, with INE municipality codes
+host: government
+endorsement: null
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+notice: © Instituto Geográfico Nacional
+url: https://www.ign.es/atom/dataset_feeds/lin_lim_mun.es.xml
+valid_from: 2026-12-09
+langs: [es]
+fetch: file
+user_agent: Mozilla/5.0
+layer: https://centrodedescargas.cnig.es/CentroDescargas/documentos/atom/au/lineas_limite_gml.zip#au_AdministrativeUnit_4thOrder0
+levels:
+  1:
+    code: substr(nationalCode::VARCHAR, 3, 2)
+    names: {layer: https://centrodedescargas.cnig.es/CentroDescargas/documentos/atom/au/lineas_limite_gml.zip#au_AdministrativeUnit_2ndOrder0, code: "substr(nationalCode::VARCHAR, 3, 2)", name: text}
+  2:
+    code: substr(nationalCode::VARCHAR, 3, 4)
+    names: {layer: https://centrodedescargas.cnig.es/CentroDescargas/documentos/atom/au/lineas_limite_gml.zip#au_AdministrativeUnit_3rdOrder0, code: "substr(nationalCode::VARCHAR, 3, 4)", name: text}
+  3: {code: nationalCode, name: text, type: LocalisedCharacterString}

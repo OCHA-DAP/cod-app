@@ -1,0 +1,18 @@
+authority: Naalakkersuisut (Government of Greenland)
+producer: Naalakkersuisut, Grunddata, Kommune
+host: government
+endorsement: null
+licence: null
+licence_url: null
+notice: ©Naalakkersuisut
+url: https://nunagis.gl
+valid_from: 2026-12-12
+langs: [kl, da]
+fetch: arcgis
+layer: https://grunddata.nanoq.gl/server/rest/services/OperationalLayers/AdministrativeBoundaries/MapServer/6
+where: Shape IS NOT NULL
+levels:
+  # Pituffik under the unincorporated area, as EuroGeographics groups it.
+  1:
+    code: "COALESCE(Kommunekode, 961)::VARCHAR"
+    name: "CASE WHEN Kommunekode IS NULL THEN 'Uden for kommuneinddeling' ELSE Kommunenavn END"

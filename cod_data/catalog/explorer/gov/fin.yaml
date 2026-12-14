@@ -1,0 +1,17 @@
+authority: Maanmittauslaitos (National Land Survey of Finland)
+producer: Maanmittauslaitos, INSPIRE Administrative Units (kuntajako)
+host: government
+endorsement: null
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+notice: Maanmittauslaitos
+url: https://www.maanmittauslaitos.fi/inspire-kyselypalvelut-wfs
+valid_from: 2026-01-01
+fetch: file
+layer: https://inspire-wfs.maanmittauslaitos.fi/inspire-wfs/au/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=au:AdministrativeUnit
+langs: [fi, sv]
+where: list_contains(LocalisedCharacterString, 'Kunta') AND nationalCode NOT IN ('035','043','060','062','065','076','170','295','318','417','438','478','736','766','771','941')
+levels:
+  1:
+    within: {layer: "https://inspire-wfs.maanmittauslaitos.fi/inspire-wfs/au/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=au:AdministrativeUnit", where: "list_contains(LocalisedCharacterString, 'Maakunta')", code: nationalCode, name: "coalesce(text[list_position(language, 'fin')], text[1])"}
+  2: {code: nationalCode, name: "coalesce(text[list_position(language, 'fin')], text[1])", name1: "text[list_position(language, 'swe')]"}

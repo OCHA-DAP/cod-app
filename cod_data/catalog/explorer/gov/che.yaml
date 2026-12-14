@@ -1,0 +1,27 @@
+authority: Bundesamt für Landestopografie swisstopo
+producer: swisstopo, swissBOUNDARIES3D, with BFS municipality numbers
+host: government
+endorsement: null
+licence: swisstopo Open Government Data (free use with source)
+licence_url: https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices
+notice: swisstopo
+url: https://www.swisstopo.admin.ch/en/landscape-model-swissboundaries3d
+valid_from: 2026-01-01
+langs: [null]
+fetch: file
+layer: https://data.geo.admin.ch/ch.swisstopo.swissboundaries3d/swissboundaries3d_2026-01/swissboundaries3d_2026-01_2056_5728.gpkg.zip#tlm_hoheitsgebiet
+where: icc = 'CH' AND objektart IN ('Gemeindegebiet', 'Kommunanz')
+levels:
+  1:
+    code: kantonsnummer::VARCHAR
+    names: {layer: https://data.geo.admin.ch/ch.swisstopo.swissboundaries3d/swissboundaries3d_2026-01/swissboundaries3d_2026-01_2056_5728.gpkg.zip#tlm_kantonsgebiet, code: kantonsnummer::VARCHAR, name: name}
+  2:
+    # Cantons without districts stand in as their own district, as in EuroGeographics.
+    code: coalesce(bezirksnummer, kantonsnummer)::VARCHAR
+    names:
+      layer: https://data.geo.admin.ch/ch.swisstopo.swissboundaries3d/swissboundaries3d_2026-01/swissboundaries3d_2026-01_2056_5728.gpkg.zip#tlm_bezirksgebiet
+      code: coalesce(bezirksnummer, kantonsnummer)::VARCHAR
+      name: name
+      append:
+        - {layer: https://data.geo.admin.ch/ch.swisstopo.swissboundaries3d/swissboundaries3d_2026-01/swissboundaries3d_2026-01_2056_5728.gpkg.zip#tlm_kantonsgebiet, where: "kantonsnummer IN (4, 6, 7, 8, 9, 12, 16, 24, 25)"}
+  3: {code: bfs_nummer::VARCHAR, name: name}
