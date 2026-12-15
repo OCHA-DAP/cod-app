@@ -1,16 +1,16 @@
-"""ADM0 parent rows for edge-mosaic from one adm0-app layer: one row per ADM0 unit."""
+"""ADM0 parent rows for edge-mosaic from one ADM0 layer: one row per ADM0 unit."""
 
 from pathlib import Path
 
 import duckdb
 
-from cod_data.catalog.common import path_of
+from cod_data.catalog.common import connect, path_of
 from cod_data.catalog.global_build import conform
 from cod_data.catalog.global_build.config import (
     ADM0_CATALOG,
     ADM0_LAYERS,
     ADM0_SPLIT,
-    ADM0_SRCID,
+    GAUL_L0_DIR,
     MATCH_KEY,
 )
 from cod_data.catalog.global_build.merge import largest_sql
@@ -22,28 +22,48 @@ ADM0_CUT = {"VNM": (("fao", 2, ("148141", "147975")),)}
 # Area of these (source, level, unit ids) units inside other ADM0 units, moved to the iso3.
 # PRY: Nanawa district (INE PY1505), which GAUL and UN Geodata draw in ARG.
 ADM0_GIVE = {"PRY": (("ocha", 2, ("PY1505",)),)}
+# Degrees within which a give's vertices snap onto its iso3's border, closing Nanawa's 15 m neck and 18 m tip.
+GIVE_SNAP = 0.0005
 # Parts moved to to_iso3 or dropped (empty), each found by a point inside it; no point means the whole iso3.
 ADM0_FIXES = Path(__file__).with_name("adm0_fixes.csv")
 
 
+def adm0_file(layer: str) -> Path:
+    """The layer's file; for gaul, GAUL_L0 written from GAUL_L0_DIR when missing or older."""
+    file = ADM0_LAYERS[layer][0]
+    if layer != "gaul":
+        return file
+    parts = list(GAUL_L0_DIR.glob("GAUL_2025_L0.*"))
+    if not parts and not file.exists():
+        raise FileNotFoundError(f"no GAUL_2025_L0 shapefile in {GAUL_L0_DIR}")
+    if parts and (
+        not file.exists()
+        or file.stat().st_mtime < max(p.stat().st_mtime for p in parts)
+    ):
+        file.parent.mkdir(parents=True, exist_ok=True)
+        con = connect()
+        try:
+            write_geoparquet(
+                con,
+                f"""SELECT * EXCLUDE geom, ST_Multi(geom) AS geometry
+                FROM ST_Read('{GAUL_L0_DIR / "GAUL_2025_L0.shp"}')""",
+                file,
+            )
+        finally:
+            con.close()
+    return file
+
+
 def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
     """Create temp table adm0 (iso3, srcid, name, area, geometry), one unit per (iso3, srcid):
-    the layer's rows less ADM0_CUT, with ADM0_SRCID and ADM0_FIXES, named per unit."""
-    file, iso3, name, srcid = ADM0_LAYERS[layer]
+    the layer's rows less ADM0_CUT, with ADM0_FIXES, named per unit."""
+    _, iso3, name, srcid = ADM0_LAYERS[layer]
     i_file, i_iso3, i_name, _ = ADM0_LAYERS["improved"]
     con.execute(f"""
         CREATE OR REPLACE TEMP TABLE adm0 AS
         SELECT {iso3} AS iso3, {srcid} AS srcid, {name} AS name, ST_Area(geometry) AS area, geometry
-        FROM read_parquet('{ADM0_CATALOG / file}')
+        FROM read_parquet('{adm0_file(layer)}')
     """)
-    for iso3_, lon, lat, id_ in ADM0_SRCID.get(layer, ()):
-        hit = f"iso3 = '{iso3_}' AND ST_Intersects(geometry, ST_Point({lon}, {lat}))"
-        n = con.execute(f"SELECT count(*) FROM adm0 WHERE {hit}").fetchall()[0][0]
-        if n != 1:
-            raise ValueError(
-                f"{layer}: ADM0_SRCID {iso3_} {lon} {lat} matches {n} rows"
-            )
-        con.execute(f"UPDATE adm0 SET srcid = '{id_}' WHERE {hit}")
     shared = con.execute(
         "SELECT iso3, srcid FROM adm0 WHERE srcid IS NOT NULL GROUP BY ALL HAVING count(*) > 1"
     ).fetchall()
@@ -63,11 +83,38 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
     for iso3_, gives in ADM0_GIVE.items():
         con.execute(f"""
             CREATE OR REPLACE TEMP TABLE give AS
-            SELECT ST_Union_Agg(geometry) AS geometry FROM ({_units_sql(gives, iso3_)});
+            WITH u AS (SELECT ST_Union_Agg(geometry) AS g FROM ({_units_sql(gives, iso3_)})),
+            own AS (
+                SELECT ST_Boundary(ST_Union_Agg(ST_Intersection(a.geometry, ST_Expand(ST_Envelope(u.g), {GIVE_SNAP * 2}))))
+                    AS g
+                FROM adm0 a, u WHERE a.iso3 = '{iso3_}' AND ST_DWithin(a.geometry, u.g, {GIVE_SNAP})
+            ),
+            -- Each nearby give vertex's closest point on the border, so it can snap onto a segment.
+            proj AS (
+                SELECT ST_Collect(list(ST_ClosestPoint(own.g, v.p))) AS pts
+                FROM own, (SELECT unnest(ST_Dump(ST_Points(u.g))).geom AS p FROM u) v
+                WHERE ST_DWithin(own.g, v.p, {GIVE_SNAP})
+            )
+            SELECT CASE WHEN own.g IS NULL THEN u.g
+                ELSE ST_MakeValid(ST_Snap(u.g, ST_Collect([own.g, coalesce(proj.pts, own.g)]), {GIVE_SNAP})) END
+                AS geometry
+            FROM u, own, proj;
+            -- Adds the give's vertices that lie on a unit's segments, so shared edges keep matching exactly.
+            UPDATE adm0 SET geometry = ST_Snap(adm0.geometry, give.geometry, 1e-9) FROM give
+            WHERE ST_Intersects(adm0.geometry, give.geometry);
+            CREATE OR REPLACE TEMP TABLE hit AS
+            SELECT row_number() OVER () AS part, p.* FROM (
+                SELECT rowid AS rid, unnest(ST_Dump(geometry)).geom AS g FROM adm0 WHERE iso3 <> '{iso3_}'
+            ) p, give WHERE ST_Intersects(p.g, give.geometry);
+            -- Each hit part keeps its largest piece outside the give; the slivers the give cuts off move too.
+            CREATE OR REPLACE TEMP TABLE kept_piece AS
+            SELECT part, arg_max(piece, ST_Area(piece)) AS piece
+            FROM (SELECT part, unnest(ST_Dump(ST_Difference(h.g, give.geometry))).geom AS piece FROM hit h, give)
+            GROUP BY part;
             CREATE OR REPLACE TEMP TABLE taken AS
-            SELECT a.rowid AS rid, ST_Intersection(a.geometry, g.geometry) AS geometry
-            FROM adm0 a, give g WHERE a.iso3 <> '{iso3_}' AND ST_Intersects(a.geometry, g.geometry);
-            -- Both sides take the one intersection, so the new seam is shared exactly.
+            SELECT rid, ST_Union_Agg(CASE WHEN k.piece IS NULL THEN h.g ELSE ST_Difference(h.g, k.piece) END) AS geometry
+            FROM hit h LEFT JOIN kept_piece k USING (part) GROUP BY rid;
+            -- Both sides take the one geometry, so the new seam is shared exactly.
             UPDATE adm0 SET geometry = ST_Difference(adm0.geometry, t.geometry)
             FROM taken t WHERE adm0.rowid = t.rid;
             UPDATE adm0 SET geometry = ST_Union(geometry, (SELECT ST_Union_Agg(geometry) FROM taken))
@@ -84,7 +131,7 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
         ),
         improved AS (
             SELECT {i_iso3} AS iso3, arg_max({i_name}, ST_Area(geometry)) AS name
-            FROM read_parquet('{ADM0_CATALOG / i_file}') GROUP BY 1
+            FROM read_parquet('{i_file}') GROUP BY 1
         ),
         unit AS (
             SELECT iso3, srcid, arg_max(name, area) AS name, sum(area) AS area

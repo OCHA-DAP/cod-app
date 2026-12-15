@@ -11,17 +11,17 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   polygon with the ADM0 name and code, written without schema-fill or
   package, with one point per level and no boundary lines.
 - The build MUST raise when a pick names a source it doesn't take.
-- The build MUST read the ADM0 layer named by `--adm0` (`gaul` by
-  default, `improved` or `fieldmaps`) from the adm0-app catalog
-  (`ADM0_CATALOG`), source layers as downloaded from the explorer catalog's
-  local `.raw/` tier, and gov and EuroGeographics from each location's
-  dissolved levels.
+- The build MUST read the ADM0 layer named by `--adm0`: `gaul` (the
+  default) from FAO's GAUL 2025 L0 shapefile in `GAUL_L0_DIR`, through a
+  GeoParquet copy rewritten when one of the shapefile's files is newer, or
+  `improved` or `fieldmaps` from the adm0-app catalog (`ADM0_CATALOG`). It
+  MUST read source layers as downloaded from the explorer catalog's local
+  `.raw/` tier, and gov and EuroGeographics from each location's dissolved
+  levels.
 - Each row of the ADM0 layer MUST be its own ADM0 unit, with the iso3 as
   `adm0_pcode` and the layer's unit id as `adm0_srcid` (`GAUL0_CODE` as
-  served for `gaul`). `ADM0_SRCID` MUST set the id of a row sharing its
-  iso3's id, found by a point inside it, and the build MUST raise when the
-  point falls in no row or several, or when two rows of one iso3 share an
-  id.
+  served, as a whole number, for `gaul`), and the build MUST raise when two
+  rows of one iso3 share an id.
 - A location with one ADM0 unit MUST take its M49 name ("Country or Area"
   of the explorer's `m49` table), else its name in the `improved` layer,
   else its name in the ADM0 layer. With several units, its largest MUST
@@ -34,10 +34,15 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
 - The ADM0 parts that `ADM0_CUT` lists MUST be left out before
   edge-matching: each part with more than half its area inside the listed
   source units.
-- After `ADM0_CUT`, the area of the source units that `ADM0_GIVE` lists
-  that lies in other ADM0 units MUST move to the largest unit of the listed
-  iso3. Both sides MUST take the one intersection, so the new edge is shared
-  exactly.
+- After `ADM0_CUT`, the area of the source units that `ADM0_GIVE` lists,
+  each vertex within `GIVE_SNAP` degrees of the listed iso3's border
+  snapped to the nearest border vertex or closest border point, that lies
+  in other ADM0 units MUST move to the largest unit of the listed iso3,
+  together with every piece of an ADM0 part it cuts off other than that
+  part's largest piece. Each ADM0 unit the snapped area touches MUST first
+  gain the snapped area's vertices that lie on its edges (within 1e-9
+  degrees), and both sides MUST take the one moved geometry, so every
+  edge stays shared exactly.
 - The build MUST apply the rows of `adm0_fixes.csv` whose `layer` is the
   ADM0 layer, after `ADM0_GIVE`: a row with a point acts on the one part of
   its `iso3` that contains the point, a row without one on the whole

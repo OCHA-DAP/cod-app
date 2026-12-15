@@ -1,4 +1,4 @@
-"""Build global COD-AB layers from the team's source picks, edge-matched to one adm0-app ADM0 layer.
+"""Build global COD-AB layers from the team's source picks, edge-matched to one ADM0 layer.
 
 Run from the repo root: uv run -m cod_data.catalog.global_build.build --adm0 gaul [--only AFG,DEU]
 """

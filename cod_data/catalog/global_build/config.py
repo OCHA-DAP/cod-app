@@ -18,6 +18,9 @@ RELEASED = "2026-12-08"
 # Row groups small enough for DuckDB to compress them in parallel.
 GLOBAL_ROW_GROUP = "32MB"
 ADM0_CATALOG = Path(os.environ.get("ADM0_CATALOG", "../adm0-app/catalog"))
+# FAO's GAUL 2025 L0 shapefile as received (no public URL), and its GeoParquet copy.
+GAUL_L0_DIR = Path(os.environ.get("GAUL_L0_DIR", "tmp/gaul-l0"))
+GAUL_L0 = BUILD / "gaul_l0.parquet"
 # Read-only: OCHA picks take their extended geometry from its extended/ tier.
 COD_AB_CATALOG = Path(
     os.environ.get("COD_AB_CATALOG", "../hdx-scraper-cod-ab-global/portolan")
@@ -67,25 +70,22 @@ DROP = {
 # source's units; their fields repeat below level 1.
 SEED = {("XJK", "wfp"): ("XJK_3", "0", "Siachen Glacier")}
 
-# ADM0 candidates in adm0-app's catalog: file, iso3, row name, unit id (adm0_srcid).
+# ADM0 candidates: file, iso3, row name, unit id (adm0_srcid); gaul is FAO's L0, the rest adm0-app's.
 ADM0_LAYERS = {
     "fieldmaps": (
-        "fieldmaps/fieldmaps_polygons/fieldmaps_polygons.parquet",
+        ADM0_CATALOG / "fieldmaps/fieldmaps_polygons/fieldmaps_polygons.parquet",
         "iso_3",
         "adm0_name",
         "NULL",
     ),
-    "improved": ("build/build_adm0.parquet", "iso3", "name", "NULL"),
+    "improved": (ADM0_CATALOG / "build/build_adm0.parquet", "iso3", "name", "NULL"),
     "gaul": (
-        "gaul/gaul_l0/gaul_l0.parquet",
+        GAUL_L0,
         "upper(ISO3_CODE)",
         "GAUL0_NAME",
-        "GAUL0_CODE::VARCHAR",
+        "GAUL0_CODE::INTEGER::VARCHAR",
     ),
 }
-# Unit ids per layer for rows sharing their iso3's id, each found by a point inside it.
-# Ashmore and Cartier shares GAUL0_CODE 342 with Australia: its GAUL admin 1 code.
-ADM0_SRCID = {"gaul": (("AUS", 122.9687, -12.2742, "3979"),)}
 # ADM0 units split into match keys at a line (start run past the edge) and straight lines from its
 # end through vertices of a polygon (files in ADM0_CATALOG); each key found by a point inside it.
 ADM0_SPLIT = {
@@ -247,7 +247,7 @@ SPLIT_PARTS = {
 # Offsets per (iso3, source) whose layer sits off the government's: projected CRS, east and north in metres.
 SHIFT = {("QAT", "ocha"): ("EPSG:32639", -77, 77)}
 # ADM0 units (adm0_srcid) the source covers, for locations with several; the others get the ADM0 fill.
-PARTS = {"AUS": ["342"]}
+PARTS: dict[str, list[str]] = {}
 # Levels whose units take the legacy OCHA P-code they match by area as adm{n}_srcid.
 LEGACY_SRCID = {
     "BOL": (1, 2, 3),
