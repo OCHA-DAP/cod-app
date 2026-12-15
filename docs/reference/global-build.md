@@ -35,11 +35,14 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   edge-matching: each part with more than half its area inside the listed
   source units.
 - After `ADM0_CUT`, the area of the source units that `ADM0_GIVE` lists,
-  its vertices snapped to the listed iso3's border vertices within
-  `GIVE_SNAP` degrees, that lies in other ADM0 units MUST move to the
-  largest unit of the listed iso3, together with every piece of an ADM0
-  part it cuts off other than that part's largest piece. Both sides MUST
-  take the one moved geometry, so the new edge is shared exactly.
+  each vertex within `GIVE_SNAP` degrees of the listed iso3's border
+  snapped to the nearest border vertex or closest border point, that lies
+  in other ADM0 units MUST move to the largest unit of the listed iso3,
+  together with every piece of an ADM0 part it cuts off other than that
+  part's largest piece. Each ADM0 unit the snapped area touches MUST first
+  gain the snapped area's vertices that lie on its edges (within 1e-9
+  degrees), and both sides MUST take the one moved geometry, so every
+  edge stays shared exactly.
 - The build MUST apply the rows of `adm0_fixes.csv` whose `layer` is the
   ADM0 layer, after `ADM0_GIVE`: a row with a point acts on the one part of
   its `iso3` that contains the point, a row without one on the whole

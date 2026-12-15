@@ -22,7 +22,7 @@ ADM0_CUT = {"VNM": (("fao", 2, ("148141", "147975")),)}
 # Area of these (source, level, unit ids) units inside other ADM0 units, moved to the iso3.
 # PRY: Nanawa district (INE PY1505), which GAUL and UN Geodata draw in ARG.
 ADM0_GIVE = {"PRY": (("ocha", 2, ("PY1505",)),)}
-# Degrees within which a give's vertices snap to its iso3's border vertices, closing Nanawa's 15 m neck.
+# Degrees within which a give's vertices snap onto its iso3's border, closing Nanawa's 15 m neck and 18 m tip.
 GIVE_SNAP = 0.0005
 # Parts moved to to_iso3 or dropped (empty), each found by a point inside it; no point means the whole iso3.
 ADM0_FIXES = Path(__file__).with_name("adm0_fixes.csv")
@@ -88,10 +88,20 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
                 SELECT ST_Boundary(ST_Union_Agg(ST_Intersection(a.geometry, ST_Expand(ST_Envelope(u.g), {GIVE_SNAP * 2}))))
                     AS g
                 FROM adm0 a, u WHERE a.iso3 = '{iso3_}' AND ST_DWithin(a.geometry, u.g, {GIVE_SNAP})
+            ),
+            -- Each nearby give vertex's closest point on the border, so it can snap onto a segment.
+            proj AS (
+                SELECT ST_Collect(list(ST_ClosestPoint(own.g, v.p))) AS pts
+                FROM own, (SELECT unnest(ST_Dump(ST_Points(u.g))).geom AS p FROM u) v
+                WHERE ST_DWithin(own.g, v.p, {GIVE_SNAP})
             )
-            SELECT CASE WHEN own.g IS NULL THEN u.g ELSE ST_MakeValid(ST_Snap(u.g, own.g, {GIVE_SNAP})) END
+            SELECT CASE WHEN own.g IS NULL THEN u.g
+                ELSE ST_MakeValid(ST_Snap(u.g, ST_Collect([own.g, coalesce(proj.pts, own.g)]), {GIVE_SNAP})) END
                 AS geometry
-            FROM u, own;
+            FROM u, own, proj;
+            -- Adds the give's vertices that lie on a unit's segments, so shared edges keep matching exactly.
+            UPDATE adm0 SET geometry = ST_Snap(adm0.geometry, give.geometry, 1e-9) FROM give
+            WHERE ST_Intersects(adm0.geometry, give.geometry);
             CREATE OR REPLACE TEMP TABLE hit AS
             SELECT row_number() OVER () AS part, p.* FROM (
                 SELECT rowid AS rid, unnest(ST_Dump(geometry)).geom AS g FROM adm0 WHERE iso3 <> '{iso3_}'
