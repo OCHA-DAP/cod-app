@@ -36,8 +36,9 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   source units.
 - After `ADM0_CUT`, the area of the source units that `ADM0_GIVE` lists
   that lies in other ADM0 units MUST move to the largest unit of the listed
-  iso3. Both sides MUST take the one intersection, so the new edge is shared
-  exactly.
+  iso3, together with every piece of an ADM0 part it cuts off other than
+  that part's largest piece. Both sides MUST take the one moved geometry, so
+  the new edge is shared exactly.
 - The build MUST apply the rows of `adm0_fixes.csv` whose `layer` is the
   ADM0 layer, after `ADM0_GIVE`: a row with a point acts on the one part of
   its `iso3` that contains the point, a row without one on the whole

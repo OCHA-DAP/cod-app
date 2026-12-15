@@ -82,10 +82,19 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
         con.execute(f"""
             CREATE OR REPLACE TEMP TABLE give AS
             SELECT ST_Union_Agg(geometry) AS geometry FROM ({_units_sql(gives, iso3_)});
+            CREATE OR REPLACE TEMP TABLE hit AS
+            SELECT row_number() OVER () AS part, p.* FROM (
+                SELECT rowid AS rid, unnest(ST_Dump(geometry)).geom AS g FROM adm0 WHERE iso3 <> '{iso3_}'
+            ) p, give WHERE ST_Intersects(p.g, give.geometry);
+            -- Each hit part keeps its largest piece outside the give; the slivers the give cuts off move too.
+            CREATE OR REPLACE TEMP TABLE kept_piece AS
+            SELECT part, arg_max(piece, ST_Area(piece)) AS piece
+            FROM (SELECT part, unnest(ST_Dump(ST_Difference(h.g, give.geometry))).geom AS piece FROM hit h, give)
+            GROUP BY part;
             CREATE OR REPLACE TEMP TABLE taken AS
-            SELECT a.rowid AS rid, ST_Intersection(a.geometry, g.geometry) AS geometry
-            FROM adm0 a, give g WHERE a.iso3 <> '{iso3_}' AND ST_Intersects(a.geometry, g.geometry);
-            -- Both sides take the one intersection, so the new seam is shared exactly.
+            SELECT rid, ST_Union_Agg(CASE WHEN k.piece IS NULL THEN h.g ELSE ST_Difference(h.g, k.piece) END) AS geometry
+            FROM hit h LEFT JOIN kept_piece k USING (part) GROUP BY rid;
+            -- Both sides take the one geometry, so the new seam is shared exactly.
             UPDATE adm0 SET geometry = ST_Difference(adm0.geometry, t.geometry)
             FROM taken t WHERE adm0.rowid = t.rid;
             UPDATE adm0 SET geometry = ST_Union(geometry, (SELECT ST_Union_Agg(geometry) FROM taken))
