@@ -19,6 +19,7 @@ from cod_data.catalog.global_build.config import (
     REMAINDER,
     RENAME,
     SHIFT,
+    SKIP,
     SPLIT_PARTS,
     TITLE_CASE,
 )
@@ -330,11 +331,16 @@ def _deepest(stats: dict[int, tuple[int, int, float]], cover: bool) -> int:
     )
 
 
-def _top(stats: dict[int, tuple[int, int, float]], lvl: int) -> int:
+def _top(
+    stats: dict[int, tuple[int, int, float]], lvl: int, iso3: str, source: str
+) -> int:
     n = 1
     while n < lvl and stats[n][0] == 1:
         n += 1
-    return n - 1
+    skip = SKIP.get((iso3, source), 0)
+    if skip >= lvl:
+        raise ValueError(f"SKIP {iso3} {source}: {skip} levels of {lvl}")
+    return max(n - 1, skip)
 
 
 def _by_parent(con: duckdb.DuckDBPyConnection, source: str, iso3: str, n: int) -> bool:
@@ -370,8 +376,8 @@ def depth(con: duckdb.DuckDBPyConnection, source: str, iso3: str) -> int:
 
 
 def top(con: duckdb.DuckDBPyConnection, source: str, iso3: str, lvl: int) -> int:
-    """Leading levels above lvl whose only unit is the location itself, left out of the output."""
-    return _top(_level_stats(con, source, iso3), lvl)
+    """Leading levels above lvl whose only unit is the location itself, or that SKIP lists, left out of the output."""
+    return _top(_level_stats(con, source, iso3), lvl, iso3, source)
 
 
 def cod_ab(con: duckdb.DuckDBPyConnection, source: str | None, iso3: str) -> bool:
@@ -411,7 +417,7 @@ def levels(con: duckdb.DuckDBPyConnection, source: str, iso3: str) -> range:
     down to the deepest with more units than the one above, whatever its area, or the build's."""
     stats = _level_stats(con, source, iso3)
     lvl = max(_deepest(stats, cover=False), build_depth(con, source, iso3))
-    skip = 0 if cod_ab(con, source, iso3) else _top(stats, lvl)
+    skip = 0 if cod_ab(con, source, iso3) else _top(stats, lvl, iso3, source)
     return range(skip + 1, lvl + 1)
 
 

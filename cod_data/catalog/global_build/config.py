@@ -262,11 +262,16 @@ LEGACY_SRCID = {
     "PAK": (1,),
     "PAN": (1,),
     "POL": (1, 2),
+    "ROU": (1,),
     "SLE": (1, 2, 4),
     "SVK": (1, 2),
     "SWZ": (1,),
     "URY": (2,),
     "VNM": (1,),
 }
+# The legacy OCHA level a location's level matches, where they differ.
+LEGACY_LEVEL = {"ROU": {1: 2}}
+# Leading source levels left out: groupings above the units ISO 3166-2 lists.
+SKIP = {("RUS", "ocha"): 1, ("SYC", "ocha"): 2}
 # Share of both areas a unit and its legacy OCHA unit must hold in common.
 LEGACY_OVERLAP = 0.9
