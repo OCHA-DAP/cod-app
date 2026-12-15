@@ -22,6 +22,8 @@ ADM0_CUT = {"VNM": (("fao", 2, ("148141", "147975")),)}
 # Area of these (source, level, unit ids) units inside other ADM0 units, moved to the iso3.
 # PRY: Nanawa district (INE PY1505), which GAUL and UN Geodata draw in ARG.
 ADM0_GIVE = {"PRY": (("ocha", 2, ("PY1505",)),)}
+# Degrees within which a give snaps to its iso3's border, closing gaps such as Nanawa's 15 m neck.
+GIVE_SNAP = 0.0005
 # Parts moved to to_iso3 or dropped (empty), each found by a point inside it; no point means the whole iso3.
 ADM0_FIXES = Path(__file__).with_name("adm0_fixes.csv")
 
@@ -81,7 +83,15 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
     for iso3_, gives in ADM0_GIVE.items():
         con.execute(f"""
             CREATE OR REPLACE TEMP TABLE give AS
-            SELECT ST_Union_Agg(geometry) AS geometry FROM ({_units_sql(gives, iso3_)});
+            WITH u AS (SELECT ST_Union_Agg(geometry) AS g FROM ({_units_sql(gives, iso3_)})),
+            own AS (
+                SELECT ST_Boundary(ST_Union_Agg(ST_Intersection(a.geometry, ST_Expand(ST_Envelope(u.g), {GIVE_SNAP * 2}))))
+                    AS g
+                FROM adm0 a, u WHERE a.iso3 = '{iso3_}' AND ST_DWithin(a.geometry, u.g, {GIVE_SNAP})
+            )
+            SELECT CASE WHEN own.g IS NULL THEN u.g ELSE ST_MakeValid(ST_Snap(u.g, own.g, {GIVE_SNAP})) END
+                AS geometry
+            FROM u, own;
             CREATE OR REPLACE TEMP TABLE hit AS
             SELECT row_number() OVER () AS part, p.* FROM (
                 SELECT rowid AS rid, unnest(ST_Dump(geometry)).geom AS g FROM adm0 WHERE iso3 <> '{iso3_}'
