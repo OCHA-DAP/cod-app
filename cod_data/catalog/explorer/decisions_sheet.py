@@ -48,7 +48,7 @@ def main() -> None:
     if not url:
         sys.exit("Set DECISIONS_SHEET_URL in .env to the sheet's CSV export URL.")
     if not (adm0 := adm0_file(ADM0)).exists():
-        sys.exit(f"{adm0} is missing; check out the adm0-app catalog first.")
+        sys.exit(f"{adm0} is missing.")
     iso3_codes = known_iso3()
     reader = csv.DictReader(io.StringIO(get(url).content.decode("utf-8")), restval="")
     header = reader.fieldnames or []

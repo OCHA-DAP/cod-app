@@ -1,4 +1,4 @@
-"""ADM0 parent rows for edge-mosaic from one adm0-app layer: one row per ADM0 unit."""
+"""ADM0 parent rows for edge-mosaic from one ADM0 layer: one row per ADM0 unit."""
 
 from pathlib import Path
 
@@ -32,10 +32,11 @@ def adm0_file(layer: str) -> Path:
     if layer != "gaul":
         return file
     parts = list(GAUL_L0_DIR.glob("GAUL_2025_L0.*"))
-    if not parts:
+    if not parts and not file.exists():
         raise FileNotFoundError(f"no GAUL_2025_L0 shapefile in {GAUL_L0_DIR}")
-    if not file.exists() or file.stat().st_mtime < max(
-        p.stat().st_mtime for p in parts
+    if parts and (
+        not file.exists()
+        or file.stat().st_mtime < max(p.stat().st_mtime for p in parts)
     ):
         file.parent.mkdir(parents=True, exist_ok=True)
         con = connect()

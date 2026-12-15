@@ -247,7 +247,7 @@ SPLIT_PARTS = {
 # Offsets per (iso3, source) whose layer sits off the government's: projected CRS, east and north in metres.
 SHIFT = {("QAT", "ocha"): ("EPSG:32639", -77, 77)}
 # ADM0 units (adm0_srcid) the source covers, for locations with several; the others get the ADM0 fill.
-PARTS = {"AUS": ["342"]}
+PARTS: dict[str, list[str]] = {}
 # Levels whose units take the legacy OCHA P-code they match by area as adm{n}_srcid.
 LEGACY_SRCID = {
     "BOL": (1, 2, 3),
