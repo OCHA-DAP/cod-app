@@ -35,7 +35,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   edge-matching: each part with more than half its area inside the listed
   source units.
 - After `ADM0_CUT`, the area of the source units that `ADM0_GIVE` lists,
-  snapped to the listed iso3's border within `GIVE_SNAP` degrees, that lies
+  its vertices snapped to the listed iso3's border vertices within
+  `GIVE_SNAP` degrees, that lies
   in other ADM0 units MUST move to the largest unit of the listed iso3,
   together with every piece of an ADM0 part it cuts off other than that
   part's largest piece. Both sides MUST take the one moved geometry, so

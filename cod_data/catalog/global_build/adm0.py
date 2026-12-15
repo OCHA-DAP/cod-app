@@ -22,7 +22,7 @@ ADM0_CUT = {"VNM": (("fao", 2, ("148141", "147975")),)}
 # Area of these (source, level, unit ids) units inside other ADM0 units, moved to the iso3.
 # PRY: Nanawa district (INE PY1505), which GAUL and UN Geodata draw in ARG.
 ADM0_GIVE = {"PRY": (("ocha", 2, ("PY1505",)),)}
-# Degrees within which a give snaps to its iso3's border, closing gaps such as Nanawa's 15 m neck.
+# Degrees within which a give's vertices snap to its iso3's border vertices, closing Nanawa's 15 m neck.
 GIVE_SNAP = 0.0005
 # Parts moved to to_iso3 or dropped (empty), each found by a point inside it; no point means the whole iso3.
 ADM0_FIXES = Path(__file__).with_name("adm0_fixes.csv")
