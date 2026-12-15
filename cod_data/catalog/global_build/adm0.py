@@ -4,12 +4,13 @@ from pathlib import Path
 
 import duckdb
 
-from cod_data.catalog.common import path_of
+from cod_data.catalog.common import connect, path_of
 from cod_data.catalog.global_build import conform
 from cod_data.catalog.global_build.config import (
     ADM0_CATALOG,
     ADM0_LAYERS,
     ADM0_SPLIT,
+    GAUL_L0_DIR,
     MATCH_KEY,
 )
 from cod_data.catalog.global_build.merge import largest_sql
@@ -25,15 +26,40 @@ ADM0_GIVE = {"PRY": (("ocha", 2, ("PY1505",)),)}
 ADM0_FIXES = Path(__file__).with_name("adm0_fixes.csv")
 
 
+def adm0_file(layer: str) -> Path:
+    """The layer's file; for gaul, GAUL_L0 written from GAUL_L0_DIR when missing or older."""
+    file = ADM0_LAYERS[layer][0]
+    if layer != "gaul":
+        return file
+    parts = list(GAUL_L0_DIR.glob("GAUL_2025_L0.*"))
+    if not parts:
+        raise FileNotFoundError(f"no GAUL_2025_L0 shapefile in {GAUL_L0_DIR}")
+    if not file.exists() or file.stat().st_mtime < max(
+        p.stat().st_mtime for p in parts
+    ):
+        file.parent.mkdir(parents=True, exist_ok=True)
+        con = connect()
+        try:
+            write_geoparquet(
+                con,
+                f"""SELECT * EXCLUDE geom, ST_Multi(geom) AS geometry
+                FROM ST_Read('{GAUL_L0_DIR / "GAUL_2025_L0.shp"}')""",
+                file,
+            )
+        finally:
+            con.close()
+    return file
+
+
 def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
     """Create temp table adm0 (iso3, srcid, name, area, geometry), one unit per (iso3, srcid):
     the layer's rows less ADM0_CUT, with ADM0_FIXES, named per unit."""
-    file, iso3, name, srcid = ADM0_LAYERS[layer]
+    _, iso3, name, srcid = ADM0_LAYERS[layer]
     i_file, i_iso3, i_name, _ = ADM0_LAYERS["improved"]
     con.execute(f"""
         CREATE OR REPLACE TEMP TABLE adm0 AS
         SELECT {iso3} AS iso3, {srcid} AS srcid, {name} AS name, ST_Area(geometry) AS area, geometry
-        FROM read_parquet('{ADM0_CATALOG / file}')
+        FROM read_parquet('{adm0_file(layer)}')
     """)
     shared = con.execute(
         "SELECT iso3, srcid FROM adm0 WHERE srcid IS NOT NULL GROUP BY ALL HAVING count(*) > 1"
@@ -75,7 +101,7 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
         ),
         improved AS (
             SELECT {i_iso3} AS iso3, arg_max({i_name}, ST_Area(geometry)) AS name
-            FROM read_parquet('{ADM0_CATALOG / i_file}') GROUP BY 1
+            FROM read_parquet('{i_file}') GROUP BY 1
         ),
         unit AS (
             SELECT iso3, srcid, arg_max(name, area) AS name, sum(area) AS area

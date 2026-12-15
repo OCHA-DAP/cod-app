@@ -10,7 +10,8 @@ from pathlib import Path
 import duckdb
 
 from cod_data.catalog.common import BOUNDARY_SOURCES, DECISIONS_CSV
-from cod_data.catalog.global_build.config import ADM0, ADM0_CATALOG, ADM0_LAYERS
+from cod_data.catalog.global_build.adm0 import adm0_file
+from cod_data.catalog.global_build.config import ADM0, ADM0_LAYERS
 from cod_data.shared import csvfile
 from cod_data.shared.http import get
 
@@ -22,9 +23,9 @@ ACCEPTED = {"true": "true", "false": "false", "": "false"}
 
 def known_iso3() -> set[str]:
     """The locations of the global build's ADM0 layer."""
-    file, iso3, _, _ = ADM0_LAYERS[ADM0]
+    iso3 = ADM0_LAYERS[ADM0][1]
     rows = duckdb.sql(
-        f"SELECT DISTINCT {iso3} FROM read_parquet('{ADM0_CATALOG / file}')"
+        f"SELECT DISTINCT {iso3} FROM read_parquet('{adm0_file(ADM0)}')"
     ).fetchall()
     return {r[0] for r in rows}
 
@@ -46,8 +47,7 @@ def main() -> None:
     url = os.environ.get("DECISIONS_SHEET_URL")
     if not url:
         sys.exit("Set DECISIONS_SHEET_URL in .env to the sheet's CSV export URL.")
-    adm0 = ADM0_CATALOG / ADM0_LAYERS[ADM0][0]
-    if not adm0.exists():
+    if not (adm0 := adm0_file(ADM0)).exists():
         sys.exit(f"{adm0} is missing; check out the adm0-app catalog first.")
     iso3_codes = known_iso3()
     reader = csv.DictReader(io.StringIO(get(url).content.decode("utf-8")), restval="")
