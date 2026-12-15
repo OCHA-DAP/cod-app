@@ -80,12 +80,9 @@ ADM0_LAYERS = {
         "gaul/gaul_l0/gaul_l0.parquet",
         "upper(ISO3_CODE)",
         "GAUL0_NAME",
-        "GAUL0_CODE::VARCHAR",
+        "GAUL0_CODE::INTEGER::VARCHAR",
     ),
 }
-# Unit ids per layer for rows sharing their iso3's id, each found by a point inside it.
-# Ashmore and Cartier shares GAUL0_CODE 342 with Australia: its GAUL admin 1 code.
-ADM0_SRCID = {"gaul": (("AUS", 122.9687, -12.2742, "3979"),)}
 # ADM0 units split into match keys at a line (start run past the edge) and straight lines from its
 # end through vertices of a polygon (files in ADM0_CATALOG); each key found by a point inside it.
 ADM0_SPLIT = {

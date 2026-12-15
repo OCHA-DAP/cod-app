@@ -18,10 +18,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   dissolved levels.
 - Each row of the ADM0 layer MUST be its own ADM0 unit, with the iso3 as
   `adm0_pcode` and the layer's unit id as `adm0_srcid` (`GAUL0_CODE` as
-  served for `gaul`). `ADM0_SRCID` MUST set the id of a row sharing its
-  iso3's id, found by a point inside it, and the build MUST raise when the
-  point falls in no row or several, or when two rows of one iso3 share an
-  id.
+  served, as a whole number, for `gaul`), and the build MUST raise when two
+  rows of one iso3 share an id.
 - A location with one ADM0 unit MUST take its M49 name ("Country or Area"
   of the explorer's `m49` table), else its name in the `improved` layer,
   else its name in the ADM0 layer. With several units, its largest MUST

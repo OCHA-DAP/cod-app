@@ -10,7 +10,6 @@ from cod_data.catalog.global_build.config import (
     ADM0_CATALOG,
     ADM0_LAYERS,
     ADM0_SPLIT,
-    ADM0_SRCID,
     MATCH_KEY,
 )
 from cod_data.catalog.global_build.merge import largest_sql
@@ -28,7 +27,7 @@ ADM0_FIXES = Path(__file__).with_name("adm0_fixes.csv")
 
 def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
     """Create temp table adm0 (iso3, srcid, name, area, geometry), one unit per (iso3, srcid):
-    the layer's rows less ADM0_CUT, with ADM0_SRCID and ADM0_FIXES, named per unit."""
+    the layer's rows less ADM0_CUT, with ADM0_FIXES, named per unit."""
     file, iso3, name, srcid = ADM0_LAYERS[layer]
     i_file, i_iso3, i_name, _ = ADM0_LAYERS["improved"]
     con.execute(f"""
@@ -36,14 +35,6 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
         SELECT {iso3} AS iso3, {srcid} AS srcid, {name} AS name, ST_Area(geometry) AS area, geometry
         FROM read_parquet('{ADM0_CATALOG / file}')
     """)
-    for iso3_, lon, lat, id_ in ADM0_SRCID.get(layer, ()):
-        hit = f"iso3 = '{iso3_}' AND ST_Intersects(geometry, ST_Point({lon}, {lat}))"
-        n = con.execute(f"SELECT count(*) FROM adm0 WHERE {hit}").fetchall()[0][0]
-        if n != 1:
-            raise ValueError(
-                f"{layer}: ADM0_SRCID {iso3_} {lon} {lat} matches {n} rows"
-            )
-        con.execute(f"UPDATE adm0 SET srcid = '{id_}' WHERE {hit}")
     shared = con.execute(
         "SELECT iso3, srcid FROM adm0 WHERE srcid IS NOT NULL GROUP BY ALL HAVING count(*) > 1"
     ).fetchall()
