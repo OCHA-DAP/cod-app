@@ -157,7 +157,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
 - Any other pick, legacy COD-AB included, MUST then be extended with `edge_extend` and cleaned with
   `topo_clean` when `topo_detect` finds any defect. Extensions MUST be
   cached by input content, the DuckDB, spatial extension and topo-tools
-  versions, and the extend code.
+  versions, and the extend code, keeping only the newest extension of each
+  location's layer.
 - A pick MUST have its units at each level `MATCH` lists for it edge-matched to their
   parents at the level above, deepest level first. The parents MUST be the source's
   units, or the cod-ab extended layer clipped to the ADM0 layer for a current COD-AB pick's

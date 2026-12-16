@@ -67,4 +67,8 @@ def extend_layer(con: duckdb.DuckDBPyConnection, original: Path, work: Path) -> 
     extended = work / f"{original.stem}_extended.parquet"
     edge_extend(original, extended, threads=THREADS, tmp_dir=work)
     shutil.move(clean_layer(con, extended, work), out)
+    # Stems are per location, so the older copies are this location's superseded builds.
+    for old in EXTENDED.glob(f"{original.stem}-{'?' * 16}.parquet"):
+        if old != out:
+            old.unlink()
     return out
