@@ -7,6 +7,8 @@ const MODES = [
   ["explicit", SCHEMA],
   ["structural", null],
 ] as const;
+// Structural inference runs thousands of small queries: 7 to 13 s per test on CI runners.
+const SLOW = 60_000;
 
 let conn: Awaited<ReturnType<typeof ready>>;
 beforeAll(async () => {
@@ -41,15 +43,23 @@ async function kinds(select: string, schema: typeof SCHEMA | null = SCHEMA) {
   );
 }
 
-test.each(MODES)("clean layer gives an empty report (%s)", async (_, schema) => {
-  expect(await kinds("SELECT * FROM base", schema)).toEqual(new Set());
-});
+test.each(MODES)(
+  "clean layer gives an empty report (%s)",
+  async (_, schema) => {
+    expect(await kinds("SELECT * FROM base", schema)).toEqual(new Set());
+  },
+  SLOW,
+);
 
-test.each(MODES)("column naming (%s)", async (_, schema) => {
-  expect(await kinds("SELECT * RENAME (adm2_name1 AS ADM2_NAME1) FROM base", schema)).toEqual(
-    new Set(["column-naming|warn|2|ADM2_NAME1"]),
-  );
-});
+test.each(MODES)(
+  "column naming (%s)",
+  async (_, schema) => {
+    expect(await kinds("SELECT * RENAME (adm2_name1 AS ADM2_NAME1) FROM base", schema)).toEqual(
+      new Set(["column-naming|warn|2|ADM2_NAME1"]),
+    );
+  },
+  SLOW,
+);
 
 test("column-set mismatch", async () => {
   expect(await kinds("SELECT * EXCLUDE (adm2_name1) FROM base")).toEqual(
@@ -77,10 +87,15 @@ test("orphan child", async () => {
   expect(await kinds(select)).toEqual(new Set(["orphan-child|error|2|adm2_pcode"]));
 });
 
-test.each(MODES)("varying column (%s)", async (_, schema) => {
-  const select = "SELECT *, 'en' AS lang, adm3_pcode AS valid_on, hash(adm3_pcode) AS n FROM base";
-  expect(await kinds(select, schema)).toEqual(new Set(["varying-column|error|0|valid_on"]));
-});
+test.each(MODES)(
+  "varying column (%s)",
+  async (_, schema) => {
+    const select =
+      "SELECT *, 'en' AS lang, adm3_pcode AS valid_on, hash(adm3_pcode) AS n FROM base";
+    expect(await kinds(select, schema)).toEqual(new Set(["varying-column|error|0|valid_on"]));
+  },
+  SLOW,
+);
 
 test("varying column skips a blank coarsest code", async () => {
   const select = `SELECT * REPLACE (CASE WHEN adm2_pcode = 'XY11' THEN NULL ELSE adm0_pcode END AS adm0_pcode),
@@ -108,11 +123,15 @@ test("a bare constant-root code is usable", async () => {
   expect(found).not.toContain("unusable-column-name");
 });
 
-test("unusable column name, structural", async () => {
-  const select = `SELECT *, adm0_name AS adm0name, adm1_name AS adm1name, adm2_name AS adm2name,
+test(
+  "unusable column name, structural",
+  async () => {
+    const select = `SELECT *, adm0_name AS adm0name, adm1_name AS adm1name, adm2_name AS adm2name,
     adm3_name AS adm3name FROM base`;
-  expect(await kinds(select, null)).toContain("unusable-column-name|error|null|null");
-});
+    expect(await kinds(select, null)).toContain("unusable-column-name|error|null|null");
+  },
+  SLOW,
+);
 
 test("undetected levels are reported, not thrown", async () => {
   expect(
