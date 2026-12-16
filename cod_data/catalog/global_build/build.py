@@ -765,6 +765,7 @@ def package_location(work: Path, iso3: str) -> None:
         work / "{x}.parquet",
         name_field=NAME_FIELD,
         code_field=CODE_FIELD,
+        depth_column="adm_lvl",
         clean=False,
         block=False,
         threads=THREADS,
