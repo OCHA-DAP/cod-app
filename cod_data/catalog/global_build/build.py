@@ -412,7 +412,7 @@ def _match_parents(
             )
         inputs = []
         for i, (g, _) in enumerate(groups):
-            group = work / f"match{m}_{i}.parquet"
+            group = work / f"{iso3.lower()}_match{m}_{i}.parquet"
             value = g.replace("'", "''")
             write_geoparquet(
                 con, f"SELECT * FROM '{path}' WHERE {key} = '{value}'", group
