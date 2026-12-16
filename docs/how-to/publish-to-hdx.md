@@ -29,4 +29,4 @@
    uv run -m cod_data.hdx --skip-build --push --site prod
    ```
 
-Each push replaces every resource of both datasets with the files in `tmp/hdx/`.
+Each push replaces the build's resources (names starting `global_`) in both datasets with the files in `tmp/hdx/`, listed first. Resources added by hand on HDX, such as the `legacy_global_pcodes*` files, stay after them.
