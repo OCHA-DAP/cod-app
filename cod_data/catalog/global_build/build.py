@@ -635,6 +635,7 @@ def _build(
             # Groups clipped to ADM0_SPLIT pieces or MATCH parents meet at different vertices.
             clean=iso3 in ADM0_SPLIT or matched,
             fill_schema=True,
+            depth_column="adm_lvl",
             name_field=NAME_FIELD,
             code_field=CODE_FIELD,
             threads=THREADS,

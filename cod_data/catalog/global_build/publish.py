@@ -372,7 +372,8 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
             + ADM0_LINES_INPUTS
         ).hexdigest()
         parquets = {(n, g): folder / f"{name(n, g)}.parquet" for n, g in ISO3_LAYERS}
-        kept = [p for (_, g), p in parquets.items() if g != "lines"]
+        # Points and lines are empty, so unwritten, at levels without their own units or boundaries.
+        kept = [p for (_, g), p in parquets.items() if g == "polygons"]
         if staged.get(iso3) != digest or not all(p.exists() for p in kept):
             restaged += 1
             for (n, geom), parquet in parquets.items():
@@ -425,7 +426,7 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
             folder / ".portolan" / "metadata.yaml",
             {
                 "title": f"{adm0_name} ({iso3}) COD-AB layers",
-                "description": f"Admin levels 0 to {MAX_LVL}, each with polygons and label points, edge-matched to the global layers.{source}{also} Admin 0 lines hold the outer boundary, and the lines of levels 1 to {MAX_LVL} come with each level that has inner boundaries. Parts no source covers repeat their admin 0 area at every level.",
+                "description": f"Admin levels 0 to {MAX_LVL}, each with polygons edge-matched to the global layers.{source}{also} Label points come with each level that has units of its own. Admin 0 lines hold the outer boundary, and the lines of levels 1 to {MAX_LVL} come with each level that has inner boundaries. Parts no source covers repeat their admin 0 area at every level.",
                 "providers": [PROVIDER],
                 "processing_notes": notes,
                 "keywords": [iso3, *([pick] if pick else [])],
