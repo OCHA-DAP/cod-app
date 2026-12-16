@@ -78,7 +78,7 @@ from cod_data.catalog.global_build.conform import (
 )
 from cod_data.catalog.global_build.extend import clean_layer, engine, extend_layer
 from cod_data.catalog.global_build.merge import adm0_names, merge, merged
-from cod_data.shared.geoparquet import write_geoparquet
+from cod_data.shared.geoparquet import area_m2, write_geoparquet
 
 LEVEL_COLS = ("name", "name1", "name2", "name3", "pcode", "srcid", "type")
 FILL = {
@@ -224,7 +224,7 @@ def _stage(
     lvl = build_depth(con, source, iso3)
     current = cod_ab(con, source, iso3)
     name = con.execute(
-        f"SELECT arg_max(adm0_name, ST_Area(geometry)) FROM '{parents}'"
+        f"SELECT arg_max(adm0_name, {area_m2()}) FROM '{parents}'"
     ).fetchall()[0][0]
     raw = work / "raw.parquet"
     keep, ext = None, None
@@ -310,7 +310,7 @@ def _stage(
         SELECT * FROM hit
         UNION ALL
         SELECT u.pcode, coalesce(
-            arg_max(p.{MATCH_KEY}, ST_Area(ST_Intersection(u.geometry, p.geometry)))
+            arg_max(p.{MATCH_KEY}, {area_m2("ST_Intersection(u.geometry, p.geometry)")})
                 FILTER (ST_Intersects(u.geometry, p.geometry)),
             arg_min(p.{MATCH_KEY}, ST_Distance(u.geometry, p.geometry)))
         FROM u, p WHERE u.pcode NOT IN (SELECT pcode FROM hit) GROUP BY 1
@@ -731,8 +731,8 @@ def _legacy_srcid(con: duckdb.DuckDBPyConnection, coverage: Path, iso3: str) -> 
                 FROM cov GROUP BY 1) u, (SELECT ST_Union_Agg(g) AS g FROM leg) l;
             CREATE OR REPLACE TEMP TABLE hit AS
             SELECT gp, op FROM (
-                SELECT u.gp, l.op, ST_Area_Spheroid(ST_Intersection(u.g, l.g)) AS a,
-                    greatest(ST_Area_Spheroid(u.g), ST_Area_Spheroid(l.g)) AS big
+                SELECT u.gp, l.op, {area_m2("ST_Intersection(u.g, l.g)")} AS a,
+                    greatest({area_m2("u.g")}, {area_m2("l.g")}) AS big
                 FROM unit u JOIN leg l ON ST_Intersects(u.g, l.g))
             WHERE a >= {LEGACY_OVERLAP} * big
             QUALIFY row_number() OVER (PARTITION BY gp ORDER BY a DESC) = 1;

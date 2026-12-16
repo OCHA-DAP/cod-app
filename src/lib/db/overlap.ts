@@ -5,7 +5,7 @@ import { CRS, GEOMETRY_TYPE, NODING_FALLBACK_GRID, SNAP_TOLERANCE } from "./cons
 // Drop intersection crumbs below SNAP_TOLERANCE², in deg² (matches topo-tools ADR-0030).
 export const SLIVER = SNAP_TOLERANCE ** 2;
 
-const AREA = (g: string) => `ST_Area(ST_Transform(${g}, '${CRS}', 'EPSG:8857', true))`;
+const AREA = (g: string) => `ST_Area(ST_Transform(${g}, '${CRS}', 'EPSG:6933', true))`;
 
 async function withLooseMemoryLimit<T>(
   conn: AsyncDuckDBConnection,
@@ -106,7 +106,7 @@ export async function intersectPairs(
 }
 
 // Computes, for every intersecting (a_fid, b_fid) pair, the shared area
-// (equal-area EPSG:8857) plus each side's coverage fraction and IoU. Writes
+// (equal-area EPSG:6933) plus each side's coverage fraction and IoU. Writes
 // `pairsTable`.
 export async function computeOverlapPairs(
   conn: AsyncDuckDBConnection,

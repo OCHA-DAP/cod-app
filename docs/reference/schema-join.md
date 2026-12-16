@@ -26,7 +26,7 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention, and
 
 - `schema-join` MUST assign each input polygon to the single join polygon it
   shares the most area with (`assignBestOverlap`, per-input-polygon
-  plurality, ties broken by lowest join fid), measured in EPSG:8857.
+  plurality, ties broken by lowest join fid), measured in EPSG:6933.
 - An input polygon overlapping no join polygon MUST stay in the output, with
   every copied join column NULL.
 

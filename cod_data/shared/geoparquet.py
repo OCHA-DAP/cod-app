@@ -1,4 +1,4 @@
-"""Parquet write options and the GeoParquet chokepoint: V2, OGC:CRS84, ZSTD 15, within ±180/±90."""
+"""Parquet write options, the GeoParquet chokepoint (V2, OGC:CRS84, ZSTD 15, within ±180/±90) and area in m²."""
 
 from pathlib import Path
 
@@ -22,19 +22,26 @@ WORLD = "ST_MakeEnvelope(-180, -90, 180, 90)"
 HILBERT = f"ST_Hilbert(geometry, ST_Extent({WORLD}))"
 
 
-def world_clip(col: str = "geometry") -> str:
-    """SQL clipping col to the world, only for rows past it, keeping dimension and multi-ness."""
+def area_m2(col: str = "geometry") -> str:
+    """SQL area of col (CRS84, within ±180°) in m², on the EPSG:6933 equal-area grid."""
+    return f"ST_Area(ST_Transform({col}, 'OGC:CRS84', 'EPSG:6933'))"
+
+
+def world_fix(col: str = "geometry") -> str:
+    """SQL fitting col to the world, only for rows past it: longitude past ±180° shifted by ∓360°,
+    latitude past ±90° clipped, keeping dimension and multi-ness."""
+    g = f"ST_MakeValid({col})"
+    east = f"ST_Affine(ST_Intersection({g}, ST_MakeEnvelope(180, -90, 540, 90)), 1, 0, 0, 1, -360, 0)"
+    west = f"ST_Affine(ST_Intersection({g}, ST_MakeEnvelope(-540, -90, -180, 90)), 1, 0, 0, 1, 360, 0)"
     return f"""CASE
         WHEN ST_IsEmpty({col}) OR (
             ST_XMin({col}) >= -180 AND ST_XMax({col}) <= 180
             AND ST_YMin({col}) >= -90 AND ST_YMax({col}) <= 90
         ) THEN {col}
-        WHEN NOT ST_Intersects({col}, {WORLD})
-        THEN error('geometry lies entirely outside the world bounds')
-        ELSE (SELECT CASE WHEN starts_with(ST_GeometryType({col})::VARCHAR, 'MULTI')
-            THEN ST_Multi(g) ELSE g END
-            FROM (SELECT ST_CollectionExtract(ST_Intersection(
-                ST_MakeValid({col}), {WORLD}), ST_Dimension({col}) + 1) AS g))
+        ELSE (SELECT CASE WHEN ST_IsEmpty(_fit) THEN error('geometry lies entirely outside the world bounds')
+            WHEN starts_with(ST_GeometryType({col})::VARCHAR, 'MULTI') THEN ST_Multi(_fit) ELSE _fit END
+            FROM (SELECT ST_CollectionExtract(ST_Union(ST_Intersection({g}, {WORLD}),
+                ST_Union({east}, {west})), ST_Dimension({col}) + 1) AS _fit))
         END"""
 
 
@@ -45,8 +52,8 @@ def write_geoparquet(
     order_by: str = "",
     row_group_bytes: str = "",
 ) -> None:
-    """COPY query (geometry column named geometry) to out, world-clipped in CRS84, then check it."""
-    # The clip's subquery reorders rows, so order_by (on the unclipped columns) sorts after it.
+    """COPY query (geometry column named geometry) to out, fitted to the world in CRS84, then check it."""
+    # The fix's subquery reorders rows, so order_by (on the unfixed columns) sorts after it.
     key, order = (order_by, "ORDER BY _order") if order_by else ("NULL", "")
     options = (
         GEO_OPTIONS.replace(")", f", ROW_GROUP_SIZE_BYTES '{row_group_bytes}')")
@@ -55,7 +62,7 @@ def write_geoparquet(
     )
     con.execute(f"""
         COPY (
-            SELECT * EXCLUDE (_order) REPLACE (ST_SetCRS({world_clip()}, '{CRS}') AS geometry)
+            SELECT * EXCLUDE (_order) REPLACE (ST_SetCRS({world_fix()}, '{CRS}') AS geometry)
             FROM (SELECT *, {key} AS _order FROM ({query})) {order}
         ) TO '{out}' {options}
     """)

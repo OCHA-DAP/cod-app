@@ -25,7 +25,7 @@ from cod_data.catalog.global_build.schema import (
     spec,
     tail,
 )
-from cod_data.shared.geoparquet import HILBERT, write_geoparquet
+from cod_data.shared.geoparquet import HILBERT, area_m2, write_geoparquet
 
 MERGE_FINGERPRINT = "merge_fingerprint.txt"
 CODE = [
@@ -35,7 +35,7 @@ CODE = [
     SCHEMA_JSON,
     Path(__file__).parents[2] / "shared" / "geoparquet.py",
 ]
-AREA = "ST_Area(ST_Transform(geometry, 'OGC:CRS84', 'EPSG:8857')) / 1e6"
+AREA = f"{area_m2()} / 1e6"
 
 
 def largest_sql(
@@ -68,9 +68,7 @@ def unit_names(out: Path) -> dict[str, dict[str | None, str]]:
             f"SELECT DISTINCT adm0_pcode, adm0_srcid, adm0_name FROM {parents}"
         ).fetchall()
         largest = con.execute(
-            largest_sql(
-                parents, "adm0_pcode", "adm0_srcid", "adm0_name", "ST_Area(geometry)"
-            )
+            largest_sql(parents, "adm0_pcode", "adm0_srcid", "adm0_name", area_m2())
         ).fetchall()
     finally:
         con.close()

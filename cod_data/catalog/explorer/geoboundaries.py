@@ -11,6 +11,7 @@ import duckdb
 from cod_data.catalog.common import COD_AB_CACHE, connect
 from cod_data.catalog.explorer.boundaries import write_boundary
 from cod_data.shared import http
+from cod_data.shared.geoparquet import area_m2
 
 API = "https://www.geoboundaries.org/api/current/gbOpen/ALL/ALL/"
 CACHE = COD_AB_CACHE.parent / "geoboundaries"
@@ -76,7 +77,7 @@ def parents(con: duckdb.DuckDBPyConnection, n: int) -> None:
         SELECT * FROM raw{n} r ANTI JOIN parent{n} p USING (iso3, pcode);
         CREATE TABLE overlap{n} AS
         SELECT r.iso3, r.pcode, p.iso3 AS parent_iso3, p.pcode AS parent,
-            ST_Area(ST_Intersection(r.geometry, p.geometry)) AS area
+            {area_m2("ST_Intersection(r.geometry, p.geometry)")} AS area
         FROM rest{n} r JOIN raw{n - 1} p ON ST_Intersects(r.geometry, p.geometry);
         INSERT INTO parent{n}
         SELECT iso3, pcode, arg_max(parent, area) FROM overlap{n}

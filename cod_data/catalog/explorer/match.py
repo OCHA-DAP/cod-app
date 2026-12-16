@@ -17,7 +17,7 @@ from cod_data.catalog.explorer.conformed import (
     location_files,
 )
 from cod_data.catalog.lock import explorer_lock
-from cod_data.shared.geoparquet import TABLE_OPTIONS
+from cod_data.shared.geoparquet import TABLE_OPTIONS, area_m2
 
 MATCH_DB = Path("tmp/catalog/match.duckdb")
 # Each computed row by the digest of what it compares (pair_key), None when it has no row.
@@ -27,14 +27,14 @@ LEVELS = (1, 2, 3, 4)
 
 # units holds one level, so ST_Intersects is the only join key (a spatial join), and
 # the union area is area(s) + area(p) - intersection, with no ST_Union per pair.
-MATCH_QUERY = """
+MATCH_QUERY = f"""
     WITH valid_units AS (
         SELECT source, level, unit_code, ST_MakeValid(geometry) AS geometry
         FROM units WHERE iso3 = ?
     ),
-    preferred AS (SELECT geometry, ST_Area_Spheroid(geometry) AS area FROM valid_units WHERE source = ?),
+    preferred AS (SELECT geometry, {area_m2()} AS area FROM valid_units WHERE source = ?),
     others AS (
-        SELECT *, ST_Area_Spheroid(geometry) AS area FROM valid_units
+        SELECT *, {area_m2()} AS area FROM valid_units
         WHERE source != ? AND list_contains(?, source)
     ),
     candidate_sources AS (
@@ -44,7 +44,7 @@ MATCH_QUERY = """
         SELECT source, unit_code, MAX(i / (s_area + p_area - i)) AS best_iou
         FROM (
             SELECT s.source, s.unit_code, s.area AS s_area, p.area AS p_area,
-                ST_Area_Spheroid(ST_Intersection(s.geometry, p.geometry)) AS i
+                {area_m2("ST_Intersection(s.geometry, p.geometry)")} AS i
             FROM others s JOIN preferred p ON ST_Intersects(s.geometry, p.geometry)
         )
         GROUP BY source, unit_code
