@@ -10,9 +10,7 @@ import duckdb
 from topo_tools.api import edge_extend, topo_clean, topo_detect
 
 from cod_data.catalog.common import connect
-from cod_data.catalog.global_build.config import BUILD, THREADS
-
-EXTENDED = BUILD / "extended"
+from cod_data.catalog.global_build.config import THREADS
 
 
 @cache
@@ -60,15 +58,17 @@ def extend_layer(con: duckdb.DuckDBPyConnection, original: Path, work: Path) -> 
     digest = hashlib.sha256(
         (rows + engine()).encode() + Path(__file__).read_bytes()
     ).hexdigest()[:16]
-    out = EXTENDED / f"{original.stem}-{digest}.parquet"
+    # One cache per ADM0 layer (work is <out>/iso3/.<iso3>), since each pads originals to its own.
+    store = work.parent.parent / "extended"
+    out = store / f"{original.stem}-{digest}.parquet"
     if out.exists():
         return out
-    EXTENDED.mkdir(parents=True, exist_ok=True)
+    store.mkdir(parents=True, exist_ok=True)
     extended = work / f"{original.stem}_extended.parquet"
     edge_extend(original, extended, threads=THREADS, tmp_dir=work)
     shutil.move(clean_layer(con, extended, work), out)
     # Stems are per location, so the older copies are this location's superseded builds.
-    for old in EXTENDED.glob(f"{original.stem}-{'?' * 16}.parquet"):
+    for old in store.glob(f"{original.stem}-{'?' * 16}.parquet"):
         if old != out:
             old.unlink()
     return out
