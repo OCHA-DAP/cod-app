@@ -248,13 +248,19 @@ SPLIT_PARTS = {
 SHIFT = {("QAT", "ocha"): ("EPSG:32639", -77, 77)}
 # ADM0 units (adm0_srcid) the source covers, for locations with several; the others get the ADM0 fill.
 PARTS: dict[str, list[str]] = {}
-# Levels whose units take the legacy OCHA P-code they match by area as adm{n}_srcid.
+# Levels whose units take the legacy OCHA P-code they match by area as adm{n}_srcid, listed
+# where at least 80% of a level's units match.
 LEGACY_SRCID = {
+    "BEN": (1,),
+    "BLZ": (1,),
     "BOL": (1, 2, 3),
     "CHN": (1, 2),
+    "CUB": (1,),
     "DZA": (2,),
+    "GEO": (1, 2),
     "GHA": (1, 2),
-    "KHM": (1, 3),
+    "GRD": (1,),
+    "KHM": (1, 2, 3),
     "MAR": (1, 2),
     "MDA": (1,),
     "MWI": (1, 2, 3),
@@ -266,7 +272,9 @@ LEGACY_SRCID = {
     "SLE": (1, 2, 4),
     "SVK": (1, 2),
     "SWZ": (1,),
-    "URY": (2,),
+    "URY": (1, 2),
+    "UZB": (1, 2),
+    "VGB": (1,),
     "VNM": (1,),
 }
 # The legacy OCHA level a location's level matches, where they differ.
