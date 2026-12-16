@@ -293,8 +293,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   `parents.parquet` MUST count as not current. It MUST
   write `catalog/global/adm{n}-{geom}/adm{n}_{geom}.parquet` for levels 1
   to 4 and `polygons`, `points` and `lines`, each with PMTiles named after
-  the file: `polygons` the merged layer, `points` the level-`n` points with
-  their polygon's `level`, `lines` every line with `adm_lvl` from 1 to `n`
+  the file: `polygons` the merged layer, `points` the level-`n` points of
+  the polygons whose `level` is `n`, `lines` every line with `adm_lvl` from 1 to `n`
   and `adm_lvl` written as `level`. Admin 0 MUST NOT be in `global/`.
 - It MUST write the same layers plus `adm0_polygons`, `adm0_points` and
   `adm0_lines` (the outer boundary, `adm_lvl` 0) for each merged location to
@@ -362,8 +362,9 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   rewritten only when its build id, its `valid_from`, the merge code (with
   the build settings and `geoparquet.py`) or the staging code changed since they were last written, or a layer is
   missing. The same rule MUST apply to a location's `source/` files. A layer MUST be tiled only when its tiles are missing or older.
-- Each level's points MUST pair 1:1 with its polygons by P-code, or the
-  step MUST fail.
+- Each level's points MUST pair 1:1 by P-code with that level's polygons
+  whose `level` is `n`, or the step MUST fail. A polygon repeated from a
+  coarser level MUST have no point at that level.
 - It MUST write the portolan `metadata.yaml` for `global/`,
   `iso3/`, `source/`, each collection and each location (titled with its
   `adm0_name`, naming its picked source's provider, or with its ISO3 code

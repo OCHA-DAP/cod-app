@@ -12,7 +12,7 @@ dependencies = [
     "python-dotenv>=1.2.4",
     "pyyaml>=6.0.4",
     "tenacity>=9.2.1",
-    "topo-tools>=0.27.0",
+    "topo-tools>=0.29.2",
     "truststore>=0.10.5",
     # 0.9 refuses rows over 64 MiB (geoparquet-io/tylertoo#955).
     "tylertoo>=0.8.0,<0.9",

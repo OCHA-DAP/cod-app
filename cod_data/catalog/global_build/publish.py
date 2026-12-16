@@ -78,7 +78,7 @@ PROVIDER = {**HOST, "roles": ["producer", "processor", "host"]}
 TERMS = "Each producer's terms of use apply to its locations. Check them before reusing the data."
 DESCRIPTIONS = {
     "polygons": "Admin {n} units as GeoParquet, with polygon tiles. A location with fewer levels repeats its deepest units, and area no unit covers is its admin 0 unit.",
-    "points": "One label point per admin {n} unit, at the center of the unit's maximum inscribed circle, as GeoParquet with point tiles.",
+    "points": "One label point per admin {n} unit at that level, at the center of the unit's maximum inscribed circle, as GeoParquet with point tiles. Units repeated from a coarser level have their point at that level.",
     "lines": "Shared and exterior boundary lines of admin levels 1 to {n}, each with the units on either side and its level, as GeoParquet with line tiles.",
 }
 
@@ -110,7 +110,7 @@ def inputs(n: int, geom: str, polygons: Path, points: Path, lines: Path) -> list
 def layer_sql(
     n: int, geom: str, polygons: str, points: str, lines: str, own: str | None = None
 ) -> str:
-    """Level-n rows of geom; points take the level of their polygon. With own, level-0 points
+    """Level-n rows of geom; points only for polygons at level n. With own, level-0 points
     hold only that ADM0's units, not the disputed areas bundled with it."""
     return {
         "polygons": f"SELECT * FROM {polygons}",
@@ -118,7 +118,7 @@ def layer_sql(
         "points": f"""SELECT p.* EXCLUDE (adm_lvl), g.level FROM {points} p
             JOIN (SELECT adm{n}_pcode, adm{n}_srcid, level FROM {polygons}) g
               ON p.pcode = g.adm{n}_pcode AND p.srcid IS NOT DISTINCT FROM g.adm{n}_srcid
-            WHERE p.adm_lvl = {n}"""
+            WHERE p.adm_lvl = {n} AND g.level = {n}"""
         if n
         else f"""SELECT {LABEL_POINT} AS geometry, {", ".join(f"adm0_{c} AS {c}" for c in LEVEL_COLS)}, level
             FROM {polygons}{f" WHERE adm0_pcode = '{own}'" if own else ""}""",
@@ -173,8 +173,8 @@ def check(
     n: int,
     own: str | None = None,
 ) -> None:
-    """Raise unless level-n points pair 1:1 with polygons by P-code, only own's polygons if given."""
-    g = f"(SELECT * FROM '{poly}'{f" WHERE adm0_pcode = '{own}'" if own else ''})"
+    """Raise unless level-n points pair 1:1 with the level-n polygons by P-code, only own's if given."""
+    g = f"(SELECT * FROM '{poly}' WHERE level = {n}{f" AND adm0_pcode = '{own}'" if own else ''})"
     n_poly, n_pts, n_orphan = con.execute(f"""
         SELECT (SELECT count(*) FROM {g}), (SELECT count(*) FROM '{pts}'),
             (SELECT count(*) FROM '{pts}' p ANTI JOIN {g} g ON p.pcode = g.adm{n}_pcode)
@@ -372,7 +372,8 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
             + ADM0_LINES_INPUTS
         ).hexdigest()
         parquets = {(n, g): folder / f"{name(n, g)}.parquet" for n, g in ISO3_LAYERS}
-        kept = [p for (_, g), p in parquets.items() if g != "lines"]
+        # Points and lines are empty, so unwritten, at levels without their own units or boundaries.
+        kept = [p for (_, g), p in parquets.items() if g == "polygons"]
         if staged.get(iso3) != digest or not all(p.exists() for p in kept):
             restaged += 1
             for (n, geom), parquet in parquets.items():
@@ -425,7 +426,7 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
             folder / ".portolan" / "metadata.yaml",
             {
                 "title": f"{adm0_name} ({iso3}) COD-AB layers",
-                "description": f"Admin levels 0 to {MAX_LVL}, each with polygons and label points, edge-matched to the global layers.{source}{also} Admin 0 lines hold the outer boundary, and the lines of levels 1 to {MAX_LVL} come with each level that has inner boundaries. Parts no source covers repeat their admin 0 area at every level.",
+                "description": f"Admin levels 0 to {MAX_LVL}, each with polygons edge-matched to the global layers.{source}{also} Label points come with each level that has units of its own. Admin 0 lines hold the outer boundary, and the lines of levels 1 to {MAX_LVL} come with each level that has inner boundaries. Parts no source covers repeat their admin 0 area at every level.",
                 "providers": [PROVIDER],
                 "processing_notes": notes,
                 "keywords": [iso3, *([pick] if pick else [])],
