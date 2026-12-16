@@ -18,6 +18,9 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   MUST read source layers as downloaded from the explorer catalog's local
   `.raw/` tier, and gov and EuroGeographics from each location's dissolved
   levels.
+- Every GeoParquet write MUST shift longitude past ±180° by ∓360° and clip
+  latitude past ±90°. Every area the build measures or compares MUST be
+  `ST_Area` in EPSG:6933, in m².
 - Each row of the ADM0 layer MUST be its own ADM0 unit, with the iso3 as
   `adm0_pcode` and the layer's unit id as `adm0_srcid` (`GAUL0_CODE` as
   served, as a whole number, for `gaul`), and the build MUST raise when two

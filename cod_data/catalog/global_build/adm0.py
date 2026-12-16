@@ -14,7 +14,7 @@ from cod_data.catalog.global_build.config import (
     MATCH_KEY,
 )
 from cod_data.catalog.global_build.merge import largest_sql
-from cod_data.shared.geoparquet import write_geoparquet
+from cod_data.shared.geoparquet import area_m2, write_geoparquet
 
 # ADM0 parts per iso3 left out: those mostly inside these (source, level, unit ids) units.
 # VNM: VNM.016.040 and VNM.023.027, GAUL 2025 admin 2 units 148141 and 147975.
@@ -61,7 +61,7 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
     i_file, i_iso3, i_name, _ = ADM0_LAYERS["improved"]
     con.execute(f"""
         CREATE OR REPLACE TEMP TABLE adm0 AS
-        SELECT {iso3} AS iso3, {srcid} AS srcid, {name} AS name, ST_Area(geometry) AS area, geometry
+        SELECT {iso3} AS iso3, {srcid} AS srcid, {name} AS name, {area_m2()} AS area, geometry
         FROM read_parquet('{adm0_file(layer)}')
     """)
     shared = con.execute(
@@ -74,9 +74,9 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
         con.execute(f"""
             CREATE OR REPLACE TEMP TABLE cut AS SELECT ST_Union_Agg(geometry) AS geometry FROM ({units});
             CREATE OR REPLACE TEMP TABLE kept AS
-            SELECT iso3, srcid, name, ST_Area(g) AS area, g AS geometry
+            SELECT iso3, srcid, name, {area_m2("g")} AS area, g AS geometry
             FROM (SELECT iso3, srcid, name, unnest(ST_Dump(geometry)).geom AS g FROM adm0 WHERE iso3 = '{iso3_}'), cut
-            WHERE ST_Area(ST_Intersection(g, cut.geometry)) <= ST_Area(g) / 2;
+            WHERE {area_m2("ST_Intersection(g, cut.geometry)")} <= {area_m2("g")} / 2;
             DELETE FROM adm0 WHERE iso3 = '{iso3_}';
             INSERT INTO adm0 SELECT * FROM kept;
         """)
@@ -108,7 +108,7 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
             ) p, give WHERE ST_Intersects(p.g, give.geometry);
             -- Each hit part keeps its largest piece outside the give; the slivers the give cuts off move too.
             CREATE OR REPLACE TEMP TABLE kept_piece AS
-            SELECT part, arg_max(piece, ST_Area(piece)) AS piece
+            SELECT part, arg_max(piece, {area_m2("piece")}) AS piece
             FROM (SELECT part, unnest(ST_Dump(ST_Difference(h.g, give.geometry))).geom AS piece FROM hit h, give)
             GROUP BY part;
             CREATE OR REPLACE TEMP TABLE taken AS
@@ -120,7 +120,7 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
             UPDATE adm0 SET geometry = ST_Union(geometry, (SELECT ST_Union_Agg(geometry) FROM taken))
             WHERE iso3 = '{iso3_}' AND area = (SELECT max(area) FROM adm0 WHERE iso3 = '{iso3_}')
               AND EXISTS (SELECT 1 FROM taken);
-            UPDATE adm0 SET area = ST_Area(geometry);
+            UPDATE adm0 SET area = {area_m2()};
         """)
     apply_fixes(con, layer)
     con.execute(f"""
@@ -130,7 +130,7 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
             FROM read_parquet('{path_of("m49")}') WHERE "ISO-alpha3 Code" IS NOT NULL
         ),
         improved AS (
-            SELECT {i_iso3} AS iso3, arg_max({i_name}, ST_Area(geometry)) AS name
+            SELECT {i_iso3} AS iso3, arg_max({i_name}, {area_m2()}) AS name
             FROM read_parquet('{i_file}') GROUP BY 1
         ),
         unit AS (
@@ -211,7 +211,7 @@ def apply_fixes(con: duckdb.DuckDBPyConnection, layer: str) -> None:
         SELECT coalesce(h.to_iso3, p.iso3) AS iso3,
             CASE WHEN h.to_iso3 IS NULL OR h.whole THEN p.srcid ELSE n.srcid END AS srcid,
             CASE WHEN h.to_iso3 IS NULL OR h.whole THEN p.name ELSE n.name END AS name,
-            ST_Area(p.geometry) AS area, p.geometry
+            {area_m2("p.geometry")} AS area, p.geometry
         FROM fix_parts p LEFT JOIN fix_hits h USING (part)
         LEFT JOIN ({largest_sql("adm0")}) n ON n.iso3 = h.to_iso3
         WHERE h.part IS NULL OR h.to_iso3 IS NOT NULL;

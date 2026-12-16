@@ -23,6 +23,7 @@ from cod_data.catalog.global_build.config import (
     SPLIT_PARTS,
     TITLE_CASE,
 )
+from cod_data.shared.geoparquet import area_m2
 
 
 @dataclass(frozen=True)
@@ -271,7 +272,7 @@ def units(source: str, n: int, iso3: str) -> str:
             WITH s AS ({sql}),
             p AS (SELECT * EXCLUDE (geometry, d), d.geom AS geometry
                 FROM (SELECT *, unnest(ST_Dump(geometry)) AS d FROM s WHERE {own})),
-            r AS (SELECT *, row_number() OVER (PARTITION BY id ORDER BY ST_Area(geometry) DESC) AS rk FROM p)
+            r AS (SELECT *, row_number() OVER (PARTITION BY id ORDER BY {area_m2()} DESC) AS rk FROM p)
             SELECT * FROM s WHERE NOT {own}
             UNION ALL SELECT * EXCLUDE rk FROM r WHERE rk = 1
             UNION ALL SELECT * EXCLUDE rk REPLACE ({new_uid} AS id, '{new_name}' AS name,
@@ -307,7 +308,7 @@ def _level_stats(
     kept = "" if iso3 in src.filler_territories else " FILTER (NOT filler)"
     stats = {
         n: con.execute(
-            f"SELECT count(DISTINCT id), count(DISTINCT id){kept}, coalesce(sum(ST_Area(geometry)), 0) "
+            f"SELECT count(DISTINCT id), count(DISTINCT id){kept}, coalesce(sum({area_m2()}), 0) "
             f"FROM ({units(source, n, iso3)}) WHERE NOT copy"
         ).fetchall()[0]
         for n in source_levels(source, iso3)
@@ -352,10 +353,10 @@ def _by_parent(con: duckdb.DuckDBPyConnection, source: str, iso3: str, n: int) -
     )
     partial, kids, parents = con.execute(f"""
         WITH p AS (
-            SELECT id, sum(ST_Area(geometry)) AS a FROM ({units(source, n - 1, iso3)})
+            SELECT id, sum({area_m2()}) AS a FROM ({units(source, n - 1, iso3)})
             WHERE NOT filler GROUP BY id
         ), c AS (
-            SELECT parent, count(DISTINCT id) AS k, sum(ST_Area(geometry)) AS a
+            SELECT parent, count(DISTINCT id) AS k, sum({area_m2()}) AS a
             FROM ({units(source, n, iso3)})
             WHERE NOT filler AND NOT copy GROUP BY parent
         )
@@ -454,7 +455,7 @@ def stage_sql(
     """
     ctes = []
     # Units smaller than MIN_AREA m² are digitising artifacts, dropped before coding.
-    small = f"HAVING ST_Area_Spheroid(ST_Union_Agg(r.geometry)) >= {MIN_AREA}"
+    small = f"HAVING {area_m2('ST_Union_Agg(r.geometry)')} >= {MIN_AREA}"
     for n in range(skip + 1, lvl + 1):
         geom = "ST_Union_Agg(r.geometry)" if n == lvl else "NULL::GEOMETRY"
         attrs = ", ".join(

@@ -48,7 +48,7 @@ from cod_data.catalog.global_build.config import THREADS
 from cod_data.catalog.global_build.extend import clean_layer
 from cod_data.catalog.lock import explorer_lock
 from cod_data.shared import geoparquet
-from cod_data.shared.geoparquet import write_geoparquet
+from cod_data.shared.geoparquet import area_m2, write_geoparquet
 
 CONFIGS = Path(__file__).with_name("gov")
 CACHE = COD_AB_CACHE.parent / "gov"
@@ -488,8 +488,8 @@ def split_rows(con, cfg: Config, rows: str) -> str:
         WHERE NOT ST_IsEmpty(geometry);
     """)
     rows_km2, cut_km2 = con.execute(
-        "SELECT (SELECT sum(ST_Area_Spheroid(ST_MakeValid(geometry))) FROM src) / 1e6, "
-        "(SELECT sum(ST_Area_Spheroid(geometry)) FROM piece) / 1e6"
+        f"SELECT (SELECT sum({area_m2('ST_MakeValid(geometry)')}) FROM src) / 1e6, "
+        f"(SELECT sum({area_m2()}) FROM piece) / 1e6"
     ).fetchall()[0]
     if abs(rows_km2 - cut_km2) > max(0.01, rows_km2 * 1e-6):
         sys.exit(
@@ -559,7 +559,7 @@ def split_overlaps(con, cfg: Config, work: Path) -> None:
         WHERE p.code IN (SELECT code FROM ov_code) AND ST_Dimension(p.geometry) = 2;
     """)
     n, km2 = con.execute(
-        "SELECT count(*), coalesce(sum(ST_Area_Spheroid(geometry)), 0) / 1e6 FROM ov"
+        f"SELECT count(*), coalesce(sum({area_m2()}), 0) / 1e6 FROM ov"
     ).fetchall()[0]
     if not n:
         print(f"{cfg.iso3}: no overlaps to split")

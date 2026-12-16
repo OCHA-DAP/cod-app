@@ -23,7 +23,7 @@ from cod_data.catalog.global_build.config import (
 )
 from cod_data.catalog.global_build.merge import largest_sql
 from cod_data.shared import csvfile
-from cod_data.shared.geoparquet import write_geoparquet
+from cod_data.shared.geoparquet import area_m2, write_geoparquet
 
 OUT = CATALOG / "arcgis"
 REFERENCE = CATALOG / "explorer" / "reference"
@@ -315,7 +315,7 @@ def metadata_sql(con: duckdb.DuckDBPyConnection, keys: list[str]) -> str:
         FROM (SELECT v.iso3, d.selected_source AS pick FROM (VALUES {values}) v(iso3)
             JOIN {DECISIONS} d USING (iso3)) k
         {joins}
-        JOIN ({largest_sql(units, "adm0_pcode", "adm0_srcid", "adm0_name", "ST_Area(geometry)")}) u ON u.iso3 = k.iso3
+        JOIN ({largest_sql(units, "adm0_pcode", "adm0_srcid", "adm0_name", area_m2())}) u ON u.iso3 = k.iso3
         LEFT JOIN '{REFERENCE}/iso3166/iso3166.parquet' i ON i.iso3 = k.iso3
         LEFT JOIN '{REFERENCE}/source_metadata/source_metadata.parquet' sm ON sm.iso3 = k.iso3 AND sm.source = k.pick
         LEFT JOIN (
