@@ -38,6 +38,8 @@ def world_fix(col: str = "geometry") -> str:
             ST_XMin({col}) >= -180 AND ST_XMax({col}) <= 180
             AND ST_YMin({col}) >= -90 AND ST_YMax({col}) <= 90
         ) THEN {col}
+        WHEN ST_XMin({col}) < -540 OR ST_XMax({col}) > 540
+        THEN error('geometry reaches past ±540° longitude')
         ELSE (SELECT CASE WHEN ST_IsEmpty(_fit) THEN error('geometry lies entirely outside the world bounds')
             WHEN starts_with(ST_GeometryType({col})::VARCHAR, 'MULTI') THEN ST_Multi(_fit) ELSE _fit END
             FROM (SELECT ST_CollectionExtract(ST_Union(ST_Intersection({g}, {WORLD}),
