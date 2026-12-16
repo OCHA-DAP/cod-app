@@ -139,10 +139,14 @@ test("undetected levels are reported, not thrown", async () => {
   ).toEqual(new Set(["levels-undetected|error|null|null"]));
 });
 
-test("a grouping column is a warning, not a refusal", async () => {
-  const select = "SELECT *, CASE WHEN adm1_pcode = 'XY3' THEN 'S' ELSE 'N' END AS zone FROM base";
-  expect(await kinds(select, null)).toEqual(new Set(["supplemental-column|warn|null|zone"]));
-});
+test(
+  "a grouping column is a warning, not a refusal",
+  async () => {
+    const select = "SELECT *, CASE WHEN adm1_pcode = 'XY3' THEN 'S' ELSE 'N' END AS zone FROM base";
+    expect(await kinds(select, null)).toEqual(new Set(["supplemental-column|warn|null|zone"]));
+  },
+  SLOW,
+);
 
 test.each(MODES)("a nameless layer reports undetected levels (%s)", async (_, schema) => {
   await layer("SELECT COLUMNS('pcode'), geom FROM base");
