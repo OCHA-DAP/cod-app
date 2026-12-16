@@ -161,7 +161,8 @@ def push_pcodes(folder: Path, valid_from: str) -> None:
 
 
 def push(header, resources: list[Resource]) -> None:
-    """One upload per request, as HDX refuses large bodies; resources not listed go once all are up."""
+    """One upload per request, as HDX refuses large bodies; once all are up, the build's own
+    (global_*) resources not listed go and resources added by hand stay."""
     for r in resources:
         dataset = header()
         dataset.add_update_resource(r)
@@ -173,7 +174,7 @@ def push(header, resources: list[Resource]) -> None:
     dataset = retrying(Dataset.read_from_hdx)(dataset["name"])
     keep = {x["name"] for x in resources}
     for old in dataset.get_resources():
-        if old["name"] not in keep:
+        if old["name"].startswith("global_") and old["name"] not in keep:
             print(f"removing {old['name']}", flush=True)
             retrying(old.delete_from_hdx)()
     dataset = retrying(Dataset.read_from_hdx)(dataset["name"])
