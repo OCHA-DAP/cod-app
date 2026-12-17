@@ -33,6 +33,8 @@ def world_fix(col: str = "geometry") -> str:
     g = f"ST_MakeValid({col})"
     east = f"ST_Affine(ST_Intersection({g}, ST_MakeEnvelope(180, -90, 540, 90)), 1, 0, 0, 1, -360, 0)"
     west = f"ST_Affine(ST_Intersection({g}, ST_MakeEnvelope(-540, -90, -180, 90)), 1, 0, 0, 1, 360, 0)"
+    # Inline, not a subquery: DuckDB evaluates a subquery for every row, raising on rows CASE skips.
+    fit = f"ST_CollectionExtract(ST_Union(ST_Intersection({g}, {WORLD}), ST_Union({east}, {west})), ST_Dimension({col}) + 1)"
     return f"""CASE
         WHEN ST_IsEmpty({col}) OR (
             ST_XMin({col}) >= -180 AND ST_XMax({col}) <= 180
@@ -40,10 +42,9 @@ def world_fix(col: str = "geometry") -> str:
         ) THEN {col}
         WHEN ST_XMin({col}) < -540 OR ST_XMax({col}) > 540
         THEN error('geometry reaches past ±540° longitude')
-        ELSE (SELECT CASE WHEN ST_IsEmpty(_fit) THEN error('geometry lies entirely outside the world bounds')
-            WHEN starts_with(ST_GeometryType({col})::VARCHAR, 'MULTI') THEN ST_Multi(_fit) ELSE _fit END
-            FROM (SELECT ST_CollectionExtract(ST_Union(ST_Intersection({g}, {WORLD}),
-                ST_Union({east}, {west})), ST_Dimension({col}) + 1) AS _fit))
+        WHEN ST_IsEmpty({fit}) THEN error('geometry lies entirely outside the world bounds')
+        WHEN starts_with(ST_GeometryType({col})::VARCHAR, 'MULTI') THEN ST_Multi({fit})
+        ELSE {fit}
         END"""
 
 
@@ -55,7 +56,7 @@ def write_geoparquet(
     row_group_bytes: str = "",
 ) -> None:
     """COPY query (geometry column named geometry) to out, fitted to the world in CRS84, then check it."""
-    # The fix's subquery reorders rows, so order_by (on the unfixed columns) sorts after it.
+    # order_by is evaluated on the rows as given, before world_fix replaces their geometry.
     key, order = (order_by, "ORDER BY _order") if order_by else ("NULL", "")
     options = (
         GEO_OPTIONS.replace(")", f", ROW_GROUP_SIZE_BYTES '{row_group_bytes}')")
