@@ -10,9 +10,10 @@ from itertools import product
 from pathlib import Path
 
 import duckdb
+from portolan_cli.remove import remove_files
+from portolan_core.versions import read_versions
 from topo_tools.core.coverage import coverage_clean
 
-from cod_data.catalog import source_publish
 from cod_data.catalog.common import (
     CATALOG,
     DECISIONS,
@@ -148,18 +149,8 @@ def tile(con: duckdb.DuckDBPyConnection, parquet: Path, layer: str) -> None:
     )
     if not rows:
         # An empty layer isn't published: it carries no data and fails portolan's PTL-DAT-007.
-        # A freshly written empty layer untracks its tiles too, even ones already gone.
-        written = parquet.exists()
-        for f in (parquet, pmtiles):
-            if f.exists() or written:
-                f.unlink(missing_ok=True)
-                rm = source_publish.run(
-                    CATALOG, "rm", "--keep", str(f.relative_to(CATALOG)), strict=False
-                )
-                if not rm["success"]:
-                    print(
-                        f"{f.relative_to(CATALOG)}: portolan rm failed: {rm.get('errors')}"
-                    )
+        parquet.unlink(missing_ok=True)
+        pmtiles.unlink(missing_ok=True)
         return
     tmp = pmtiles.with_name(f".{pmtiles.name}")
     tile_parquet(parquet, tmp, layer)
@@ -591,3 +582,20 @@ def stage() -> None:
         stage_source(con, notes)
     finally:
         con.close()
+        untrack_dropped()
+
+
+def untrack_dropped() -> None:
+    """Untrack the tracked layers gone from disk in one portolan call."""
+    gone = []
+    for path in [*GLOBAL.glob("*/versions.json"), *ISO3.glob("*/versions.json")]:
+        # portolan's rm matches against the last version.
+        if versions := read_versions(path).versions:
+            assets = versions[-1].assets.values()
+            gone += [f for a in assets if not (f := CATALOG / a.href).exists()]
+    if gone:
+        # Each call reruns portolan's catalog-wide links and checksum repair, about 40 s.
+        removed, _ = remove_files(
+            paths=[f.resolve() for f in gone], catalog_root=CATALOG.resolve(), keep=True
+        )
+        print(f"untracked {len(removed)} of {len(gone)} dropped layer files")
