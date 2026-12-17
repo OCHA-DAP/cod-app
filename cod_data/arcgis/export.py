@@ -20,6 +20,7 @@ from cod_data.catalog.common import CATALOG, DECISIONS, connect
 from cod_data.catalog.global_build.config import (
     COD_AB_CATALOG,
     MAX_LVL,
+    RELEASES,
 )
 from cod_data.catalog.global_build.merge import largest_sql
 from cod_data.shared import csvfile
@@ -318,12 +319,26 @@ def metadata_sql(con: duckdb.DuckDBPyConnection, keys: list[str]) -> str:
         JOIN ({largest_sql(units, "adm0_pcode", "adm0_srcid", "adm0_name", area_m2())}) u ON u.iso3 = k.iso3
         LEFT JOIN '{REFERENCE}/iso3166/iso3166.parquet' i ON i.iso3 = k.iso3
         LEFT JOIN '{REFERENCE}/source_metadata/source_metadata.parquet' sm ON sm.iso3 = k.iso3 AND sm.source = k.pick
-        LEFT JOIN (
-            FROM '{METADATA}'
-            QUALIFY row_number() OVER (PARTITION BY country_iso3 ORDER BY version DESC) = 1
-        ) o ON o.country_iso3 = k.iso3
+        LEFT JOIN ({latest_metadata()}) o ON o.country_iso3 = k.iso3
         ORDER BY k.iso3
     """
+
+
+def latest_metadata() -> str:
+    """SQL of each location's latest COD-AB metadata row, a RELEASES location's from its release."""
+    rows = [
+        f"SELECT * FROM '{METADATA}' WHERE country_iso3 NOT IN ({', '.join(f"'{i}'" for i in RELEASES) or "''"})"
+    ]
+    for iso3, (folder, *_) in RELEASES.items():
+        # The release leaves its update and validity dates blank, so they take its source date.
+        rows.append(f"""
+            SELECT * EXCLUDE (source_url) REPLACE (
+                coalesce(try_cast(date_updated AS DATE), date_source) AS date_updated,
+                coalesce(try_cast(date_valid_on AS DATE), date_source) AS date_valid_on)
+            FROM read_csv('{folder / f"{iso3.lower()}_metadata.csv"}')""")
+    return f"""
+        FROM ({" UNION ALL BY NAME ".join(rows)})
+        QUALIFY row_number() OVER (PARTITION BY country_iso3 ORDER BY version DESC) = 1"""
 
 
 def export_global(keys: list[str]) -> None:

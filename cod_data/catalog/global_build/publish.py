@@ -367,9 +367,11 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
             + (file_hash(f).encode() if (f := settlements(iso3)) else b"")
         ).hexdigest()
         parquets = {(n, g): folder / f"{name(n, g)}.parquet" for n, g in ISO3_LAYERS}
-        town = folder / f"{SETTLEMENTS}.parquet"
         # Points and lines are empty, so unwritten, at levels without their own units or boundaries.
         kept = [p for (_, g), p in parquets.items() if g == "polygons"]
+        town = folder / f"{SETTLEMENTS}.parquet"
+        if settlements(iso3):
+            kept.append(town)
         if staged.get(iso3) != digest or not all(p.exists() for p in kept):
             restaged += 1
             for (n, geom), parquet in parquets.items():
@@ -453,10 +455,11 @@ def settlements(iso3: str) -> Path | None:
 def write_settlements(
     con: duckdb.DuckDBPyConnection, polygons: str, file: Path, out: Path
 ) -> None:
-    """Write the settlements under the built admin 3 units, joined on the admin 3 and admin 2 government codes."""
+    """Write the settlements clipped to the built admin 3 units, joined on the admin 3 and admin 2 government codes."""
     con.execute(f"""
         CREATE OR REPLACE TEMP TABLE hromada AS
-        SELECT COLUMNS('^adm[0-3]_'), version, updated, valid_from, valid_to, lang, lang1, lang2, lang3
+        SELECT COLUMNS('^adm[0-3]_'), version, updated, valid_from, valid_to, lang, lang1, lang2, lang3,
+            geometry AS unit_geometry
         FROM {polygons};
         CREATE OR REPLACE TEMP TABLE settlement AS SELECT * FROM read_parquet('{file}');
     """)
@@ -472,9 +475,11 @@ def write_settlements(
     query = f"""
         SELECT h.adm3_pcode || substr(s.adm4_pcode, length(s.adm3_pcode) + 1) AS adm4_pcode,
             s.adm4_name, s.adm4_name1, NULL::VARCHAR AS adm4_name2, NULL::VARCHAR AS adm4_name3,
-            s.adm4_type, s.adm4_srcid, h.*, {area_m2("s.geometry")} / 1e6 AS area_sqkm,
-            4 AS level, s.geometry
-        FROM settlement s JOIN hromada h USING (adm3_srcid, adm2_srcid)
+            s.adm4_type, s.adm4_srcid, h.* EXCLUDE (unit_geometry), {area_m2("g")} / 1e6 AS area_sqkm,
+            4 AS level, g AS geometry
+        FROM settlement s JOIN hromada h USING (adm3_srcid, adm2_srcid),
+            LATERAL (SELECT ST_CollectionExtract(ST_Intersection(s.geometry, h.unit_geometry), 3) AS g)
+        WHERE NOT ST_IsEmpty(g)
     """
     write(con, query, out, ORDER["polygons"].format(n=4), ISO3_ROW_GROUP)
 
