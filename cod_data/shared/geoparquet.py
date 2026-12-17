@@ -56,7 +56,7 @@ def write_geoparquet(
     row_group_bytes: str = "",
 ) -> None:
     """COPY query (geometry column named geometry) to out, fitted to the world in CRS84, then check it."""
-    # The fix's subquery reorders rows, so order_by (on the unfixed columns) sorts after it.
+    # order_by is evaluated on the rows as given, before world_fix replaces their geometry.
     key, order = (order_by, "ORDER BY _order") if order_by else ("NULL", "")
     options = (
         GEO_OPTIONS.replace(")", f", ROW_GROUP_SIZE_BYTES '{row_group_bytes}')")
