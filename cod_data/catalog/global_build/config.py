@@ -21,6 +21,9 @@ ADM0_CATALOG = Path(os.environ.get("ADM0_CATALOG", "../adm0-app/catalog"))
 # FAO's GAUL 2025 L0 shapefile as received (no public URL), and its GeoParquet copy.
 GAUL_L0_DIR = Path(os.environ.get("GAUL_L0_DIR", "tmp/gaul-l0"))
 GAUL_L0 = BUILD / "gaul_l0.parquet"
+# Releases read for a location's ocha pick before the cod-ab catalog has them:
+# iso3 -> (folder of <iso3>_admin{n}.parquet and <iso3>_metadata.csv, deepest full level, lang..lang1).
+RELEASES = {"UKR": (BUILD.parent / "releases" / "ukr" / "v01", 3, ("'en'", "'uk'"))}
 # Read-only: OCHA picks take their extended geometry from its extended/ tier.
 COD_AB_CATALOG = Path(
     os.environ.get("COD_AB_CATALOG", "../hdx-scraper-cod-ab-global/portolan")
