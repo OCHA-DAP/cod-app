@@ -582,18 +582,17 @@ def stage() -> None:
         stage_source(con, notes)
     finally:
         con.close()
-    untrack_dropped()
+        untrack_dropped()
 
 
 def untrack_dropped() -> None:
     """Untrack the tracked layers gone from disk in one portolan call."""
     gone = []
     for path in [*GLOBAL.glob("*/versions.json"), *ISO3.glob("*/versions.json")]:
-        versions = read_versions(path)
-        current = next(
-            v for v in versions.versions if v.version == versions.current_version
-        )
-        gone += [f for a in current.assets if not (f := path.parent / a).exists()]
+        # portolan's rm matches against the last version.
+        if versions := read_versions(path).versions:
+            assets = versions[-1].assets.values()
+            gone += [f for a in assets if not (f := CATALOG / a.href).exists()]
     if gone:
         # Each call reruns portolan's catalog-wide links and checksum repair, about 40 s.
         removed, _ = remove_files(
