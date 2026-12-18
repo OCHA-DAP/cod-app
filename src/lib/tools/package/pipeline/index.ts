@@ -5,9 +5,11 @@ import {
   type PackagePointsResult,
 } from "$lib/tools/package-points/pipeline/index";
 import {
+  depthSelectSql,
   runPackagePolygons,
   type PackagePolygonsResult,
 } from "$lib/tools/package-polygons/pipeline/index";
+import { DEFAULT_DEPTH_COLUMN } from "$lib/tools/schema-fill/pipeline/index";
 import type { TargetSchema } from "$lib/tools/schema-map/pipeline/targetSchema";
 import { gatedCoverageClean } from "$lib/db/coverageClean";
 import { isOutOfMemory } from "$lib/db/errors";
@@ -79,7 +81,8 @@ async function exposeFinestLevel(
   }
   if (level === undefined) return;
   await conn.query(`CREATE VIEW pp_geom_${level} AS SELECT fid, geom FROM layer_01`);
-  await conn.query(`CREATE VIEW pp_attr_${level} AS SELECT * FROM layer_attr`);
+  const stamp = await depthSelectSql(conn, "layer_attr", DEFAULT_DEPTH_COLUMN, level);
+  await conn.query(`CREATE VIEW pp_attr_${level} AS SELECT ${stamp} FROM layer_attr`);
 }
 
 // Validates layer_01, then packages it unless an error blocks; no table names collide

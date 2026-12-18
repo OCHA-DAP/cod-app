@@ -29,13 +29,13 @@ test("an auto-detected code uses source naming and drops a finest-only attribute
     null,
   );
   const columns = await exportColumns("package_points");
-  expect(columns).toEqual(expect.arrayContaining(["pcode", "adm_lvl", "geometry"]));
+  expect(columns).toEqual(expect.arrayContaining(["pcode", "level", "geometry"]));
   for (const c of ["adm1_pcode", "adm2_pcode", "office_status"]) expect(columns).not.toContain(c);
-  expect(await out("pcode", "WHERE adm_lvl = 1 ORDER BY pcode")).toEqual([
+  expect(await out("pcode", "WHERE level = 1 ORDER BY pcode")).toEqual([
     { pcode: "P1" },
     { pcode: "P2" },
   ]);
-  expect(await out("pcode", "WHERE adm_lvl = 2 ORDER BY pcode")).toEqual([
+  expect(await out("pcode", "WHERE level = 2 ORDER BY pcode")).toEqual([
     { pcode: "A1" },
     { pcode: "A2" },
     { pcode: "B1" },
@@ -47,11 +47,11 @@ test("an auto-detected constant root becomes its own level-0 row", async () => {
   const columns = await exportColumns("package_points");
   expect(columns).not.toContain("adm0_pcode");
   expect(columns).not.toContain("adm0_name");
-  expect(await out("pcode, name", "WHERE adm_lvl = 0")).toEqual([{ pcode: "Z", name: "Zed" }]);
+  expect(await out("pcode, name", "WHERE level = 0")).toEqual([{ pcode: "Z", name: "Zed" }]);
   expect(
     await out(
       "DISTINCT pcode, name",
-      "WHERE adm_lvl != 0 AND pcode IN ('Z', 'P1', 'P2') ORDER BY pcode",
+      "WHERE level != 0 AND pcode IN ('Z', 'P1', 'P2') ORDER BY pcode",
     ),
   ).toEqual([
     { pcode: "P1", name: null },
@@ -68,11 +68,11 @@ test("a word-anchored constant root becomes its own level-0 row", async () => {
   const columns = await exportColumns("package_points");
   for (const c of ["country_code", "country_name", "state_code", "county_code"])
     expect(columns).not.toContain(c);
-  expect(await out("code, name", "WHERE adm_lvl = 0")).toEqual([{ code: "Z", name: "Zed" }]);
+  expect(await out("code, name", "WHERE level = 0")).toEqual([{ code: "Z", name: "Zed" }]);
   expect(
     await out(
       "DISTINCT code, name",
-      "WHERE adm_lvl != 0 AND code IN ('Z', 'P1', 'P2') ORDER BY code",
+      "WHERE level != 0 AND code IN ('Z', 'P1', 'P2') ORDER BY code",
     ),
   ).toEqual([
     { code: "P1", name: null },
@@ -82,7 +82,7 @@ test("a word-anchored constant root becomes its own level-0 row", async () => {
 
 test("row count matches units per level", async () => {
   await points(BASE);
-  expect(await out("adm_lvl::INT AS l, count(*)::INT AS n", "GROUP BY 1 ORDER BY 1")).toEqual([
+  expect(await out("level::INT AS l, count(*)::INT AS n", "GROUP BY 1 ORDER BY 1")).toEqual([
     { l: 1, n: 2 },
     { l: 2, n: 3 },
   ]);
@@ -93,33 +93,44 @@ test("every point is covered by its own polygon", async () => {
   expect(
     await rows(`SELECT count(*)::INT AS n FROM pkpt_geom p JOIN pkpt_attr a USING (fid)
       JOIN (${BASE}) src ON src.adm2_pcode IS NOT DISTINCT FROM a.pcode
-      WHERE a.adm_lvl = 2 AND NOT ST_Covers(src.geom, p.geom)`),
+      WHERE a.level = 2 AND NOT ST_Covers(src.geom, p.geom)`),
   ).toEqual([{ n: 0 }]);
 });
 
 test("each level's own code is generic, with no ancestor column", async () => {
   await points(BASE);
   const columns = await exportColumns("package_points");
-  expect(columns).toEqual(expect.arrayContaining(["pcode", "adm_lvl", "geometry"]));
+  expect(columns).toEqual(expect.arrayContaining(["pcode", "level", "geometry"]));
   expect(columns).not.toContain("adm1_pcode");
   expect(columns).not.toContain("adm2_pcode");
 });
 
 test("custom depth column", async () => {
-  await points(BASE, SCHEMA, "level");
+  await points(BASE, SCHEMA, "adm_lvl");
   const columns = await exportColumns("package_points");
-  expect(columns).toContain("level");
-  expect(columns).not.toContain("adm_lvl");
+  expect(columns).toContain("adm_lvl");
+  expect(columns).not.toContain("level");
 });
 
 test("an existing depth column is replaced", async () => {
-  await points(`SELECT *, 9 AS adm_lvl FROM (${BASE})`);
-  expect(await out("pcode, adm_lvl::INT AS adm_lvl", "ORDER BY pcode")).toEqual([
-    { pcode: "A1", adm_lvl: 2 },
-    { pcode: "A2", adm_lvl: 2 },
-    { pcode: "B1", adm_lvl: 2 },
-    { pcode: "P1", adm_lvl: 1 },
-    { pcode: "P2", adm_lvl: 1 },
+  await points(`SELECT *, 9 AS level FROM (${BASE})`);
+  expect(await out("pcode, level::INT AS level", "ORDER BY pcode")).toEqual([
+    { pcode: "A1", level: 2 },
+    { pcode: "A2", level: 2 },
+    { pcode: "B1", level: 2 },
+    { pcode: "P1", level: 1 },
+    { pcode: "P2", level: 1 },
+  ]);
+});
+
+test("a filled-down unit gets no finer point", async () => {
+  await points(`SELECT * REPLACE (CASE WHEN adm1_pcode = 'P2' THEN 'P2' ELSE adm2_pcode END AS adm2_pcode),
+      CASE WHEN adm1_pcode = 'P2' THEN 1 ELSE 2 END AS level FROM (${BASE})`);
+  expect(await out("pcode, level::INT AS level", "ORDER BY level, pcode")).toEqual([
+    { pcode: "P1", level: 1 },
+    { pcode: "P2", level: 1 },
+    { pcode: "A1", level: 2 },
+    { pcode: "A2", level: 2 },
   ]);
 });
 
@@ -134,7 +145,7 @@ test.each([true, false])(
       null,
     );
     const cols = withNames ? "code, name" : "code";
-    expect(await out(cols, "WHERE adm_lvl = 0")).toEqual([
+    expect(await out(cols, "WHERE level = 0")).toEqual([
       withNames ? { code: "Z", name: "Zed" } : { code: "Z" },
     ]);
   },
@@ -154,9 +165,9 @@ test("an explicit schema keeps own-level siblings and drops ancestors", async ()
     "name",
     "name1",
     "pcode",
-    "adm_lvl",
+    "level",
   ]);
-  expect(await out("adm_lvl::INT AS l, id, name, name1, pcode", "ORDER BY adm_lvl, id")).toEqual([
+  expect(await out("level::INT AS l, id, name, name1, pcode", "ORDER BY level, id")).toEqual([
     { l: 0, id: "Z", name: "Zed", name1: "Zedd", pcode: "ZZ" },
     { l: 1, id: "P1", name: "nP1", name1: "mP1", pcode: "xP1" },
     { l: 1, id: "P2", name: "nP2", name1: "mP2", pcode: "xP2" },
@@ -172,18 +183,18 @@ test("an unanchored level writes generic code and name", async () => {
       'n' || adm2_pcode AS adm1_name, '2020' AS valid_on, geom FROM (${BASE})`,
     null,
   );
-  expect(await exportColumns("package_points")).toEqual(["geometry", "code", "name", "adm_lvl"]);
-  expect(await out("code, name, adm_lvl::INT AS adm_lvl", "ORDER BY ALL")).toEqual([
-    { code: "A1", name: "nA1", adm_lvl: 1 },
-    { code: "A2", name: "nA2", adm_lvl: 1 },
-    { code: "B1", name: "nB1", adm_lvl: 1 },
+  expect(await exportColumns("package_points")).toEqual(["geometry", "code", "name", "level"]);
+  expect(await out("code, name, level::INT AS level", "ORDER BY ALL")).toEqual([
+    { code: "A1", name: "nA1", level: 1 },
+    { code: "A2", name: "nA2", level: 1 },
+    { code: "B1", name: "nB1", level: 1 },
   ]);
 });
 
 test("a name varying within a unit is left out, not a crash", async () => {
   await points(`SELECT adm1_pcode, adm2_pcode, CASE adm2_pcode WHEN 'A2' THEN 'B' ELSE 'A' END AS adm1_name,
     adm2_pcode AS adm2_name, geom FROM (${BASE})`);
-  expect(await out("pcode", "WHERE adm_lvl = 1 ORDER BY pcode")).toEqual([
+  expect(await out("pcode", "WHERE level = 1 ORDER BY pcode")).toEqual([
     { pcode: "P1" },
     { pcode: "P2" },
   ]);

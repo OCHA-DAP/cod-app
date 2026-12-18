@@ -43,7 +43,7 @@ async function lines(
 ): Promise<Line[]> {
   await synthetic(units.map(([adm1_pcode, wkt]) => ({ adm1_pcode, wkt })));
   await runPackageLines(conn, SCHEMA, depthColumn, minLevel);
-  return rows<Line>(`SELECT a_pcode AS a, b_pcode AS b, adm_lvl::INT AS lvl,
+  return rows<Line>(`SELECT a_pcode AS a, b_pcode AS b, level::INT AS lvl,
     ST_AsText(geom) AS wkt FROM pl_geom JOIN pl_attr USING (fid)`);
 }
 
@@ -84,7 +84,7 @@ test("an explicit schema carries the finest level's siblings and no metadata", a
     new Set([
       "fid",
       ...["a", "b"].flatMap((s) => ["id", "name", "name1", "pcode"].map((g) => `${s}_${g}`)),
-      "adm_lvl",
+      "level",
     ]),
   );
   const found = (await output()).filter((r) => r.b_id !== null);
@@ -358,7 +358,7 @@ test("multi-level classification labels each row at its own level", async () => 
   ]);
   await runPackageLines(conn, SCHEMA);
   const found = await rows<{ x: number; lvl: number; a: string; b: string }>(`
-    SELECT ST_X(ST_PointN(geom, 1)) AS x, adm_lvl::INT AS lvl, a_pcode AS a, b_pcode AS b
+    SELECT ST_X(ST_PointN(geom, 1)) AS x, level::INT AS lvl, a_pcode AS a, b_pcode AS b
     FROM pl_geom JOIN pl_attr USING (fid)
     WHERE b_pcode IS NOT NULL AND ST_X(ST_PointN(geom, 1)) = ST_X(ST_PointN(geom, 2))`);
   const byX = Object.fromEntries(found.map((r) => [r.x, r]));
@@ -367,7 +367,7 @@ test("multi-level classification labels each row at its own level", async () => 
   expect(byX[30].lvl).toBe(2);
   expect(byX[20].lvl).toBe(1);
   expect(new Set([byX[20].a, byX[20].b])).toEqual(new Set(["P1", "P2"]));
-  const exterior = await rows(`SELECT DISTINCT adm_lvl::INT AS lvl, a_pcode AS a
+  const exterior = await rows(`SELECT DISTINCT level::INT AS lvl, a_pcode AS a
     FROM pl_attr WHERE b_pcode IS NULL ORDER BY a`);
   expect(exterior).toEqual([
     { lvl: 0, a: "P1" },
@@ -384,7 +384,7 @@ test("a single auto-detected level writes generic code and name", async () => {
   const columns = (await rows<{ column_name: string }>("DESCRIBE pl_attr")).map(
     (r) => r.column_name,
   );
-  expect(columns).toEqual(["fid", "a_code", "a_name", "b_code", "b_name", "adm_lvl"]);
+  expect(columns).toEqual(["fid", "a_code", "a_name", "b_code", "b_name", "level"]);
   const found = (await output()).filter((r) => r.b_code !== null);
   expect(found).toHaveLength(1);
   expect(
@@ -405,7 +405,7 @@ test("a single level with repeated names is one level", async () => {
   const columns = (await rows<{ column_name: string }>("DESCRIBE pl_attr")).map(
     (r) => r.column_name,
   );
-  expect(columns).toEqual(["fid", "a_code", "a_name", "b_code", "b_name", "adm_lvl"]);
+  expect(columns).toEqual(["fid", "a_code", "a_name", "b_code", "b_name", "level"]);
   const found = (await output())
     .filter((r) => r.b_code !== null)
     .sort((x, y) => String(x.a_code).localeCompare(String(y.a_code)));
@@ -426,7 +426,7 @@ test("a min level drops shallower rows", async () => {
     { adm1_pcode: "P2", adm2_pcode: "Y1", wkt: C },
   ]);
   await runPackageLines(conn, SCHEMA, undefined, 2);
-  expect(await rows("SELECT DISTINCT adm_lvl::INT AS lvl FROM pl_attr")).toEqual([{ lvl: 2 }]);
+  expect(await rows("SELECT DISTINCT level::INT AS lvl FROM pl_attr")).toEqual([{ lvl: 2 }]);
 });
 
 test("a generic name clash raises", () => {
@@ -474,7 +474,7 @@ test.each([true, false])(
   async (explicit) => {
     await synthetic(countryRows(["SEN"]));
     await runPackageLines(conn, explicit ? SCHEMA : null);
-    const outer = await rows(`SELECT DISTINCT adm_lvl::INT AS lvl, COLUMNS('^a_')
+    const outer = await rows(`SELECT DISTINCT level::INT AS lvl, COLUMNS('^a_')
       FROM pl_attr WHERE COLUMNS('^b_.*code$') IS NULL`);
     expect(outer.map((r) => Object.values(r))).toEqual([[0, "SEN", "nSEN"]]);
   },
@@ -488,7 +488,7 @@ test("a bare constant root outline is labelled as code", async () => {
   );
   await runPackageLines(conn, null);
   expect(
-    await rows(`SELECT DISTINCT adm_lvl::INT AS lvl, a_code, a_name FROM pl_attr
+    await rows(`SELECT DISTINCT level::INT AS lvl, a_code, a_name FROM pl_attr
       WHERE b_code IS NULL`),
   ).toEqual([{ lvl: 0, a_code: "SEN", a_name: "nSEN" }]);
 });
@@ -500,7 +500,7 @@ test("a root code blank on some rows keeps the shared depth", async () => {
   await runPackageLines(conn, null);
   expect(
     await rows(`SELECT LEAST(a_pcode, b_pcode) AS a, GREATEST(a_pcode, b_pcode) AS b,
-      adm_lvl::INT AS lvl FROM pl_attr WHERE b_pcode IS NOT NULL ORDER BY ALL`),
+      level::INT AS lvl FROM pl_attr WHERE b_pcode IS NOT NULL ORDER BY ALL`),
   ).toEqual([
     { a: "SEN0", b: "SEN1", lvl: 1 },
     { a: "SEN00", b: "SEN01", lvl: 2 },
@@ -512,7 +512,7 @@ test("several countries put outer edges at depth -1", async () => {
   await synthetic(countryRows(["SEN", "GMB"]));
   await runPackageLines(conn, SCHEMA);
   expect(
-    await rows(`SELECT DISTINCT adm_lvl::INT AS lvl, b_pcode IS NULL AS ext
+    await rows(`SELECT DISTINCT level::INT AS lvl, b_pcode IS NULL AS ext
       FROM pl_attr ORDER BY ALL`),
   ).toEqual([
     { lvl: -1, ext: true },
@@ -565,7 +565,7 @@ test.each(Object.keys(RUN_CASES).flatMap((c) => [[c, false] as const, [c, true] 
     const shared = await rows<{ s: number; e: number }>(`
       SELECT ST_Y(ST_StartPoint(geom)) AS s, ST_Y(ST_EndPoint(geom)) AS e
       FROM pl_geom JOIN pl_attr USING (fid)
-      WHERE adm_lvl = 1 AND a_pcode = 'P1' AND b_pcode = 'P2' ORDER BY 1`);
+      WHERE level = 1 AND a_pcode = 'P1' AND b_pcode = 'P2' ORDER BY 1`);
     expect(shared.map((r) => [r.s, r.e])).toEqual(runs);
     expect(await rows("SELECT count(*)::INT AS n FROM pl_attr WHERE a_pcode > b_pcode")).toEqual([
       { n: 0 },
@@ -574,7 +574,7 @@ test.each(Object.keys(RUN_CASES).flatMap((c) => [[c, false] as const, [c, true] 
       WITH units AS (SELECT adm1_pcode AS code, ST_Union_Agg(geom) AS geom FROM pl_src GROUP BY 1),
       seg AS (
         SELECT a_pcode, ST_PointN(geom, 1) AS p, ST_PointN(geom, 2) AS q
-        FROM pl_geom JOIN pl_attr USING (fid) WHERE adm_lvl <= 1
+        FROM pl_geom JOIN pl_attr USING (fid) WHERE level <= 1
       )
       SELECT count(*)::INT AS n FROM seg JOIN units u ON u.code = seg.a_pcode
       WHERE NOT ST_Contains(u.geom, ST_Point(

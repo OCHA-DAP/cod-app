@@ -118,6 +118,10 @@ export async function runPackagePoints(
   const attrSource = hasDepthColumn ? "pkpt_layer_attr" : "layer_attr";
   if (hasDepthColumn) {
     await conn.query(`--sql
+      CREATE OR REPLACE TABLE pkpt_depth AS
+      SELECT fid, TRY_CAST("${depthColumn}" AS INTEGER) AS depth FROM layer_attr
+    `);
+    await conn.query(`--sql
       CREATE OR REPLACE VIEW pkpt_layer_attr AS SELECT * EXCLUDE ("${depthColumn}") FROM layer_attr
     `);
   }
@@ -137,10 +141,22 @@ export async function runPackagePoints(
   }
   const outputs: LevelOutput[] = [];
   for (const plan of [...plans].sort((a, b) => a.level - b.level)) {
-    outputs.push(await buildLevelOutput(conn, "pkpt_input", plan, depthColumn, schema));
+    let source = "pkpt_input";
+    if (hasDepthColumn) {
+      // A unit filled down from a coarser level is labelled there only.
+      source = `pkpt_src_${plan.level}`;
+      await conn.query(`--sql
+        CREATE OR REPLACE VIEW ${source} AS SELECT * FROM pkpt_input WHERE fid IN (
+          SELECT fid FROM pkpt_depth WHERE depth IS NULL OR depth >= ${plan.level}
+        )
+      `);
+    }
+    outputs.push(await buildLevelOutput(conn, source, plan, depthColumn, schema));
+    if (hasDepthColumn) await conn.query(`DROP VIEW IF EXISTS ${source}`);
   }
   await conn.query(`DROP TABLE IF EXISTS pkpt_input`);
   await conn.query("DROP VIEW IF EXISTS pkpt_layer_attr");
+  await conn.query("DROP TABLE IF EXISTS pkpt_depth");
 
   const unionSql = outputs
     .map(

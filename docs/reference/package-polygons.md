@@ -31,6 +31,9 @@ tools.
   coarser than the finest, grouping by that level's own code column. The
   finest level MUST NOT be dissolved; its output is the loaded input
   itself.
+- Each level-n output MUST carry a `level` column holding each unit's own
+  depth capped at n: `least(min(input depth), n)`, or n when the input has
+  no such column. An input column of that name MUST be replaced.
 - On the auto-detect path, a level's `groupBy` MUST be restricted to the
   subset of its structurally-detected columns that also pass the
   naming-anchor identity check; a raw, unfiltered structural role hit MUST

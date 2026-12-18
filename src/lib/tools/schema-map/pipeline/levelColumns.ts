@@ -318,7 +318,7 @@ export async function rootAnchor(
   for (const u of usedAnchors) candidateAnchors.delete(u);
   let candidates = [...candidateAnchors];
   if ([...usedAnchors].every((a) => /^\d+$/.test(a))) {
-    // Only a coarser digit can be a root; stray columns like adm_lvl never are.
+    // Only a coarser digit can be a root; a stray depth column never is.
     const coarsest = Math.min(...[...usedAnchors].map(Number));
     candidates = candidates.filter((a) => /^\d+$/.test(a) && Number(a) < coarsest);
   }

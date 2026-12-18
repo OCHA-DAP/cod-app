@@ -3,7 +3,7 @@ import { runPackage } from "$lib/tools/package/pipeline";
 import { runPackageLines } from "$lib/tools/package-lines/pipeline";
 import { runPackagePoints } from "$lib/tools/package-points/pipeline";
 import { runPackagePolygons } from "$lib/tools/package-polygons/pipeline";
-import { layer, ready } from "./helpers";
+import { layer, ready, rows } from "./helpers";
 
 const SCHEMA = { nameField: "adm{n}_name", codeField: "adm{n}_pcode" };
 const ROWS: [string, string, string][] = [
@@ -43,6 +43,16 @@ test("the combined run matches calling each tool separately", async () => {
   );
   expect(shape(combined.points)).toEqual(shape(points));
   expect(shape(combined.lines)).toEqual(shape(lines));
+});
+
+test("every output carries its level column", async () => {
+  await load(ROWS);
+  await runPackage(conn, SCHEMA, { block: false });
+  for (const table of ["pp_attr_1", "pp_attr_2", "pkpt_attr", "pl_attr"]) {
+    const columns = (await rows<{ column_name: string }>(`DESCRIBE ${table}`)).map((r) => r.column_name);
+    expect(columns, table).toContain("level");
+  }
+  expect(await rows("SELECT DISTINCT level::INT AS level FROM pp_attr_2")).toEqual([{ level: 2 }]);
 });
 
 test.each([

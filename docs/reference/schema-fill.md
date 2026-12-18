@@ -32,11 +32,13 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention, and
   when that value is `NULL`. `schema-fill` MUST fill a `NULL` value at
   level `k` only when a row's own depth stops short of `k`, from the
   nearest non-`NULL` shallower level.
-- `schema-fill` MUST append one new column, named by the configured depth
-  column (default `adm_lvl`), stamping each row with the deepest level
+- `schema-fill` MUST write one column, named by the configured depth
+  column (default `level`), stamping each row with the deepest level
   whose _original_ (pre-fill) code column was non-`NULL`.
+- `schema-fill` MUST replace an input column named by the depth column
+  with each row's real depth, leaving it out of level detection.
 - `schema-fill` MUST NOT touch geometry, and MUST NOT drop or rename any
-  column other than adding the depth column.
+  column other than writing the depth column.
 
 ## Outputs
 
@@ -47,5 +49,5 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention, and
 ## Configuration
 
 - `schema-fill` MUST process exactly one input file per run.
-- `schema-fill` MAY accept a depth column name, overriding the `adm_lvl`
+- `schema-fill` MAY accept a depth column name, overriding the `level`
   default.

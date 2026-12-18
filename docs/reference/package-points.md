@@ -30,9 +30,12 @@ tools.
   equal that level's distinct group-by tuple count in the input, or if
   any output point is not covered by its own source polygon
   (`ST_Covers`).
-- Every level's points MUST be tagged with a depth column holding that
-  level's own numeric depth. An input column of the same name (e.g.
-  Schema Fill's real-depth stamp) MUST be dropped and replaced.
+- Every level's points MUST be tagged with a depth column (`level` by
+  default) holding that level's own numeric depth. An input column of the
+  same name (e.g. Schema Fill's real-depth stamp) MUST be dropped and
+  replaced, and a unit whose input depth is below a level MUST get no
+  point at that level, so a unit filled down from a coarser level is
+  labelled at its own level only.
 - Every level's own identity columns, including a whole-table-constant
   root's, MUST land under one name shared across every level: the source
   file's own naming convention (e.g. `pcode`, `name`, derived by stripping

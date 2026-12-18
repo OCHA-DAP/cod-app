@@ -144,8 +144,8 @@ test("package produces the full bundle", async () => {
   await exportColumns("package_polygons_level_2");
   await exportColumns("package_points");
   expect(
-    (await rows<{ adm_lvl: number }>("SELECT adm_lvl FROM '_export.parquet' ORDER BY adm_lvl")).map((r) =>
-      Number(r.adm_lvl),
+    (await rows<{ level: number }>("SELECT level FROM '_export.parquet' ORDER BY level")).map((r) =>
+      Number(r.level),
     ),
   ).toEqual([1, 1, 2, 2, 2, 2, 2, 2, 2, 2]);
 });

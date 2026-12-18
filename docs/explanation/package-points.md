@@ -31,9 +31,12 @@ topo-tools' `package-points`.
    keeping only the level's group-by and own identity columns, checks
    the dissolved row count against the input's own distinct group-by
    tuple count, computes `(ST_MaximumInscribedCircle(geom)).center` per
-   row, stamps the depth column (an input column of that name, such as
-   Schema Fill's real-depth stamp, is left out of the input first), and
-   verifies every point is `ST_Covers`-ed by its own source polygon.
+   row, stamps the depth column, and verifies every point is
+   `ST_Covers`-ed by its own source polygon. An input column of the depth
+   column's name, such as Schema Fill's real-depth stamp, is left out of
+   the input and read only to skip, at each level, the units whose own
+   depth is shallower, so a unit filled down from admin 1 gets its admin 1
+   point and none at admin 2.
 4. **Rename and combine** - each level's own identity columns are renamed
    to their generic names, then every level's points table is combined
    via `UNION ALL BY NAME`. The output schema is fixed (geometry, identity

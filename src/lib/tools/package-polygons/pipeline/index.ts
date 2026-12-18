@@ -12,6 +12,7 @@ import {
   type TargetSchema,
 } from "$lib/tools/schema-map/pipeline/targetSchema";
 import { detectLevels } from "$lib/tools/schema-fill/pipeline/levels";
+import { DEFAULT_DEPTH_COLUMN } from "$lib/tools/schema-fill/pipeline/index";
 import { runDissolveCore } from "./dissolveCore";
 import { buildPolygonIssues, type PolygonIssueRow } from "./issues";
 import { layerBounds } from "$lib/db/layerView";
@@ -97,6 +98,23 @@ async function resolveLevelPlans(
   return plans;
 }
 
+async function hasColumn(conn: AsyncDuckDBConnection, table: string, column: string) {
+  const desc = (await conn.query(`DESCRIBE ${table}`)).toArray() as Array<{ column_name: string }>;
+  return desc.some((r) => r.column_name === column);
+}
+
+// Each unit's own depth capped at level n, or n for a layer with no depth column.
+export async function depthSelectSql(
+  conn: AsyncDuckDBConnection,
+  table: string,
+  depthColumn: string,
+  level: number,
+): Promise<string> {
+  if (!(await hasColumn(conn, table, depthColumn))) return `*, ${level} AS "${depthColumn}"`;
+  const depth = `TRY_CAST("${depthColumn}" AS INTEGER)`;
+  return `* REPLACE (least(coalesce(${depth}, ${level}), ${level}) AS "${depthColumn}")`;
+}
+
 // The finest level needs no dissolve: its output is the original input,
 // not offered as a separate download.
 export async function runPackagePolygons(
@@ -104,6 +122,7 @@ export async function runPackagePolygons(
   schema: TargetSchema | null,
   minLevel: number | null = null,
   checkTopology = true,
+  depthColumn: string = DEFAULT_DEPTH_COLUMN,
 ): Promise<PackagePolygonsResult> {
   await mergeMicroPolygons(conn, "layer_01", "layer_01", "pp_micro");
   if (checkTopology) await checkNoOverlaps(conn, "layer_01");
@@ -112,6 +131,15 @@ export async function runPackagePolygons(
     SELECT a.fid, a.geom, b.* EXCLUDE (fid)
     FROM layer_01 a LEFT JOIN layer_attr b ON a.fid = b.fid
   `);
+
+  // A coarser unit's own depth is its rows' shallowest.
+  const hasDepth = await hasColumn(conn, "pp_input", depthColumn);
+  if (hasDepth) {
+    await conn.query(`--sql
+      ALTER TABLE pp_input ALTER "${depthColumn}" TYPE INTEGER USING TRY_CAST("${depthColumn}" AS INTEGER)
+    `);
+  }
+  const aggregations = hasDepth ? { [depthColumn]: "min" as const } : undefined;
 
   const plans = await resolveLevelPlans(conn, "layer_attr", schema, minLevel);
   if (plans.length === 0) {
@@ -135,7 +163,12 @@ export async function runPackagePolygons(
         conn,
         "pp_input",
         dissolveTable,
-        { groupBy: plan.groupBy, exclude: plan.exclude, targetSchema: schema ?? undefined },
+        {
+          groupBy: plan.groupBy,
+          exclude: plan.exclude,
+          targetSchema: schema ?? undefined,
+          aggregations,
+        },
       );
       keptColumns = [...kept, ...overridden];
       summedColumns = summed;
@@ -150,6 +183,8 @@ export async function runPackagePolygons(
       await conn.query(
         `CREATE OR REPLACE TABLE ${attrTable} AS SELECT ${attrCols} FROM ${dissolveTable}`,
       );
+      const stamp = await depthSelectSql(conn, attrTable, depthColumn, plan.level);
+      await conn.query(`CREATE OR REPLACE TABLE ${attrTable} AS SELECT ${stamp} FROM ${attrTable}`);
       await conn.query(`DROP TABLE IF EXISTS ${dissolveTable}`);
     }
 
