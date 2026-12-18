@@ -19,8 +19,13 @@ Detect, Code Detect and Name Detect and counts each one's findings by kind
 into `vd_summary`. An error row (a failed stage counts as one) stops the run
 before packaging unless blocking is off. It then calls
 `runPackagePolygons`, `runPackagePoints` and `runPackageLines` against that
-same connection. No table names collide between the three sub-pipelines
-(`pp_*`/`pkpt_*`/`pl_*` prefixes), so they run unmodified, back to back.
+same connection, and `runPackageCapitals` when a capitals layer is given,
+passing reference points and lines to their own step. No table names
+collide between the sub-pipelines (`pp_*`/`pkpt_*`/`pl_*`/`pkcap_*`
+prefixes), so they run unmodified, back to back. Once they end, even on a
+failure, `addStepReports` counts the reference points and capitals issues
+reports into `vd_summary`; both tables are dropped at the start of each
+run so a report from an earlier run is never counted.
 With Clean off, the topology check is skipped and each sub-tool takes
 `checkTopology: false`, so none raises on overlaps, and Package Polygons
 reports invalid edges instead of gaps (see
@@ -30,9 +35,10 @@ reports invalid edges instead of gaps (see
 
 `App.svelte` draws the package on one map (`PackageMap.svelte`), either
 polygons one level at a time or lines with point labels, and offers the
-whole package (every polygon level, points and lines) as one zip. A third
+whole package (every polygon level, points, lines and any capitals) as
+one zip. A third
 view, Checks, shows the validation summary (`SummaryTable.svelte`) under a
 map of the flagged units. When the checks block packaging, Checks is the
-only view, with a "Package anyway" button. Clean, blocking and a minimum
-level sit under Advanced options, as the `clean`, `block` and `min` URL
-parameters.
+only view, with a "Package anyway" button. Clean, blocking, a minimum
+level and the three optional layers sit under Advanced options, as the
+`clean`, `block`, `min`, `points`, `lines` and `capitals` URL parameters.

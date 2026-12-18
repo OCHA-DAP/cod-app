@@ -18,14 +18,26 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention.
   MUST NOT package. Otherwise it MUST call `package-polygons`,
   `package-points`, and `package-lines` against the same loaded layer and
   the same target schema (or the same auto-detection, when omitted), on
-  one shared connection.
+  one shared connection, then `package-capitals` when a capitals layer is
+  given. Reference points MUST pass to `package-points` and reference
+  lines to `package-lines`, each with the same blocking setting.
+- With reference points or capitals, the summary MUST also count that
+  step's issues report as stage `points` or `capitals` once the packaging
+  steps end, even when one fails: a report left by an earlier run MUST NOT
+  be counted, and a step that never wrote its report MUST get a
+  `no issues` row only if it finished. Rows MUST be ordered by stage
+  (`schema`, `topo`, `code`, `name`, `points`, `capitals`), then severity,
+  then kind. A blocked reference points or capitals step MUST leave
+  nothing packaged and show the checks.
 - With Clean off, the three sub-tools MUST NOT raise on overlaps, and
   `package-polygons` MUST report `invalid-edge` rows in place of gap rows.
 - `package` MUST NOT expose a per-sub-tool step option; each sub-tool
   runs its own full pipeline.
 - The browser tool MUST run on load and on every valid template change,
-  debounced, with the target schema templates, Clean, blocking and the
-  minimum level under Advanced options. Each run MUST start from the
+  debounced, with the target schema templates, Clean, blocking, the
+  minimum level, and the optional reference points, reference lines and
+  capitals layers (`points`, `lines` and `capitals` URL parameters) under
+  Advanced options. Each run MUST start from the
   loaded (and cleaned) layer, not a previous run's output. A blocked run
   MUST show the checks with a "Package anyway" action, which holds until a
   setting changes. The check summary and each stage's

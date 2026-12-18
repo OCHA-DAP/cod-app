@@ -57,6 +57,26 @@ test("every output carries its level column", async () => {
   expect(await rows("SELECT DISTINCT level::INT AS level FROM pp_attr_2")).toEqual([{ level: 2 }]);
 });
 
+test("reference lines reach the lines output", async () => {
+  await layer(
+    `SELECT * FROM (VALUES
+      ('P1', 'X', 1, ST_GeomFromText('LINESTRING(0 10, 0 0, 20 0, 20 10, 10 10)')),
+      ('Y', 'P2', 4, ST_GeomFromText('LINESTRING(10 10, 10 20, 0 20, 0 10)'))
+    ) AS t(a_pcode, b_pcode, line_code, geom)`,
+    "ref_",
+  );
+  await load(ROWS);
+  await runPackage(conn, SCHEMA, { block: false, referenceLines: "ref_layer" });
+  expect(
+    await rows(
+      "SELECT DISTINCT a_pcode, b_pcode, line_code::INT AS line_code FROM pl_attr WHERE level = 0 ORDER BY ALL",
+    ),
+  ).toEqual([
+    { a_pcode: "P1", b_pcode: "X", line_code: 1 },
+    { a_pcode: "P2", b_pcode: "Y", line_code: 4 },
+  ]);
+});
+
 test.each([
   ["polygons", runPackagePolygons],
   ["points", runPackagePoints],

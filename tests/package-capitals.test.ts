@@ -1,8 +1,9 @@
 import { beforeAll, expect, test } from "vitest";
 import { CapitalsError, runPackageCapitals } from "$lib/tools/package-capitals/pipeline";
+import { runPackage } from "$lib/tools/package/pipeline";
 import { layer, ready, rows } from "./helpers";
 
-// Ports topo-tools' tests/test_package_capitals.py; the package tests live in package.test.ts.
+// Ports topo-tools' tests/test_package_capitals.py.
 
 const SCHEMA = { nameField: "adm{n}_name", codeField: "adm{n}_pcode" };
 type Unit = [string, string, string, string, string];
@@ -188,4 +189,53 @@ test("an admin name differing from its unit is warned", async () => {
   expect(
     await read("kind, severity, level::INT, pcode, supplied_name, unit_name", "pkcap_issues"),
   ).toEqual([["name-mismatch", "warn", 1, "P1", "Q1", "P1"]]);
+});
+
+const summary = () => read("stage, kind, severity, count::INT, reason", "vd_summary");
+
+const packaged = async (caps: Capital[]) => {
+  await polygons();
+  await capitals(caps);
+  return runPackage(conn, SCHEMA, { block: false, capitals: "cap_layer" });
+};
+
+test("package writes capitals", async () => {
+  const result = await packaged(CLEAN);
+  expect(result.outputs?.capitals).not.toBeNull();
+  expect(await read("loc_pcode")).toEqual([["A2"], ["P1"], ["P2"]]);
+  const rows = await summary();
+  expect(rows).toContainEqual(["capitals", "auto-placed", "warn", 1, null]);
+  expect(rows).toContainEqual(["capitals", "duplicate-row", "warn", 1, null]);
+  expect(rows.some((r) => r[0] === "points")).toBe(false);
+});
+
+test("package summary counts capital errors", async () => {
+  await packaged(BAD);
+  expect(await summary()).toContainEqual(["capitals", "duplicate", "error", 2, null]);
+});
+
+test("package summary has a no-issues row for clean capitals", async () => {
+  await packaged([[1, "North", "p1", "a1", null, 2, 3]]);
+  expect(await summary()).toContainEqual(["capitals", null, null, 0, "no issues"]);
+});
+
+test("package summary ignores a stale capitals report", async () => {
+  await polygons();
+  await conn.query(
+    "CREATE OR REPLACE TABLE pkcap_issues AS SELECT 'duplicate' AS kind, 'error' AS severity",
+  );
+  await expect(
+    runPackage(conn, SCHEMA, { block: false, capitals: "missing_layer" }),
+  ).rejects.toThrow();
+  expect((await summary()).some((r) => r[0] === "capitals")).toBe(false);
+});
+
+test("capital errors block package", async () => {
+  const result = await (async () => {
+    await polygons();
+    await capitals(BAD);
+    return runPackage(conn, SCHEMA, { capitals: "cap_layer" });
+  })();
+  expect(result.outputs).toBeNull();
+  expect(result.validation.hasErrors).toBe(true);
 });
