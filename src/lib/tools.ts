@@ -97,6 +97,13 @@ export const tools: Tool[] = [
     iconHref: "/icons/tools/package-points.svg",
   },
   {
+    slug: "package-capitals",
+    name: "Package Capitals",
+    tagline:
+      "Give each supplied capital the new codes of the admin unit it represents, without moving it.",
+    iconHref: "/icons/tools/package-capitals.svg",
+  },
+  {
     slug: "package-lines",
     name: "Package Lines",
     tagline:

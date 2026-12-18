@@ -135,14 +135,23 @@ async function buildLevelOutput(
   return { geomTable, attrTable, codeName: carriesCode ? plan.codeName : null };
 }
 
-export async function runPackagePoints(
+export interface GeneratedPoints {
+  levels: number[];
+  rootLevel: number | null;
+  // The points' code column, or "" when the levels name it differently.
+  code: string;
+}
+
+// Writes pkpt_gen, one point per unit keyed by depth and per-level fid, and with
+// keepUnits pkpt_units (level, fid, geom, radius) for linking supplied points.
+export async function buildGeneratedPoints(
   conn: AsyncDuckDBConnection,
   schema: TargetSchema | null,
-  depthColumn: string = DEFAULT_DEPTH_COLUMN,
-  minLevel: number | null = null,
-  checkTopology = true,
-  referencePoints: ReferencePointsOptions | null = null,
-): Promise<PackagePointsResult> {
+  depthColumn: string,
+  minLevel: number | null,
+  checkTopology: boolean,
+  keepUnits: boolean,
+): Promise<GeneratedPoints> {
   const attrCols = await conn.query(`DESCRIBE layer_attr`);
   const hasDepthColumn = (attrCols.toArray() as Array<{ column_name: string }>).some(
     (r) => r.column_name === depthColumn,
@@ -174,8 +183,7 @@ export async function runPackagePoints(
   }
   const outputs: LevelOutput[] = [];
   const written: LevelPlan[] = [];
-  await conn.query("DROP TABLE IF EXISTS pkpt_issues");
-  if (referencePoints) {
+  if (keepUnits) {
     await conn.query(`--sql
       CREATE OR REPLACE TABLE pkpt_units (level INTEGER, fid BIGINT, geom ${GEOMETRY_TYPE}, radius DOUBLE)
     `);
@@ -196,9 +204,7 @@ export async function runPackagePoints(
         continue;
       }
     }
-    outputs.push(
-      await buildLevelOutput(conn, source, plan, depthColumn, schema, referencePoints !== null),
-    );
+    outputs.push(await buildLevelOutput(conn, source, plan, depthColumn, schema, keepUnits));
     written.push(plan);
     if (hasDepthColumn) await conn.query(`DROP VIEW IF EXISTS ${source}`);
   }
@@ -219,18 +225,42 @@ export async function runPackagePoints(
     await conn.query(`DROP TABLE IF EXISTS ${geomTable}`);
     await conn.query(`DROP TABLE IF EXISTS ${attrTable}`);
   }
+  const codeNames = new Set(outputs.map((o) => o.codeName).filter((c) => c !== null));
+  return {
+    levels: written.map((p) => p.level),
+    rootLevel: written.find((p) => p.isRoot)?.level ?? null,
+    code: codeNames.size === 1 ? [...codeNames][0] : "",
+  };
+}
+
+export async function runPackagePoints(
+  conn: AsyncDuckDBConnection,
+  schema: TargetSchema | null,
+  depthColumn: string = DEFAULT_DEPTH_COLUMN,
+  minLevel: number | null = null,
+  checkTopology = true,
+  referencePoints: ReferencePointsOptions | null = null,
+): Promise<PackagePointsResult> {
+  await conn.query("DROP TABLE IF EXISTS pkpt_issues");
+  const generated = await buildGeneratedPoints(
+    conn,
+    schema,
+    depthColumn,
+    minLevel,
+    checkTopology,
+    referencePoints !== null,
+  );
   let final = "pkpt_gen";
   let reference = { errors: 0, skipped: 0 };
   let issueCount = 0;
   if (referencePoints) {
-    const codeNames = new Set(outputs.map((o) => o.codeName).filter((c) => c !== null));
     try {
       reference = await applyReferencePoints(
         conn,
         "pkpt_gen",
         "pkpt_units",
         referencePoints.reference,
-        codeNames.size === 1 ? [...codeNames][0] : "",
+        generated.code,
         depthColumn,
         "pkpt_ref",
         "pkpt_issues",
@@ -267,8 +297,8 @@ export async function runPackagePoints(
   return {
     resultGeoJSON,
     bounds,
-    levels: written.map((p) => p.level),
-    rootLevel: written.find((p) => p.isRoot)?.level ?? null,
+    levels: generated.levels,
+    rootLevel: generated.rootLevel,
     issueCount,
     errorCount: reference.errors,
     skippedCount: reference.skipped,

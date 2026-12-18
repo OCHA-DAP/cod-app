@@ -38,7 +38,7 @@ export const steps = [
   {
     n: 6,
     slug: "package",
-    extras: ["package-polygons", "package-points", "package-lines"],
+    extras: ["package-polygons", "package-points", "package-capitals", "package-lines"],
     title: "Packaging",
     brief: "Check, then build polygons, points and lines",
   },
