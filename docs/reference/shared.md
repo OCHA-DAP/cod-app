@@ -45,8 +45,9 @@ name instead of repeating them.
   | `change`                                                         | `match`, `same`, `by` (`geometry`/`identity`), `link` (`either`/`both`)                                                                                                                                           |
   | `code-create`                                                    | `root`, `rootfield` (a root code column, chosen over `root`), `delim` (a character, or `none`), `width`, `source` (`replace`/`embed`/`copy`), `name`, `code`                                                      |
   | `code-update`                                                    | `root`, `delim` (absent = detect, `none`, or a character), `width`, `name-a`, `code-a`, `name-b`, `code-b`, `code-col-a`, `code-col-b`, `name-col-a`, `name-col-b`, `match`, `same`, `by-code`, `by-name`, `link` |
-  | `edge-match`                                                     | `match` (`auto`/`one`/`many`), `passthrough`                                                                                                                                                                      |
+  | `edge-match`                                                     | `match` (`auto`/`one`/`many`), `passthrough`, `restore`                                                                                                                                                           |
   | `package`, `package-polygons`, `package-points`, `package-lines` | `name`, `code`                                                                                                                                                                                                    |
+  | `package-capitals`                                               | `name`, `code`                                                                                                                                                                                                    |
   | `schema-map`                                                     | `name`, `code`, `level`                                                                                                                                                                                           |
   | `schema-fill`                                                    | `name`, `code`, `depth`                                                                                                                                                                                           |
   | `schema-join`                                                    | `templates`, `name`, `code`, `overlap`                                                                                                                                                                            |
@@ -409,8 +410,9 @@ against an already-coded OLD layer).
   throwing when the code doesn't start with the root or can't be cut, or
   when `rootCode` is null.
 - `assignNewCodes` MUST rank rows per parent group by their given sort
-  columns and format each as `parentCode || delimiter || lpad(tail,
-width, '0')`, starting above every integer the parent's direct
+  columns and format each as
+  `parentCode || delimiter || lpad(tail, width, '0')`, starting above
+  every integer the parent's direct
   children use in `existingCodes`. It MUST NOT reuse a raw source value
   as-is.
 - Under `auto`, every new tail at a level MUST pad to the widest tail

@@ -244,8 +244,8 @@ level {k}"` and an empty `target_column`.
   it carries one resolved level's naming anchor and takes at most one
   value per unit of that level. Its `target_column` MUST be `nameField`'s
   text before `{n}`, the level number, `_`, then the column name without
-  the anchor (`adm3_type` gives `adm3_type`), and its `note` `attribute,
-level {n}`. When that target is already taken, compared
+  the anchor (`adm3_type` gives `adm3_type`), and its `note`
+  `attribute, level {n}`. When that target is already taken, compared
   case-insensitively, `target_column` MUST stay empty, with the `note`
   `attribute, level {n}, target {t} taken` and a warning.
 - Attributes MUST be found only when building the crosswalk, never in

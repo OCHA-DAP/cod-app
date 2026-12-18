@@ -110,8 +110,8 @@ parent codes:
 - A retained code whose rewrite differs from its OLD code (a unit moved
   under a new parent) and repeats any OLD code at the level, or an earlier
   rewrite in code order, MUST get a new code instead, with its OLD code as
-  `predecessor_code` and reason `moved under a new parent where its code
-is already taken, new code assigned`.
+  `predecessor_code` and reason
+  `moved under a new parent where its code is already taken, new code assigned`.
 - New numbers MUST start above every code the parent's direct children
   had in OLD at this level, retired codes included, and above every code
   retained this run. No OLD code at the level is ever given to a
