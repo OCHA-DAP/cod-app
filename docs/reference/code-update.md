@@ -96,28 +96,37 @@ shares with `code-create`.
 Applied per level, ascending, using the level's own already-re-derived
 parent codes:
 
-| `relationship_class`       | outcome                                                                                                                            |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `unchanged`, `renamed`     | code retained: `rewriteChildCode()` reattaches the OLD code's own tail onto the unit's (possibly new) parent prefix                |
-| `modified`                 | without a delimiter, retained as above; with one, as `relocated`                                                                   |
-| `relocated`                | new code assigned under the re-derived parent; `predecessor_code` is the one linked OLD code                                       |
-| `created`                  | new code assigned; `predecessor_code` is `NULL`                                                                                    |
-| `split` (1 OLD to N NEW)   | each NEW unit gets its own new code; all share one `predecessor_code`, the one OLD code                                            |
-| `merge` (N OLD to 1 NEW)   | the one NEW unit gets one new code; `predecessor_code` is `NULL` on that geometry row                                              |
-| `complex` (N OLD to M NEW) | each NEW unit gets its own new code, one shared next-available scope per level; `predecessor_code` is `NULL` on every geometry row |
-| `removed`                  | no NEW-side output row; the OLD code is excluded from output and from this run's own next-available computation                    |
+| `relationship_class`       | outcome                                                                                                                                                                                                                                   |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unchanged`, `renamed`     | code retained: `rewriteChildCode()` reattaches the OLD code's own tail onto the unit's (possibly new) parent prefix; a unit that reuses its parent's code because it isn't subdivided (`XJK.004` at admin 1 and admin 2) keeps reusing it |
+| `modified`                 | without a delimiter, retained as above; with one, as `relocated`                                                                                                                                                                          |
+| `relocated`                | new code assigned under the re-derived parent; `predecessor_code` is the one linked OLD code                                                                                                                                              |
+| `created`                  | new code assigned; `predecessor_code` is `NULL`                                                                                                                                                                                           |
+| `split` (1 OLD to N NEW)   | each NEW unit gets its own new code; all share one `predecessor_code`, the one OLD code                                                                                                                                                   |
+| `merge` (N OLD to 1 NEW)   | the one NEW unit gets one new code; `predecessor_code` is `NULL` on that geometry row                                                                                                                                                     |
+| `complex` (N OLD to M NEW) | each NEW unit gets its own new code, one shared next-available scope per level; `predecessor_code` is `NULL` on every geometry row                                                                                                        |
+| `removed`                  | no NEW-side output row; the OLD code is excluded from output and from this run's own next-available computation                                                                                                                           |
 
 - A retained code whose rewrite differs from its OLD code (a unit moved
   under a new parent) and repeats any OLD code at the level, or an earlier
   rewrite in code order, MUST get a new code instead, with its OLD code as
   `predecessor_code` and reason `moved under a new parent where its code
-  is already taken, new code assigned`.
+is already taken, new code assigned`.
 - New numbers MUST start above every code the parent's direct children
   had in OLD at this level, retired codes included, and above every code
   retained this run. No OLD code at the level is ever given to a
   different unit. New units under one parent MUST be numbered in the order
   of `cascadeSortKeys` over NEW's own level column, name column and its
   numbered siblings, as `code-create` sorts them.
+- A new unit whose NEW code and name equal its NEW parent's (a level
+  filled down, as `schema-fill` writes) MUST take its parent's new code
+  instead of a number (`XJK.005` at admin 1 and admin 2).
+- An OLD level 1 code equal to the root code (`XAP` under admin 0 `XAP`)
+  MUST keep it while its NEW unit has no level 2 units of its own, and
+  MUST get the next numbered code (`XAP.001`) once it has, with reason
+  `level 1 code repeated the root code, numbered code assigned`.
+- A repeated parent code numbers no child, so the overflow check MUST
+  skip it.
 - `similarity` MUST be the highest IoU among the row's linked pairs, as
   `change` computes it and rounded down to 3 decimals, and `NULL` on a row
   with no linked pair (`created`, `removed`).

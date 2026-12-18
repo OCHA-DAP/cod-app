@@ -1,6 +1,7 @@
 import type { AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
 import {
   parentPrefix,
+  parseCode,
   quoteIdent,
   quoteLiteral,
   widthFor,
@@ -20,6 +21,8 @@ function flagOverflow(changelog: ChangeRow[], fmt: CodeFormat): void {
   for (const row of changelog) {
     if ((row.codeOutcome !== "new" && row.codeOutcome !== "retained") || row.newCode === null)
       continue;
+    // A repeated parent code (an undivided unit) numbers no child.
+    if (parseCode(row.newCode, fmt).length !== row.level + 1) continue;
     const key = `${row.level}:${parentPrefix(row.newCode, fmt)}`;
     const group = byParent.get(key);
     if (group) group.push(row);

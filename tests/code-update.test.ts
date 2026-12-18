@@ -345,6 +345,92 @@ test("undelimited codes are retained with a names-only level", async () => {
   expect(log.every((r) => r.code_outcome === "retained")).toBe(true);
 });
 
+const AB = { schemaA: CODE, schemaB: CODE };
+const XX = { ...AB, rootCode: "XX", delimiter: ".", minWidth: "3" };
+const unit = (a1: string, n1: string, a2: string, n2: string, wkt: string): Row => ({
+  adm1_code: a1,
+  adm1_name: n1,
+  adm2_code: a2,
+  adm2_name: n2,
+  wkt,
+});
+const rect = (x0: number, x1: number) => `POLYGON((${x0} 1, ${x1} 1, ${x1} 2, ${x0} 2, ${x0} 1))`;
+const codes = (out: Row[]) => sorted(out, "adm2_code", "adm1_code").map(([a2, a1]) => [a1, a2]);
+
+test("an undivided unit keeps its parent's code", async () => {
+  const rs = [
+    unit("XX.001", "North", "XX.001.001", "A", square(0, 0)),
+    unit("XX.001", "North", "XX.001.002", "B", square(1, 0)),
+    unit("XX.002", "South", "XX.002", "South", square(0, 1)),
+  ];
+  const { out } = await codeUpdate(rs, rs, AB);
+  expect(sorted(out, "adm2_code").map(([c]) => c)).toEqual(["XX.001.001", "XX.001.002", "XX.002"]);
+});
+
+test("filled-down new units repeat their parent's code", async () => {
+  const kept = [
+    unit("XX.001", "Glacier", "XX.001", "Glacier", square(0, 0)),
+    unit("XX.002", "West", "XX.002.001", "A", square(1, 0)),
+    unit("XX.002", "West", "XX.002.002", "B", square(2, 0)),
+  ];
+  const { out } = await codeUpdate(
+    [...kept, unit("XX.004", "East", "XX.004", "East", rect(0, 3))],
+    [
+      ...kept,
+      // District 1 shares its state's code by coincidence, not by fill-down.
+      unit("1", "Jammu", "1", "Anantnag", rect(0, 0.75)),
+      unit("1", "Jammu", "3", "Budgam", rect(0.75, 1.5)),
+      unit("2", "Ladakh", "2", "Ladakh", rect(1.5, 3)),
+    ],
+    AB,
+  );
+  expect(codes(out)).toEqual([
+    ["XX.001", "XX.001"],
+    ["XX.002", "XX.002.001"],
+    ["XX.002", "XX.002.002"],
+    ["XX.005", "XX.005.001"],
+    ["XX.005", "XX.005.002"],
+    ["XX.006", "XX.006"],
+  ]);
+});
+
+test("an admin1 repeating the root gets a numbered code", async () => {
+  const { out, log } = await codeUpdate(
+    [unit("XX", "Area", "XX", "Area", "POLYGON((0 0, 2 0, 2 1, 0 1, 0 0))")],
+    [unit("12", "Area", "A", "A", square(0, 0)), unit("12", "Area", "B", "B", square(1, 0))],
+    XX,
+  );
+  expect(codes(out)).toEqual([
+    ["XX.001", "XX.001.001"],
+    ["XX.001", "XX.001.002"],
+  ]);
+  expect(where(log, { level: 1, old_code: "XX", new_code: "XX.001" })).toHaveLength(1);
+});
+
+test("an undivided admin1 repeating the root keeps it", async () => {
+  const rs = [unit("XX", "Area", "XX", "Area", square(0, 0))];
+  expect(codes((await codeUpdate(rs, rs, XX)).out)).toEqual([["XX", "XX"]]);
+});
+
+test("a removed admin1 repeating the root is retired", async () => {
+  const { out } = await codeUpdate(
+    [unit("XX", "Area", "XX", "Area", square(0, 0))],
+    [unit("1", "Else", "1", "Else", square(5, 5))],
+    XX,
+  );
+  expect(codes(out)).toEqual([["XX.001", "XX.001"]]);
+});
+
+test("a code under two parents is retained", async () => {
+  const rs = [
+    unit("XX.001", "N", "XX.001.001", "A", square(0, 0)),
+    unit("XX.002", "S", "XX.001.001", "A", square(0, 1)),
+    unit("XX.002", "S", "XX.002.001", "B", square(1, 1)),
+  ];
+  const { log } = await codeUpdate(rs, rs, AB);
+  expect(log.every((r) => r.code_outcome === "retained")).toBe(true);
+});
+
 test("a split never reuses a retired number", async () => {
   const oldRows: Row[] = [
     ...[0, 1, 2].map((i) => ({ adm1_code: "P1", adm2_code: `P1-0${i}`, wkt: square(i, 0) })),
