@@ -49,7 +49,9 @@ test("every output carries its level column", async () => {
   await load(ROWS);
   await runPackage(conn, SCHEMA, { block: false });
   for (const table of ["pp_attr_1", "pp_attr_2", "pkpt_attr", "pl_attr"]) {
-    const columns = (await rows<{ column_name: string }>(`DESCRIBE ${table}`)).map((r) => r.column_name);
+    const columns = (await rows<{ column_name: string }>(`DESCRIBE ${table}`)).map(
+      (r) => r.column_name,
+    );
     expect(columns, table).toContain("level");
   }
   expect(await rows("SELECT DISTINCT level::INT AS level FROM pp_attr_2")).toEqual([{ level: 2 }]);

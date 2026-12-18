@@ -36,7 +36,9 @@ function pipeline() {
     await load(await fetchFile(districtUrl, "district.parquet"));
     const crosswalk = await inferCrosswalk(conn, DEFAULT_TARGET_SCHEMA);
     const decoy = crosswalk.find((r) => r.sourceColumn === "LOCAL_REF");
-    expect(decoy?.targetColumn, "fixture no longer reproduces the cardinality decoy").toBe("adm2_code1");
+    expect(decoy?.targetColumn, "fixture no longer reproduces the cardinality decoy").toBe(
+      "adm2_code1",
+    );
     decoy!.targetColumn = null;
     await applyCrosswalk(conn, crosswalk, DEFAULT_TARGET_SCHEMA);
     const mapped = await exportColumns("schema_refactor");
@@ -60,7 +62,10 @@ function pipeline() {
 test("schema map reproduces the cardinality decoy", async () => {
   await load(await fetchFile(districtUrl, "district.parquet"));
   const by = Object.fromEntries(
-    (await inferCrosswalk(conn, DEFAULT_TARGET_SCHEMA)).map((r) => [r.sourceColumn, r.targetColumn]),
+    (await inferCrosswalk(conn, DEFAULT_TARGET_SCHEMA)).map((r) => [
+      r.sourceColumn,
+      r.targetColumn,
+    ]),
   );
   expect(by).toMatchObject({
     PCODE_2: "adm2_code",
@@ -87,14 +92,18 @@ test("topo-clean fixes one gap and one overlap", async () => {
 test("code-create assigns nested codes", async () => {
   await register((await pipeline()).coded);
   const codes = Object.fromEntries(
-    (await rows<{ n: string; c: string }>("SELECT adm2_name AS n, adm2_code AS c FROM '_export.parquet'")).map(
-      (r) => [r.n, r.c],
-    ),
+    (
+      await rows<{ n: string; c: string }>(
+        "SELECT adm2_name AS n, adm2_code AS c FROM '_export.parquet'",
+      )
+    ).map((r) => [r.n, r.c]),
   );
   expect(codes.Riverside).toBe("TT.02.04");
   expect(codes["North Ridge"]).toBe("TT.01.01");
   expect(
-    new Set((await rows<{ c: string }>("SELECT adm1_code AS c FROM '_export.parquet'")).map((r) => r.c)),
+    new Set(
+      (await rows<{ c: string }>("SELECT adm1_code AS c FROM '_export.parquet'")).map((r) => r.c),
+    ),
   ).toEqual(new Set(["TT.01", "TT.02"]));
 });
 
@@ -116,10 +125,9 @@ test("edge-match fills the neighborhood wedge", async () => {
   );
   expect(await rows("SELECT kind FROM ge_issues")).toEqual([]);
   await exportColumns("match");
-  expect(await scalar<number>("SELECT ST_Area(ST_Union_Agg(geometry)) FROM '_export.parquet'")).toBeCloseTo(
-    parentArea,
-    6,
-  );
+  expect(
+    await scalar<number>("SELECT ST_Area(ST_Union_Agg(geometry)) FROM '_export.parquet'"),
+  ).toBeCloseTo(parentArea, 6);
 });
 
 test("schema fill and package polygons derive the provinces", async () => {

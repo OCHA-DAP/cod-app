@@ -176,12 +176,12 @@ test("fills a fieldmaps-shaped column family set", async () => {
     { nameField: "adm{n}_name", codeField: "adm{n}_id" },
   );
   const sorted = [...out].sort((a, b) => String(a.adm2_id).localeCompare(String(b.adm2_id)));
-  expect(
-    sorted.map((r) => [r.adm2_src, r.adm2_name, r.adm2_name1, r.adm2_name2, r.level]),
-  ).toEqual([
-    ["src-AA", "Country A", "Country A (fr)", "Country A (es)", 1],
-    ["src-AA01", "Prov1", "Prov1 (fr)", "Prov1 (es)", 2],
-  ]);
+  expect(sorted.map((r) => [r.adm2_src, r.adm2_name, r.adm2_name1, r.adm2_name2, r.level])).toEqual(
+    [
+      ["src-AA", "Country A", "Country A (fr)", "Country A (es)", 1],
+      ["src-AA01", "Prov1", "Prov1 (fr)", "Prov1 (es)", 2],
+    ],
+  );
 });
 
 test("dissolve after fill keeps the depth column", async () => {
@@ -190,13 +190,11 @@ test("dissolve after fill keeps the depth column", async () => {
     "CREATE OR REPLACE TABLE sf_filled AS SELECT * EXCLUDE (geometry), geometry AS geom FROM '_export.parquet'",
   );
   await runDissolveCore(conn, "sf_filled", "sf_dissolved", { groupBy: ["adm2_code", "adm1_code"] });
-  expect(await rows("SELECT adm2_code, level FROM sf_dissolved ORDER BY adm2_code")).toEqual(
-    [
-      { adm2_code: "AA01", level: 3 },
-      { adm2_code: "AA02", level: 2 },
-      { adm2_code: "BB", level: 1 },
-    ],
-  );
+  expect(await rows("SELECT adm2_code, level FROM sf_dissolved ORDER BY adm2_code")).toEqual([
+    { adm2_code: "AA01", level: 3 },
+    { adm2_code: "AA02", level: 2 },
+    { adm2_code: "BB", level: 1 },
+  ]);
 });
 
 test("falls back to level zero when present", async () => {
@@ -300,19 +298,19 @@ test("per-row depth scoping", async () => {
       String(a.adm1_code).localeCompare(String(b.adm1_code)) ||
       String(a.adm3_code).localeCompare(String(b.adm3_code)),
   );
-  expect(sorted.slice(0, 3).map((r) => [r.adm1_code, r.adm2_name, r.adm3_name, r.level])).toEqual(
-    [
-      ["AA", "Country A", "Country A", 1],
-      ["BB", null, null, 2],
-      ["CC", "Prov1", "Dist1_1", 3],
-    ],
-  );
+  expect(sorted.slice(0, 3).map((r) => [r.adm1_code, r.adm2_name, r.adm3_name, r.level])).toEqual([
+    ["AA", "Country A", "Country A", 1],
+    ["BB", null, null, 2],
+    ["CC", "Prov1", "Dist1_1", 3],
+  ]);
 });
 
 test("an existing depth column is replaced", async () => {
   const levels = async (rs: Row[]) =>
     (await fill(rs)).out.map((r) => Number(r.level)).sort((a, b) => a - b);
-  expect(await levels(LEAF_ROWS.map((r) => ({ ...r, level: 99 })))).toEqual(await levels(LEAF_ROWS));
+  expect(await levels(LEAF_ROWS.map((r) => ({ ...r, level: 99 })))).toEqual(
+    await levels(LEAF_ROWS),
+  );
 });
 
 test.todo("default output path (file output, no TS counterpart)");

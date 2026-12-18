@@ -69,9 +69,9 @@ async function buildLevelOutput(
 
   // Dissolve drops a column that varies within a group; only survivors are written.
   const dissolved = new Set(
-    ((await conn.query(`DESCRIBE ${dissolveTable}`)).toArray() as Array<{ column_name: string }>).map(
-      (r) => r.column_name,
-    ),
+    (
+      (await conn.query(`DESCRIBE ${dissolveTable}`)).toArray() as Array<{ column_name: string }>
+    ).map((r) => r.column_name),
   );
   const rename = [...plan.rename].filter(([col]) => dissolved.has(col));
   checkGenericNames(rename, ["fid", "geom", "geometry", depthColumn]);
