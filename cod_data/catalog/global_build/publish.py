@@ -31,6 +31,7 @@ from cod_data.catalog.global_build.adm0 import write_parents
 from cod_data.catalog.global_build.build import (
     LEVEL_COLS,
     digests,
+    file_hash,
     fingerprint,
     is_built,
     valid_from,
@@ -46,19 +47,21 @@ from cod_data.catalog.global_build.config import (
     MAX_LVL,
     NAMED_FILE,
     PROD_THREADS,
+    RELEASES,
     UNMAP_BNDL,
     VALID_FROM_FILE,
     VERSION_FILE,
 )
 from cod_data.catalog.global_build.conform import PER_LOCATION
 from cod_data.shared import csvfile
-from cod_data.shared.geoparquet import HILBERT, write_geoparquet
+from cod_data.shared.geoparquet import HILBERT, area_m2, write_geoparquet
 
 GLOBAL = CATALOG / "global"
 ISO3 = CATALOG / "iso3"
 SOURCE = CATALOG / "source"
 TIERS = ("original", "extended")
 GEOMS = ("polygons", "points", "lines")
+SETTLEMENTS = "adm4_settlements"
 LAYERS = list(product(range(1, MAX_LVL + 1), GEOMS))
 ISO3_LAYERS = list(product(range(MAX_LVL + 1), GEOMS))
 ISO3_ROW_GROUP = "8MB"
@@ -361,10 +364,14 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
             ).encode()
             + ADM0_BUNDLES.read_bytes()
             + ADM0_LINES_INPUTS
+            + (file_hash(f).encode() if (f := settlements(iso3)) else b"")
         ).hexdigest()
         parquets = {(n, g): folder / f"{name(n, g)}.parquet" for n, g in ISO3_LAYERS}
         # Points and lines are empty, so unwritten, at levels without their own units or boundaries.
         kept = [p for (_, g), p in parquets.items() if g == "polygons"]
+        town = folder / f"{SETTLEMENTS}.parquet"
+        if settlements(iso3):
+            kept.append(town)
         if staged.get(iso3) != digest or not all(p.exists() for p in kept):
             restaged += 1
             for (n, geom), parquet in parquets.items():
@@ -393,6 +400,11 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
                 write(con, query, parquet, order, ISO3_ROW_GROUP)
                 if (n, geom) == (0, "lines"):
                     review[iso3] = adm0_lines.review(con)
+            if file := settlements(iso3):
+                hromadas = f"(SELECT * FROM '{src / 'adm3_polygons.parquet'}' WHERE adm0_pcode = '{iso3}')"
+                write_settlements(con, hromadas, file, town)
+            else:
+                town.unlink(missing_ok=True)
             for n in range(MAX_LVL + 1):
                 check(
                     con,
@@ -404,6 +416,7 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
             STAGED.write_text(json.dumps(staged, indent=1, sort_keys=True) + "\n")
         for (n, geom), parquet in parquets.items():
             tile(con, parquet, name(n, geom))
+        tile(con, town, SETTLEMENTS)
         pick = picks.get(iso3)
         label = labels.get(iso3)
         source = f" Source: {label}." if label else ""
@@ -413,6 +426,8 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
             if extra
             else ""
         )
+        if town.exists():
+            also += f" {SETTLEMENTS} holds the release's admin 4 settlement footprints, which cover only part of the location and stay out of the global layers."
         write_yaml(
             folder / ".portolan" / "metadata.yaml",
             {
@@ -427,6 +442,46 @@ def stage_iso3(con: duckdb.DuckDBPyConnection, notes: str) -> None:
         )
     write_review({i: r for i, r in review.items() if i in names})
     print(f"iso3: restaged {restaged} of {len(names)} locations")
+
+
+def settlements(iso3: str) -> Path | None:
+    """iso3's RELEASES admin 4 settlements file, published only in its iso3 collection."""
+    if iso3 not in RELEASES:
+        return None
+    file = RELEASES[iso3][0] / f"{iso3.lower()}_admin4.parquet"
+    return file if file.exists() else None
+
+
+def write_settlements(
+    con: duckdb.DuckDBPyConnection, polygons: str, file: Path, out: Path
+) -> None:
+    """Write the settlements clipped to the built admin 3 units, joined on the admin 3 and admin 2 government codes."""
+    con.execute(f"""
+        CREATE OR REPLACE TEMP TABLE hromada AS
+        SELECT COLUMNS('^adm[0-3]_'), version, updated, valid_from, valid_to, lang, lang1, lang2, lang3,
+            geometry AS unit_geometry
+        FROM {polygons};
+        CREATE OR REPLACE TEMP TABLE settlement AS SELECT * FROM read_parquet('{file}');
+    """)
+    keys, units, unmatched = con.execute("""
+        SELECT (SELECT count(DISTINCT (adm3_srcid, adm2_srcid)) FROM hromada),
+            (SELECT count(*) FROM hromada),
+            (SELECT count(*) FROM settlement s ANTI JOIN hromada h USING (adm3_srcid, adm2_srcid))
+    """).fetchall()[0]
+    if keys != units or unmatched:
+        raise ValueError(
+            f"{file.name}: {units - keys} admin 3 code pairs repeat, {unmatched} settlements match no unit"
+        )
+    query = f"""
+        SELECT h.adm3_pcode || substr(s.adm4_pcode, length(s.adm3_pcode) + 1) AS adm4_pcode,
+            s.adm4_name, s.adm4_name1, NULL::VARCHAR AS adm4_name2, NULL::VARCHAR AS adm4_name3,
+            s.adm4_type, s.adm4_srcid, h.* EXCLUDE (unit_geometry), {area_m2("g")} / 1e6 AS area_sqkm,
+            4 AS level, g AS geometry
+        FROM settlement s JOIN hromada h USING (adm3_srcid, adm2_srcid),
+            LATERAL (SELECT ST_CollectionExtract(ST_Intersection(s.geometry, h.unit_geometry), 3) AS g)
+        WHERE NOT ST_IsEmpty(g)
+    """
+    write(con, query, out, ORDER["polygons"].format(n=4), ISO3_ROW_GROUP)
 
 
 def matched_edges(con: duckdb.DuckDBPyConnection, query: str) -> str:

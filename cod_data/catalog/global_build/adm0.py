@@ -10,6 +10,7 @@ from cod_data.catalog.global_build.config import (
     ADM0_CATALOG,
     ADM0_LAYERS,
     ADM0_SPLIT,
+    BUILD,
     GAUL_L0_DIR,
     MATCH_KEY,
 )
@@ -22,6 +23,11 @@ ADM0_CUT = {"VNM": (("fao", 2, ("148141", "147975")),)}
 # Area of these (source, level, unit ids) units inside other ADM0 units, moved to the iso3.
 # PRY: Nanawa district (INE PY1505), which GAUL and UN Geodata draw in ARG.
 ADM0_GIVE = {"PRY": (("ocha", 2, ("PY1505",)),)}
+# Producer land past the ADM0 coast, added to the iso3's largest unit. It must overlap no other iso3.
+# UKR: the v01 hromadas' Azov coast land, 11 pieces of 8.5 km2 that GAUL draws as sea.
+ADM0_ADD = {
+    "UKR": BUILD.parent / "releases" / "ukr" / "v01" / "ukr_admin3_coastfill.parquet"
+}
 # Degrees within which a give's vertices snap onto its iso3's border, closing Nanawa's 15 m neck and 18 m tip.
 GIVE_SNAP = 0.0005
 # Parts moved to to_iso3 or dropped (empty), each found by a point inside it; no point means the whole iso3.
@@ -121,6 +127,19 @@ def adm0_table(con: duckdb.DuckDBPyConnection, layer: str) -> None:
             WHERE iso3 = '{iso3_}' AND area = (SELECT max(area) FROM adm0 WHERE iso3 = '{iso3_}')
               AND EXISTS (SELECT 1 FROM taken);
             UPDATE adm0 SET area = {area_m2()};
+        """)
+    for iso3_, path in ADM0_ADD.items():
+        overlap = con.execute(f"""
+            SELECT list(DISTINCT a.iso3) FROM adm0 a, read_parquet('{path}') p
+            WHERE a.iso3 <> '{iso3_}' AND ST_Intersects(a.geometry, p.geometry)
+              AND ST_Area(ST_Intersection(a.geometry, p.geometry)) > 0
+        """).fetchall()[0][0]
+        if overlap:
+            raise ValueError(f"ADM0_ADD {iso3_}: pieces overlap {overlap}")
+        con.execute(f"""
+            UPDATE adm0 SET geometry = ST_Union(geometry, (SELECT ST_Union_Agg(geometry) FROM read_parquet('{path}')))
+            WHERE iso3 = '{iso3_}' AND area = (SELECT max(area) FROM adm0 WHERE iso3 = '{iso3_}');
+            UPDATE adm0 SET area = {area_m2()} WHERE iso3 = '{iso3_}';
         """)
     apply_fixes(con, layer)
     con.execute(f"""
