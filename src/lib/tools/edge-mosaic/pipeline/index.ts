@@ -107,7 +107,6 @@ export async function runMosaic(
   }
 
   onProgress(3, "Clipping to overlay boundary");
-  let engineResult;
   try {
     await conn.query(`--sql
       CREATE OR REPLACE TABLE cl_clip_in AS
@@ -120,15 +119,12 @@ export async function runMosaic(
       "SELECT overlay_fid FROM cl_clip_in",
       "cl_tiles_all",
     );
-    engineResult = await clipEngine(conn, "cl_clip_in", "cl_tiles_all", "cl_clip");
+    await clipEngine(conn, "cl_clip_in", "cl_tiles_all", "cl_clip");
     await conn.query("DROP TABLE IF EXISTS cl_tiles_all");
     await conn.query("DROP TABLE IF EXISTS cl_clip_in");
     await conn.query("DROP TABLE IF EXISTS cl_clip_dropped");
   } catch (e) {
     throw new PipelineError(e instanceof Error ? e.message : String(e), 3);
-  }
-  if (engineResult.outputCount === 0) {
-    throw new PipelineError("Clipping produced no output rows.", 3);
   }
   let detached;
   try {
@@ -146,6 +142,10 @@ export async function runMosaic(
       "SELECT fid FROM input_layer_01 WHERE fid NOT IN (SELECT fid FROM cl_clip)",
       "cl_restored",
     );
+  }
+  const kept = await conn.query("SELECT count(*)::INT AS n FROM cl_clip");
+  if ((kept.toArray()[0] as { n: number }).n === 0) {
+    throw new PipelineError("Clipping produced no output rows.", 3);
   }
 
   onProgress(4, clean ? "Closing seams" : "Checking edges");
