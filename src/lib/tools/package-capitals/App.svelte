@@ -137,7 +137,7 @@
 <div class="layout">
   <aside class="sidebar">
     <ToolHeader title="Package Capitals">
-      Give each supplied capital the new codes of the admin unit it represents, matched by its old codes. Capitals never move, and problems are listed in an issues report.
+      Give each supplied capital the new codes of the admin unit it represents, matched by its old codes. Capitals never move, and an issues report lists any problems.
     </ToolHeader>
 
     {#if duckdbState.initError}
@@ -211,7 +211,7 @@
       <section class="step">
         <p class={errorCount > 0 ? "warn-line" : "summary-line"}>
           {issueCount} capital issue{issueCount === 1 ? "" : "s"}{errorCount > 0
-            ? `, ${errorCount} of them error${errorCount === 1 ? "" : "s"}`
+            ? ` (${errorCount} error${errorCount === 1 ? "" : "s"})`
             : ""}.
         </p>
         <DownloadMenu

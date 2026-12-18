@@ -231,11 +231,14 @@ test("package summary ignores a stale capitals report", async () => {
 });
 
 test("capital errors block package", async () => {
-  const result = await (async () => {
-    await polygons();
-    await capitals(BAD);
-    return runPackage(conn, SCHEMA, { capitals: "cap_layer" });
-  })();
+  await polygons();
+  await conn.query(`UPDATE layer_attr SET
+    adm1_name = CASE adm1_pcode WHEN 'P1' THEN 'Alpha' ELSE 'Beta' END,
+    adm2_name = CASE adm2_pcode WHEN 'A1' THEN 'Gamma' WHEN 'A2' THEN 'Delta' ELSE 'Epsilon' END`);
+  await capitals(BAD);
+  const result = await runPackage(conn, SCHEMA, { capitals: "cap_layer" });
   expect(result.outputs).toBeNull();
-  expect(result.validation.hasErrors).toBe(true);
+  const rows = await summary();
+  expect(rows.filter((r) => r[2] === "error").every((r) => r[0] === "capitals")).toBe(true);
+  expect(rows).toContainEqual(["capitals", "duplicate", "error", 2, null]);
 });
