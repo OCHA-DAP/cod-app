@@ -17,7 +17,7 @@ The Working Group operates under strategic sponsorship arrangements and its mand
 ## 2. Scope
 
 - Administrative boundary geometries at all recognized administrative levels;
-- Administrative coding systems, including p-codes and other identifiers linked to administrative units;
+- Administrative coding systems, including P-codes and other identifiers linked to administrative units;
 - Data specifications, schemas, metadata, and quality standards required for the maintenance and publication of COD-AB datasets;
 - Procedures governing the review, validation, versioning, and publication of administrative boundary datasets;
 - Technical coordination of administrative boundary updates across participating organizations.
