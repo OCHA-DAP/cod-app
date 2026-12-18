@@ -7,18 +7,16 @@ export interface GridPairsOptions {
   tol: number;
   key?: string;
   rightKey?: string;
-  near?: string;
 }
 
 // Ported from topo-tools' grid_pairs: creates `out` (pid, near_pid), the left/right
-// rows whose tol-padded bboxes overlap. `on` sees non-geometry columns in the cell
-// join; `near` sees all, on kept pairs.
+// rows whose tol-padded bboxes overlap; `on` sees only non-geometry columns.
 export async function gridPairs(
   conn: AsyncDuckDBConnection,
   left: string,
   right: string,
   out: string,
-  { on, tol, key = "pid", rightKey, near }: GridPairsOptions,
+  { on, tol, key = "pid", rightKey }: GridPairsOptions,
 ): Promise<void> {
   // A 99th-percentile-extent cell keeps cells per row and rows per cell small.
   const cellRow = (
@@ -57,7 +55,7 @@ export async function gridPairs(
     )`;
   };
   const rk = rightKey ?? key;
-  let pairs = `--sql
+  const pairs = `--sql
     SELECT l.${key} AS pid, r.${rk} AS near_pid
     FROM ${await cells(left)} l JOIN ${await cells(right)} r USING (_cx, _cy)
     WHERE r._x0 <= l._x1 AND r._x1 >= l._x0 AND r._y0 <= l._y1 AND r._y1 >= l._y0
@@ -65,14 +63,6 @@ export async function gridPairs(
       AND _cy = floor(greatest(l._y0, r._y0) / ${cell})::BIGINT
       AND (${on})
   `;
-  if (near) {
-    pairs = `--sql
-      SELECT c.pid, c.near_pid FROM (${pairs}) c
-      JOIN ${left} l ON l.${key} = c.pid
-      JOIN ${right} r ON r.${rk} = c.near_pid
-      WHERE (${near})
-    `;
-  }
   await conn.query(`CREATE OR REPLACE TABLE ${out} AS ${pairs}`);
 }
 
