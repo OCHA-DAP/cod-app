@@ -95,8 +95,8 @@
   }
 
   async function handleRun(): Promise<void> {
-    if (capitalsFiles.length === 0) return;
     resetRun();
+    if (capitalsFiles.length === 0) return;
     running = true;
 
     const schema: TargetSchema | null =
@@ -116,7 +116,7 @@
       error = e instanceof Error ? e.message : String(e);
       if (e instanceof CapitalsError) {
         errorCount = e.errors;
-        issueCount = e.errors;
+        issueCount = e.issues;
       }
     } finally {
       running = false;

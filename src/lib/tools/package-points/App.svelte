@@ -133,7 +133,7 @@
       error = e instanceof Error ? e.message : String(e);
       if (e instanceof ReferencePointsError) {
         errorCount = e.errors;
-        issueCount = e.errors;
+        issueCount = e.issues;
       }
     } finally {
       running = false;

@@ -40,7 +40,10 @@ export interface PackageCapitalsResult {
 }
 
 export class CapitalsError extends Error {
-  constructor(public readonly errors: number) {
+  constructor(
+    public readonly errors: number,
+    public readonly issues: number,
+  ) {
     super(`${errors} capital error${errors === 1 ? "" : "s"}, see the issues download`);
     this.name = "CapitalsError";
   }
@@ -400,7 +403,7 @@ export async function runPackageCapitals(
   );
   if (errorCount && (options.block ?? true)) {
     await conn.query("DROP TABLE IF EXISTS pkcap_out");
-    throw new CapitalsError(errorCount);
+    throw new CapitalsError(errorCount, issueCount);
   }
   await conn.query(`CREATE OR REPLACE TABLE pkcap_geom AS SELECT fid, geom FROM pkcap_out`);
   await conn.query(`CREATE OR REPLACE TABLE pkcap_attr AS SELECT * EXCLUDE (geom) FROM pkcap_out`);

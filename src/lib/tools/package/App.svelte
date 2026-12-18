@@ -359,6 +359,9 @@
     {#if outputs}
       <section class="step">
         <h2 class="step-heading">Output</h2>
+        {#each [...outputs.lines.warnings, ...(outputs.capitals?.warnings ?? [])] as w (w)}
+          <p class="warn-line">{w}</p>
+        {/each}
         <SegmentedControl
           bind:value={mode}
           label="Output"
@@ -514,6 +517,12 @@
     animation: pulse 1s ease-in-out infinite;
   }
 
+  .warn-line {
+    font-size: 0.8rem;
+    color: var(--cd-orange--800);
+    line-height: 1.4;
+    margin: 0;
+  }
   .field-hint {
     font-size: 0.75rem;
     color: var(--cd-grey--800);

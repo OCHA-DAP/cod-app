@@ -33,7 +33,10 @@ export interface ReferencePointsOptions {
 }
 
 export class ReferencePointsError extends Error {
-  constructor(public readonly errors: number) {
+  constructor(
+    public readonly errors: number,
+    public readonly issues: number,
+  ) {
     super(`${errors} reference point error${errors === 1 ? "" : "s"}, see the issues download`);
     this.name = "ReferencePointsError";
   }
@@ -272,7 +275,7 @@ export async function runPackagePoints(
     if (reference.errors && referencePoints.block) {
       await conn.query("DROP TABLE IF EXISTS pkpt_gen");
       await conn.query("DROP TABLE IF EXISTS pkpt_ref");
-      throw new ReferencePointsError(reference.errors);
+      throw new ReferencePointsError(reference.errors, issueCount);
     }
     await conn.query("DROP TABLE IF EXISTS pkpt_gen");
     final = "pkpt_ref";
