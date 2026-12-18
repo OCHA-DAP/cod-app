@@ -8,6 +8,8 @@ import { DEFAULT_DEPTH_COLUMN } from "$lib/tools/schema-fill/pipeline/index";
 import type { TargetSchema } from "$lib/tools/schema-map/pipeline/targetSchema";
 import { resolvePointLevelPlans, type LevelPlan } from "./points";
 import { layerBounds } from "$lib/db/layerView";
+import { applyReferencePoints } from "./reference";
+import { GEOMETRY_TYPE } from "$lib/db/constants";
 
 export type { TargetSchema } from "$lib/tools/schema-map/pipeline/targetSchema";
 export { DEFAULT_DEPTH_COLUMN } from "$lib/tools/schema-fill/pipeline/index";
@@ -17,6 +19,24 @@ export interface PackagePointsResult {
   bounds: [number, number, number, number] | null;
   levels: number[];
   rootLevel: number | null;
+  // Reference points only: issue rows in pkpt_issues, and supplied points skipped.
+  issueCount: number;
+  errorCount: number;
+  skippedCount: number;
+}
+
+export interface ReferencePointsOptions {
+  // A table pair loaded by loadFile, `{reference}_01` and `{reference}_attr`.
+  reference: string;
+  // Fail before writing points when the issues report has error rows.
+  block: boolean;
+}
+
+export class ReferencePointsError extends Error {
+  constructor(public readonly errors: number) {
+    super(`${errors} reference point error${errors === 1 ? "" : "s"}, see the issues download`);
+    this.name = "ReferencePointsError";
+  }
 }
 
 async function rowCount(conn: AsyncDuckDBConnection, table: string): Promise<number> {
@@ -38,6 +58,7 @@ async function distinctTupleCount(
 interface LevelOutput {
   geomTable: string;
   attrTable: string;
+  codeName: string | null;
 }
 
 // Points carry only their own level's identity; other attributes stay on polygons.
@@ -47,6 +68,7 @@ async function buildLevelOutput(
   plan: LevelPlan,
   depthColumn: string,
   schema: TargetSchema | null,
+  keepUnits: boolean,
 ): Promise<LevelOutput> {
   const dissolveTable = `pkpt_dissolved_${plan.level}`;
   const keep = new Set([...plan.groupBy, ...plan.rename.keys(), "fid", "geom"]);
@@ -99,8 +121,18 @@ async function buildLevelOutput(
     FROM ${dissolveTable}
   `);
 
+  if (keepUnits) {
+    await conn.query(`--sql
+      INSERT INTO pkpt_units
+      SELECT ${plan.level}, fid, geom, (ST_MaximumInscribedCircle(geom)).radius
+      FROM ${dissolveTable}
+    `);
+  }
+  const carriesCode =
+    plan.code !== null && (plan.rename.has(plan.code) || dissolved.has(plan.code));
+
   await conn.query(`DROP TABLE IF EXISTS ${dissolveTable}`);
-  return { geomTable, attrTable };
+  return { geomTable, attrTable, codeName: carriesCode ? plan.codeName : null };
 }
 
 export async function runPackagePoints(
@@ -109,6 +141,7 @@ export async function runPackagePoints(
   depthColumn: string = DEFAULT_DEPTH_COLUMN,
   minLevel: number | null = null,
   checkTopology = true,
+  referencePoints: ReferencePointsOptions | null = null,
 ): Promise<PackagePointsResult> {
   const attrCols = await conn.query(`DESCRIBE layer_attr`);
   const hasDepthColumn = (attrCols.toArray() as Array<{ column_name: string }>).some(
@@ -141,6 +174,12 @@ export async function runPackagePoints(
   }
   const outputs: LevelOutput[] = [];
   const written: LevelPlan[] = [];
+  await conn.query("DROP TABLE IF EXISTS pkpt_issues");
+  if (referencePoints) {
+    await conn.query(`--sql
+      CREATE OR REPLACE TABLE pkpt_units (level INTEGER, fid BIGINT, geom ${GEOMETRY_TYPE}, radius DOUBLE)
+    `);
+  }
   for (const plan of [...plans].sort((a, b) => a.level - b.level)) {
     let source = "pkpt_input";
     if (hasDepthColumn) {
@@ -157,7 +196,9 @@ export async function runPackagePoints(
         continue;
       }
     }
-    outputs.push(await buildLevelOutput(conn, source, plan, depthColumn, schema));
+    outputs.push(
+      await buildLevelOutput(conn, source, plan, depthColumn, schema, referencePoints !== null),
+    );
     written.push(plan);
     if (hasDepthColumn) await conn.query(`DROP VIEW IF EXISTS ${source}`);
   }
@@ -169,18 +210,48 @@ export async function runPackagePoints(
   const unionSql = outputs
     .map(
       ({ geomTable, attrTable }) => `--sql
-      SELECT g.geom, a.* EXCLUDE (fid) FROM ${geomTable} g JOIN ${attrTable} a USING (fid)
+      SELECT g.geom, a.* FROM ${geomTable} g JOIN ${attrTable} a USING (fid)
     `,
     )
     .join(" UNION ALL BY NAME ");
-  await conn.query(`--sql
-    CREATE OR REPLACE TABLE pkpt_combined AS
-    SELECT row_number() OVER () AS fid, * FROM (${unionSql})
-  `);
+  await conn.query(`CREATE OR REPLACE TABLE pkpt_gen AS ${unionSql}`);
   for (const { geomTable, attrTable } of outputs) {
     await conn.query(`DROP TABLE IF EXISTS ${geomTable}`);
     await conn.query(`DROP TABLE IF EXISTS ${attrTable}`);
   }
+  let final = "pkpt_gen";
+  let reference = { errors: 0, skipped: 0 };
+  let issueCount = 0;
+  if (referencePoints) {
+    const codeNames = new Set(outputs.map((o) => o.codeName).filter((c) => c !== null));
+    try {
+      reference = await applyReferencePoints(
+        conn,
+        "pkpt_gen",
+        "pkpt_units",
+        referencePoints.reference,
+        codeNames.size === 1 ? [...codeNames][0] : "",
+        depthColumn,
+        "pkpt_ref",
+        "pkpt_issues",
+      );
+    } finally {
+      await conn.query("DROP TABLE IF EXISTS pkpt_units");
+    }
+    issueCount = await rowCount(conn, "pkpt_issues");
+    if (reference.errors && referencePoints.block) {
+      await conn.query("DROP TABLE IF EXISTS pkpt_gen");
+      await conn.query("DROP TABLE IF EXISTS pkpt_ref");
+      throw new ReferencePointsError(reference.errors);
+    }
+    await conn.query("DROP TABLE IF EXISTS pkpt_gen");
+    final = "pkpt_ref";
+  }
+  await conn.query(`--sql
+    CREATE OR REPLACE TABLE pkpt_combined AS
+    SELECT row_number() OVER () AS fid, * EXCLUDE (fid) FROM ${final}
+  `);
+  await conn.query(`DROP TABLE IF EXISTS ${final}`);
 
   await conn.query(`CREATE OR REPLACE TABLE pkpt_geom AS SELECT fid, geom FROM pkpt_combined`);
   await conn.query(
@@ -198,5 +269,8 @@ export async function runPackagePoints(
     bounds,
     levels: written.map((p) => p.level),
     rootLevel: written.find((p) => p.isRoot)?.level ?? null,
+    issueCount,
+    errorCount: reference.errors,
+    skippedCount: reference.skipped,
   };
 }

@@ -42,6 +42,28 @@ topo-tools' `package-points`.
    via `UNION ALL BY NAME`. The output schema is fixed (geometry, identity
    columns, depth), since any other attribute stays on the polygons and
    joins back by code and depth.
+5. **Reference points** (`pipeline/reference.ts`, only with a reference
+   layer): `buildLevelOutput` also keeps each unit's polygon and
+   inscribed-circle radius in `pkpt_units`, and the combined points keep
+   their per-level `fid` until this step. `linkReference` unpivots the
+   supplied text columns and the points' code columns, joins them on
+   value, and takes per level the supplied column matching the most units.
+   The level column is the integer column agreeing with those matches,
+   counted only at levels some column matched, so a level whose codes all
+   come from another version gives `unknown-code` rows rather than an
+   error. Matching by value keeps HDX's `admin_level`, Ukraine's `level`
+   and any other naming working without a setting. Two links follow from
+   structure once values run out. Admin 0 is the usual level with one
+   unit, and its `adm0_srcid` holds the GAUL code while a producer's point
+   carries its own country code (`UA`), so a lone unmatched point there
+   takes the lone unit. A code shared by two units (a source code split
+   across parents, Sevastopol in Ukraine) takes the one unit covering the
+   point. A supplied point on its unit's centroid, or on the generated
+   point, is treated as tool-placed and left out, since about half the
+   points in a surveyed release were exact centroids. The output is the
+   generated points with each usable supplied geometry swapped in and a
+   `placement` column, and the issues report stays in `pkpt_issues` for
+   its download.
 
 ## Why `ST_MaximumInscribedCircle`, not the centroid
 

@@ -5,13 +5,14 @@
   import { loadFile } from "$lib/db/loader";
   import { tableToGeoJSON } from "$lib/db/geojson";
   import { layerBounds } from "$lib/db/layerView";
-  import { runPackagePoints, type TargetSchema } from "./pipeline/index";
+  import { runPackagePoints, ReferencePointsError, type TargetSchema } from "./pipeline/index";
   import { onMount, untrack } from "svelte";
   import DownloadMenu from "$lib/components/DownloadMenu.svelte";
   import PrivacyNote from "$lib/components/PrivacyNote.svelte";
   import InputStep from "$lib/components/InputStep.svelte";
   import DropZone from "$lib/components/DropZone.svelte";
   import MapView from "$lib/components/MapView.svelte";
+  import AdvancedOptions from "$lib/components/AdvancedOptions.svelte";
 
   let files = $state<File[]>([]);
   let loading = $state(false);
@@ -32,6 +33,11 @@
   let resultBounds = $state<[number, number, number, number] | null>(null);
   let levels = $state<number[]>([]);
   let rootLevel = $state<number | null>(null);
+  let referenceFiles = $state<File[]>([]);
+  let writeDespiteErrors = $state(false);
+  let issueCount = $state(0);
+  let errorCount = $state(0);
+  let skippedCount = $state(0);
 
   let clearMap: (() => void) | undefined;
 
@@ -48,6 +54,20 @@
     });
   });
 
+  $effect(() => {
+    const _r = referenceFiles;
+    const _w = writeDespiteErrors;
+    untrack(() => {
+      if ((ran || issueCount > 0) && !running) handleRun();
+    });
+  });
+
+  function resetIssues(): void {
+    issueCount = 0;
+    errorCount = 0;
+    skippedCount = 0;
+  }
+
   function resetRun(): void {
     ran = false;
     error = null;
@@ -55,6 +75,7 @@
     resultBounds = null;
     levels = [];
     rootLevel = null;
+    resetIssues();
   }
 
   async function handleLoad(): Promise<void> {
@@ -87,18 +108,33 @@
     resultBounds = null;
     levels = [];
     rootLevel = null;
+    resetIssues();
 
     const schema: TargetSchema | null =
       nameField.trim() === "" && codeField.trim() === "" ? null : { nameField, codeField };
     try {
-      const result = await withDb((_db, conn) => runPackagePoints(conn, schema));
+      const result = await withDb(async (db, conn) => {
+        if (referenceFiles.length === 0) return runPackagePoints(conn, schema);
+        await loadFile(db, conn, referenceFiles, { prefix: "refpt_" });
+        return runPackagePoints(conn, schema, undefined, null, true, {
+          reference: "refpt_layer",
+          block: !writeDespiteErrors,
+        });
+      });
       resultGeoJSON = result.resultGeoJSON;
       resultBounds = result.bounds;
       levels = result.levels;
       rootLevel = result.rootLevel;
+      issueCount = result.issueCount;
+      errorCount = result.errorCount;
+      skippedCount = result.skippedCount;
       ran = true;
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
+      if (e instanceof ReferencePointsError) {
+        errorCount = e.errors;
+        issueCount = e.errors;
+      }
     } finally {
       running = false;
     }
@@ -163,10 +199,41 @@
           {running ? "Packaging…" : "Run"}
         </button>
       </section>
+
+      <AdvancedOptions>
+        <div>
+          <h3>Reference points</h3>
+          <DropZone
+            bind:files={referenceFiles}
+            urlParam="reference"
+            disabled={running}
+            helpText="Hand-placed label points with each unit's code and an admin level column. Each one replaces its unit's generated point."
+          />
+        </div>
+        <label class="check-field">
+          <input type="checkbox" bind:checked={writeDespiteErrors} disabled={running} />
+          <span>Write the points even when reference points have errors</span>
+        </label>
+      </AdvancedOptions>
     {/if}
 
     {#if error}
       <div class="error-panel">{error}</div>
+    {/if}
+
+    {#if issueCount > 0}
+      <section class="step">
+        <p class={errorCount > 0 ? "warn-line" : "summary-line"}>
+          {issueCount} reference point issue{issueCount === 1 ? "" : "s"}{errorCount > 0
+            ? `, ${errorCount} of them error${errorCount === 1 ? "" : "s"}`
+            : ""}.
+        </p>
+        <DownloadMenu
+          primaryLabel="Download issues"
+          filenameStem={fileStem(files[0])}
+          exportSource="package_points_issues"
+        />
+      </section>
     {/if}
 
     {#if ran}
@@ -177,6 +244,12 @@
             ? ` (level ${rootLevel} auto-detected as a whole-table root)`
             : ""}.
         </p>
+        {#if skippedCount > 0}
+          <p class="summary-line">
+            {skippedCount} reference point{skippedCount === 1 ? " is" : "s are"} at a level this run
+            doesn't package and {skippedCount === 1 ? "was" : "were"} skipped.
+          </p>
+        {/if}
       </section>
 
       <section class="step">
@@ -324,6 +397,21 @@
     color: var(--cd-grey--800);
     line-height: 1.4;
     margin: 0;
+  }
+
+  .warn-line {
+    font-size: 0.8rem;
+    color: var(--cd-orange--800);
+    line-height: 1.4;
+    margin: 0;
+  }
+
+  .check-field {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    color: var(--cd-grey--800);
   }
 
   .map-container {

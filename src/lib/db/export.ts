@@ -30,6 +30,7 @@ export type ExportSource =
   | "package_polygons_level_6"
   | "package_polygons_level_7"
   | "package_points"
+  | "package_points_issues"
   | "package_lines"
   | "code_create"
   | "code_create_issues"
@@ -340,6 +341,12 @@ const SOURCES: Record<ExportSource, SourceConfig> = {
     table: "pkpt_geom",
     attrTable: "pkpt_attr",
     suffix: "_pp_points",
+    kind: "spatial",
+  },
+  package_points_issues: {
+    table: "pkpt_issues",
+    attrTable: null,
+    suffix: "_pp_points_issues",
     kind: "spatial",
   },
   package_lines: { table: "pl_geom", attrTable: "pl_attr", suffix: "_pp_lines", kind: "spatial" },
