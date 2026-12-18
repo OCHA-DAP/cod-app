@@ -194,7 +194,9 @@ async function buildResultsAttrTable(conn: AsyncDuckDBConnection): Promise<void>
     CREATE OR REPLACE TABLE ge_results_attr AS
     SELECT fa.*, ga.overlay_fid AS group_id${overlaySelect}
     FROM input_layer_attr fa
-    LEFT JOIN ge_assignment ga ON ga.input_fid = fa.fid
+    -- Restored polygons keep only their own columns, as in topo-tools' restore_dropped.
+    LEFT JOIN ge_assignment ga
+      ON ga.input_fid = fa.fid AND fa.fid NOT IN (SELECT fid FROM ge_restored)
     LEFT JOIN overlay_layer_attr ca ON ca.fid = ga.overlay_fid
     WHERE ga.input_fid IS NOT NULL OR fa.fid IN (SELECT fid FROM ge_restored)
   `);

@@ -328,6 +328,7 @@ for (const mode of ["one", "many"] as const) {
       SELECT ST_Equals(geometry, ST_GeomFromText('${INPUT[3][1]}')) FROM '_export.parquet' WHERE id = 4
     `);
     expect(kept).toBe(true);
+    expect(await scalar("SELECT group_id FROM ge_results_attr WHERE id = 4")).toBeNull();
   });
 }
 
