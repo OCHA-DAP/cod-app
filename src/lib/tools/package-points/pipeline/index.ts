@@ -140,6 +140,7 @@ export async function runPackagePoints(
     throw new Error("no admin hierarchy level detected");
   }
   const outputs: LevelOutput[] = [];
+  const written: LevelPlan[] = [];
   for (const plan of [...plans].sort((a, b) => a.level - b.level)) {
     let source = "pkpt_input";
     if (hasDepthColumn) {
@@ -150,13 +151,20 @@ export async function runPackagePoints(
           SELECT fid FROM pkpt_depth WHERE depth IS NULL OR depth >= ${plan.level}
         )
       `);
+      if ((await rowCount(conn, source)) === 0) {
+        console.info(`level ${plan.level} has no units of its own, writing no points`);
+        await conn.query(`DROP VIEW IF EXISTS ${source}`);
+        continue;
+      }
     }
     outputs.push(await buildLevelOutput(conn, source, plan, depthColumn, schema));
+    written.push(plan);
     if (hasDepthColumn) await conn.query(`DROP VIEW IF EXISTS ${source}`);
   }
   await conn.query(`DROP TABLE IF EXISTS pkpt_input`);
   await conn.query("DROP VIEW IF EXISTS pkpt_layer_attr");
   await conn.query("DROP TABLE IF EXISTS pkpt_depth");
+  if (outputs.length === 0) throw new Error("no units at or above any selected level");
 
   const unionSql = outputs
     .map(
@@ -188,7 +196,7 @@ export async function runPackagePoints(
   return {
     resultGeoJSON,
     bounds,
-    levels: plans.map((p) => p.level).sort((a, b) => a - b),
-    rootLevel: plans.find((p) => p.isRoot)?.level ?? null,
+    levels: written.map((p) => p.level),
+    rootLevel: written.find((p) => p.isRoot)?.level ?? null,
   };
 }

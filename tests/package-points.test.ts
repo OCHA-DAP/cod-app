@@ -134,6 +134,27 @@ test("a filled-down unit gets no finer point", async () => {
   ]);
 });
 
+const FILLED = `SELECT adm1_pcode, adm2_pcode, adm1_pcode AS adm1_name, adm2_pcode AS adm2_name,
+    1 AS level, geom FROM (${BASE})`;
+const NAMED = { nameField: "adm{n}_name", codeField: "adm{n}_pcode" };
+
+test("a level of only filled-down units gets no points", async () => {
+  await layer(FILLED);
+  const { levels } = await runPackagePoints(conn, NAMED);
+  expect(levels).toEqual([1]);
+  expect(await out("pcode, level::INT AS level", "ORDER BY pcode")).toEqual([
+    { pcode: "P1", level: 1 },
+    { pcode: "P2", level: 1 },
+  ]);
+});
+
+test("every selected level filled down raises", async () => {
+  await layer(FILLED);
+  await expect(runPackagePoints(conn, NAMED, undefined, 2)).rejects.toThrow(
+    "no units at or above any selected level",
+  );
+});
+
 test.each([true, false])(
   "a bare constant-root code lands under code (names %s)",
   async (withNames) => {
