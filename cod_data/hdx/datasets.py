@@ -14,7 +14,7 @@ from tenacity import (
     wait_exponential,
 )
 
-UPDATED_BY_SCRIPT = "cod-app: global COD-AB build"
+UPDATED_BY_SCRIPT = "HDX Scraper: COD-AB Global"
 STATIC = Path(__file__).with_name("hdx_dataset_static.yaml")
 HDX = "https://data.humdata.org/dataset"
 retrying = retry(

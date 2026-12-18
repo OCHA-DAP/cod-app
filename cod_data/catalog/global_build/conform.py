@@ -1,6 +1,6 @@
 """Map one source's layers for an iso3 to the staging schema: one row per deepest-level unit."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 
@@ -16,6 +16,7 @@ from cod_data.catalog.global_build.config import (
     MIN_AREA,
     PARENT,
     PRIMARY_NAME1,
+    RELEASES,
     REMAINDER,
     RENAME,
     SHIFT,
@@ -153,9 +154,38 @@ def _columns(path: str) -> frozenset[str]:
         con.close()
 
 
+def release_file(source: str, n: int, iso3: str) -> Path | None:
+    """iso3's RELEASES level-n file for its ocha pick, down to the release's deepest full level."""
+    if source != "ocha" or iso3 not in RELEASES or not 1 <= n <= RELEASES[iso3][1]:
+        return None
+    file = RELEASES[iso3][0] / f"{iso3.lower()}_admin{n}.parquet"
+    if not file.exists():
+        raise FileNotFoundError(f"RELEASES {iso3}: {file} is missing")
+    return file
+
+
+def columns(source: str, iso3: str) -> Columns:
+    """The source's columns, with the government codes and unit types of a RELEASES location."""
+    if source == "ocha" and iso3 in RELEASES:
+        langs = (*RELEASES[iso3][2], "NULL", "NULL", "NULL", "NULL")[:4]
+        return replace(
+            COLUMNS[source], srcid="adm{n}_srcid", type="adm{n}_type", langs=langs
+        )
+    return COLUMNS[source]
+
+
 def layer(source: str, n: int, iso3: str) -> str:
-    """SQL of the source's raw level-n layer: per location for PER_LOCATION sources, the
-    others' for every location."""
+    """SQL of the source's raw level-n layer: per location for PER_LOCATION sources and
+    RELEASES, the others' for every location."""
+    if file := release_file(source, n, iso3):
+        blank = ", ".join(
+            f"NULL::VARCHAR AS adm{k}_name{a}" for k in range(n + 1) for a in (2, 3)
+        )
+        if f"adm{n}_type" not in _columns(str(file)):
+            blank += f", NULL::VARCHAR AS adm{n}_type"
+        return f"(SELECT '{iso3}' AS iso3, *, {blank}, NULL::VARCHAR AS src_name FROM read_parquet('{file}'))"
+    if source == "ocha" and iso3 in RELEASES:
+        return f"(SELECT *, NULL::VARCHAR AS adm{n}_srcid, NULL::VARCHAR AS adm{n}_type FROM read_parquet('{raw_path(f'ocha_adm{n}')}') WHERE false)"
     if source in PER_LOCATION:
         from cod_data.catalog.explorer.gov import level_file
 
@@ -204,7 +234,7 @@ def _remainder(iso3: str, source: str, n: int) -> str:
 
 def units(source: str, n: int, iso3: str) -> str:
     """SQL of the source's level-n rows for iso3 in the unit schema, filler rows dropped."""
-    c = COLUMNS[source]
+    c = columns(source, iso3)
     src = next(s for s in BOUNDARY_SOURCES if s.name == source)
     rows = f"{layer(source, n, iso3)} WHERE {c.iso3} = '{iso3}'"
     junk = real_unit(src, n)
@@ -385,7 +415,12 @@ def cod_ab(con: duckdb.DuckDBPyConnection, source: str | None, iso3: str) -> boo
     """Whether the source is a current COD-AB, which keeps its own levels and takes its
     geometry from the cod-ab catalog."""
     # The cod-ab catalog doesn't extend levels with units copied down or dropped.
-    if source != "ocha" or (iso3, source) in REMAINDER or (iso3, source) in DROP:
+    if (
+        source != "ocha"
+        or iso3 in RELEASES
+        or (iso3, source) in REMAINDER
+        or (iso3, source) in DROP
+    ):
         return False
     legacy = con.execute(
         f"SELECT bool_or(src_name IS NOT NULL) FROM {layer('ocha', 1, iso3)} WHERE iso3 = ?",

@@ -4,6 +4,7 @@ Run from the repo root: uv run -m cod_data.catalog.global_build.build --adm0 gau
 """
 
 import argparse
+import csv
 import hashlib
 import shutil
 import sys
@@ -55,6 +56,7 @@ from cod_data.catalog.global_build.config import (
     PARTS,
     PROD_THREADS,
     RELEASE_FILE,
+    RELEASES,
     SEED,
     THREADS,
     VALID_FROM_FILE,
@@ -68,9 +70,11 @@ from cod_data.catalog.global_build.conform import (
     build_depth,
     cod_ab,
     cod_ab_path,
+    columns,
     every_layer,
     extended_depth,
     location_files,
+    release_file,
     shifted,
     stage_sql,
     top,
@@ -807,6 +811,10 @@ def valid_from(source: str | None, iso3: str) -> str:
     """The location's source date from the explorer's source_metadata; empty when unknown or ADM0 fill."""
     if not source:
         return ""
+    if source == "ocha" and iso3 in RELEASES:
+        meta = RELEASES[iso3][0] / f"{iso3.lower()}_metadata.csv"
+        with meta.open(encoding="utf-8-sig", newline="") as f:
+            return next(csv.DictReader(f))["date_source"]
     con = connect()
     rows = con.execute(
         f"SELECT valid_from FROM '{path_of('source_metadata')}' WHERE source = ? AND iso3 = ?",
@@ -860,8 +868,13 @@ def fingerprint(
     if source:
         # What the build reads of the pick, not its name, so a renamed source keeps its builds.
         entry = next(s for s in BOUNDARY_SOURCES if s.name == source)
-        parts.append(f"columns {COLUMNS[source]!r} {replace(entry, name='')!r}")
+        parts.append(f"columns {columns(source, iso3)!r} {replace(entry, name='')!r}")
         parts += [f"adm{n} {rows[(source, n)].get(iso3)}" for n in entry.levels]
+        parts += [
+            f"release adm{n} {file_hash(f)}"
+            for n in entry.levels
+            if (f := release_file(source, n, iso3))
+        ]
     if levels := LEGACY_SRCID.get(iso3):
         parts += [
             f"legacy adm{k} {rows.get(('ocha', legacy_level(iso3, k)), {}).get(iso3)}"
