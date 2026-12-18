@@ -46,6 +46,7 @@
   let issuesGeoJSON = $state<string | null>(null);
   let invalidEdgeCount = $state(0);
   let skipClean = $state(false);
+  let restore = $state(false);
   const gapCount = $derived(issues.filter((i) => i.kind === "gap").length);
 
   // Optional code-join override (docs/adr/0045): defaults to "(none)" so the
@@ -138,6 +139,7 @@
         { overlayMatchColumn: overlayMatchColumn ?? undefined, inputMatchColumn: inputMatchColumn ?? undefined },
         carryOverlayColumns,
         !skipClean,
+        restore,
       ));
 
       resultGeoJSON = result.mosaicGeoJSON;
@@ -185,6 +187,7 @@
   }
 
   const clipEmptyCount = $derived(issues.filter((i) => i.kind === "clip-empty").length);
+  const restoredCount = $derived(issues.filter((i) => i.kind === "restored").length);
   const microCount = $derived(
     issues.filter((i) => i.kind === "micro-polygon" || i.kind === "sliver-gap").length,
   );
@@ -261,6 +264,10 @@
         <input type="checkbox" bind:checked={skipClean} disabled={running} />
         <span>Skip the final clean, for very large layers (seams are listed as issues)</span>
       </label>
+      <label class="check-field">
+        <input type="checkbox" bind:checked={restore} disabled={running} />
+        <span>Keep dropped polygons that no overlay polygon touches, such as small islands, as they are</span>
+      </label>
     </AdvancedOptions>
 
     {#if running || errorStage > 0}
@@ -292,6 +299,12 @@
           <p class="warn-line">
             {clipEmptyCount} input polygon{clipEmptyCount === 1 ? " falls" : "s fall"} outside it and
             {clipEmptyCount === 1 ? "was" : "were"} clipped away, see the issues download.
+          </p>
+        {/if}
+        {#if restoredCount > 0}
+          <p class="info-line">
+            {restoredCount} input polygon{restoredCount === 1 ? " touches" : "s touch"} no overlay polygon and
+            {restoredCount === 1 ? "was" : "were"} kept as {restoredCount === 1 ? "it was" : "they were"}.
           </p>
         {/if}
         {#if microCount + detachedMerged + detachedKept > 0}

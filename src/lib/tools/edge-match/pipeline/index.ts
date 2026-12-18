@@ -2,6 +2,7 @@ import type { AsyncDuckDB, AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
 import { checkNoOverlaps, mergeMicroPolygons } from "$lib/db/coverage";
 import { coverageCleanRows } from "$lib/db/coverageClean";
 import { uncoveredOverlayIssuesSql } from "$lib/db/issues";
+import { restoreDropped, restoredIssuesSql } from "$lib/db/restoreDropped";
 import { invalidEdgeIssues } from "$lib/db/invalidEdges";
 import { queryToGeoJSON, tableToGeoJSON } from "$lib/db/geojson";
 import { detectColumns, type ColumnGuess } from "$lib/db/columns";
@@ -12,6 +13,7 @@ import {
 } from "$lib/db/codeJoin";
 import { setCentroidLat } from "$lib/db/units";
 import { CLIP_EMPTY_REASON } from "$lib/db/assignOne";
+import { GEOMETRY_TYPE } from "$lib/db/constants";
 import { dropInternalTables } from "$lib/tools/edge-extend/pipeline/index";
 import { loadLayers } from "./load";
 import { computeAssignment, type MatchMode } from "./assign";
@@ -63,6 +65,7 @@ export interface EdgeMatchResult {
   gapCount: number;
   invalidEdgeCount: number;
   clipEmptyCount: number;
+  restoredCount: number;
   detachedMergedCount: number;
   detachedKeptCount: number;
   // Assign-one only: the winner overlay feature's label.
@@ -91,6 +94,7 @@ async function buildIssuesTable(conn: AsyncDuckDBConnection): Promise<{
            NULL::DOUBLE AS thinness_ratio, NULL::BOOLEAN AS fixed, geom
     FROM ge_unassigned
     WHERE fid NOT IN (SELECT input_fid FROM ge_assignment)
+      AND fid NOT IN (SELECT fid FROM ge_restored)
     UNION ALL
     SELECT 'dropped_group-' || unit_a AS key, 'dropped_group' AS kind,
            unit_a, NULL, overlay_fid AS overlay_fid, reason, NULL, NULL, NULL, NULL, geom
@@ -114,6 +118,9 @@ async function buildIssuesTable(conn: AsyncDuckDBConnection): Promise<{
     SELECT 'clip-empty-' || unit_a AS key, 'clip-empty' AS kind,
            unit_a, NULL, overlay_fid, '${CLIP_EMPTY_REASON}' AS reason, NULL, NULL, NULL, NULL, geom
     FROM ge_clip_empty
+    UNION ALL
+    SELECT key, kind, unit_a, NULL, overlay_fid, reason, NULL, NULL, NULL, FALSE, geom
+    FROM (${restoredIssuesSql("ge_restored")})
     UNION ALL
     SELECT key, kind, unit_a, unit_b, overlay_fid, reason, area_m2, max_width_m,
            thinness_ratio, fixed, geom
@@ -187,8 +194,9 @@ async function buildResultsAttrTable(conn: AsyncDuckDBConnection): Promise<void>
     CREATE OR REPLACE TABLE ge_results_attr AS
     SELECT fa.*, ga.overlay_fid AS group_id${overlaySelect}
     FROM input_layer_attr fa
-    JOIN ge_assignment ga ON ga.input_fid = fa.fid
+    LEFT JOIN ge_assignment ga ON ga.input_fid = fa.fid
     LEFT JOIN overlay_layer_attr ca ON ca.fid = ga.overlay_fid
+    WHERE ga.input_fid IS NOT NULL OR fa.fid IN (SELECT fid FROM ge_restored)
   `);
 }
 
@@ -202,6 +210,7 @@ export async function runEdgeMatch(
   passthrough = false,
   mode: MatchMode = "one",
   clean = true,
+  restore = false,
 ): Promise<EdgeMatchResult> {
   onProgress({ phase: "loading" });
   await loadLayers(db, conn, inputFiles, overlayFiles);
@@ -248,6 +257,25 @@ export async function runEdgeMatch(
   );
   onProgress({ phase: "clipping" });
   await clipGroups(conn);
+  await conn.query(`CREATE OR REPLACE TABLE ge_restored (fid BIGINT, geom ${GEOMETRY_TYPE})`);
+  let restoredCount = 0;
+  if (restore) {
+    const unassigned = passthrough ? "" : " UNION SELECT fid FROM ge_unassigned";
+    restoredCount = await restoreDropped(
+      conn,
+      "ge_results",
+      "input_layer_01",
+      "overlay_layer_01",
+      `SELECT unit_a FROM ge_clip_empty${unassigned}`,
+      "ge_restored",
+    );
+    await conn.query("DELETE FROM ge_clip_empty WHERE unit_a IN (SELECT fid FROM ge_restored)");
+  }
+  const restoredUnassigned = (
+    await conn.query(
+      "SELECT COUNT(*) AS n FROM ge_restored WHERE fid IN (SELECT fid FROM ge_unassigned)",
+    )
+  ).toArray()[0] as { n: bigint | number };
   // The orphan group is kept unclipped, overlapping neighbours by design.
   const coverageWhere = `fid NOT IN (SELECT input_fid FROM ge_assignment WHERE overlay_fid = ${PASSTHROUGH_OVERLAY_FID})`;
   await conn.query("DROP TABLE IF EXISTS ge_micro");
@@ -298,6 +326,7 @@ export async function runEdgeMatch(
     await conn.query("DROP TABLE IF EXISTS overlay_layer_01");
     await conn.query("DROP TABLE IF EXISTS overlay_layer_attr");
     await conn.query("DROP TABLE IF EXISTS ge_assignment");
+    await conn.query("DROP TABLE IF EXISTS ge_restored");
     hasAttrTable = true;
   } catch (e) {
     console.warn("Attribute join/scratch cleanup failed, falling back to geometry-only export:", e);
@@ -311,7 +340,7 @@ export async function runEdgeMatch(
     geojson,
     bounds,
     groupResults,
-    unassignedCount: assignment.unassignedCount,
+    unassignedCount: assignment.unassignedCount - Number(restoredUnassigned.n),
     droppedCount,
     passthroughCount,
     codeMismatchCount: assignment.codeMismatchCount,
@@ -320,6 +349,7 @@ export async function runEdgeMatch(
     gapCount,
     invalidEdgeCount,
     clipEmptyCount,
+    restoredCount,
     detachedMergedCount,
     detachedKeptCount,
     assignedOverlayLabel,

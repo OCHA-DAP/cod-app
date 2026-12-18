@@ -42,7 +42,13 @@ type Issue = { kind: string; unit_a: number; overlay_fid: number | null; reason:
 async function match(
   inputs: Promise<File>[] | Promise<File>,
   overlays: Promise<File> = synthetic(OVERLAY, "overlay.parquet"),
-  opts: { mode?: MatchMode; columns?: MatchColumnOptions; passthrough?: boolean; clean?: boolean } = {},
+  opts: {
+    mode?: MatchMode;
+    columns?: MatchColumnOptions;
+    passthrough?: boolean;
+    clean?: boolean;
+    restore?: boolean;
+  } = {},
 ) {
   const { db: instance } = db();
   const inputFiles = await Promise.all(Array.isArray(inputs) ? inputs : [inputs]);
@@ -56,6 +62,7 @@ async function match(
     opts.passthrough ?? false,
     opts.mode ?? "auto",
     opts.clean ?? true,
+    opts.restore ?? false,
   );
   const issues = (
     await rows<Issue>("SELECT kind, unit_a, overlay_fid, reason FROM ge_issues ORDER BY unit_a")
@@ -307,6 +314,32 @@ test("clip retries a noding failure on the grid and keeps the overlay exact", as
     )
   `);
   expect(overlayVertices).toBeGreaterThan(0);
+});
+
+for (const mode of ["one", "many"] as const) {
+  test(`restore keeps a unit outside every overlay (${mode})`, async () => {
+    const { issues, ids, restoredCount } = await match(inputs(), undefined, { mode, restore: true });
+    const kinds = issues.map((i) => [i.unit_a, i.kind]);
+    expect(kinds).toContainEqual([4, "restored"]);
+    if (mode === "one") expect(kinds).toContainEqual([3, "clip-empty"]);
+    expect(ids).toContain(4);
+    expect(restoredCount).toBe(1);
+    const kept = await scalar(`--sql
+      SELECT ST_Equals(geometry, ST_GeomFromText('${INPUT[3][1]}')) FROM '_export.parquet' WHERE id = 4
+    `);
+    expect(kept).toBe(true);
+  });
+}
+
+test("without restore the unit outside every overlay is left out", async () => {
+  const { ids, issues } = await match(inputs(), undefined, { mode: "many" });
+  expect(ids).not.toContain(4);
+  expect(issues.map((i) => [i.unit_a, i.kind])).toContainEqual([4, "unassigned"]);
+});
+
+test("restore keeps a file of only islands", async () => {
+  const { ids } = await match(inputs(INPUT.slice(3)), undefined, { restore: true });
+  expect(ids).toEqual([4]);
 });
 
 // topo-tools #271 (--fill) waits on a port of py's --merge gap fill.

@@ -49,7 +49,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention, and
 - `edge-mosaic` MUST produce a combined issues report, only when it has at
   least one row, listing every input polygon that never reached the output,
   identified by its own fid (kind `unassigned` when no overlay polygon won,
-  `clip-empty` when its clip came out empty), every merged or kept
+  `clip-empty` when its clip came out empty), every restored input polygon
+  (`restored`), every merged or kept
   clip-detached piece (`detached-part`), every merged or dropped
   micro-polygon (`micro-polygon`), every merged sliver gap (`sliver-gap`),
   every `invalid-edge` pair, every piece of
@@ -80,3 +81,10 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention, and
   name already exists on the input layer MUST raise.
 - `edge-mosaic` MUST offer an option to skip the final clean, off by
   default.
+- `edge-mosaic` MUST offer an option to restore dropped polygons, off by
+  default. With it, an input polygon dropped as `clip-empty` or left
+  `unassigned` MUST be kept with its own geometry when it intersects no
+  overlay polygon at all, and MUST be reported as a `restored` issue row
+  instead. One that intersects any overlay polygon MUST stay dropped with
+  its `clip-empty` or `unassigned` row. Restored rows MUST go through the
+  clean like the rest.

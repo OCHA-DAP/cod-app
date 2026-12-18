@@ -14,6 +14,8 @@ import type { MatchColumnOptions } from "$lib/db/codeJoin";
 import { buildMosaicIssues, type MosaicIssueRow } from "./issues";
 import { loadLayers } from "./load";
 import { layerBounds } from "$lib/db/layerView";
+import { restoreDropped } from "$lib/db/restoreDropped";
+import { GEOMETRY_TYPE } from "$lib/db/constants";
 
 export type { MosaicIssueRow } from "./issues";
 
@@ -60,6 +62,7 @@ export async function runMosaic(
   matchColumns: MatchColumnOptions = {},
   carryColumns: string[] = [],
   clean = true,
+  restore = false,
 ): Promise<MosaicResult> {
   onProgress(1, "Loading input");
   await loadLayers(db, conn, inputFiles, overlayFiles, originalFiles);
@@ -132,6 +135,17 @@ export async function runMosaic(
     detached = await mergeClipDetached(conn, assign.overlayFid, originalTable);
   } catch (e) {
     throw new PipelineError(e instanceof Error ? e.message : String(e), 3);
+  }
+  await conn.query(`CREATE OR REPLACE TABLE cl_restored (fid BIGINT, geom ${GEOMETRY_TYPE})`);
+  if (restore) {
+    await restoreDropped(
+      conn,
+      "cl_clip",
+      "input_layer_01",
+      "overlay_layer_01",
+      "SELECT fid FROM input_layer_01 WHERE fid NOT IN (SELECT fid FROM cl_clip)",
+      "cl_restored",
+    );
   }
 
   onProgress(4, clean ? "Closing seams" : "Checking edges");
