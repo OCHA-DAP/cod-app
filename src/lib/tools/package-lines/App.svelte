@@ -12,6 +12,7 @@
   import InputStep from "$lib/components/InputStep.svelte";
   import DropZone from "$lib/components/DropZone.svelte";
   import MapView from "$lib/components/MapView.svelte";
+  import AdvancedOptions from "$lib/components/AdvancedOptions.svelte";
 
   let files = $state<File[]>([]);
   let loading = $state(false);
@@ -31,6 +32,8 @@
   let resultGeoJSON = $state<string | null>(null);
   let resultBounds = $state<[number, number, number, number] | null>(null);
   let levels = $state<number[]>([]);
+  let warnings = $state<string[]>([]);
+  let referenceFiles = $state<File[]>([]);
 
   let clearMap: (() => void) | undefined;
 
@@ -47,12 +50,20 @@
     });
   });
 
+  $effect(() => {
+    const _r = referenceFiles;
+    untrack(() => {
+      if (ran && !running) handleRun();
+    });
+  });
+
   function resetRun(): void {
     ran = false;
     error = null;
     resultGeoJSON = null;
     resultBounds = null;
     levels = [];
+    warnings = [];
   }
 
   async function handleLoad(): Promise<void> {
@@ -84,14 +95,20 @@
     resultGeoJSON = null;
     resultBounds = null;
     levels = [];
+    warnings = [];
 
     const schema: TargetSchema | null =
       nameField.trim() === "" && codeField.trim() === "" ? null : { nameField, codeField };
     try {
-      const result = await withDb((_db, conn) => runPackageLines(conn, schema));
+      const result = await withDb(async (db, conn) => {
+        const reference = referenceFiles.length > 0 ? "ref_layer" : null;
+        if (reference) await loadFile(db, conn, referenceFiles, { prefix: "ref_" });
+        return runPackageLines(conn, schema, undefined, null, true, reference);
+      });
       resultGeoJSON = result.resultGeoJSON;
       resultBounds = result.bounds;
       levels = result.levels;
+      warnings = result.warnings;
       ran = true;
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
@@ -159,6 +176,18 @@
           {running ? "Packaging…" : "Run"}
         </button>
       </section>
+
+      <AdvancedOptions>
+        <div>
+          <h3>Reference lines</h3>
+          <DropZone
+            bind:files={referenceFiles}
+            urlParam="reference"
+            disabled={running}
+            helpText="Lines built from the same polygons, such as a COD-AB admin lines layer. The outline is cut where its lines change, and each piece takes its neighbour and line type."
+          />
+        </div>
+      </AdvancedOptions>
     {/if}
 
     {#if error}
@@ -171,6 +200,9 @@
         <p class="summary-line">
           Level{levels.length === 1 ? "" : "s"} {levels.join(", ")}.
         </p>
+        {#each warnings as w (w)}
+          <p class="warn-line">{w}</p>
+        {/each}
       </section>
 
       <section class="step">
@@ -316,6 +348,13 @@
   .summary-line {
     font-size: 0.8rem;
     color: var(--cd-grey--800);
+    line-height: 1.4;
+    margin: 0;
+  }
+
+  .warn-line {
+    font-size: 0.8rem;
+    color: var(--cd-orange--800);
     line-height: 1.4;
     margin: 0;
   }

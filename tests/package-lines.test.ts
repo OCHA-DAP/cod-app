@@ -3,7 +3,7 @@ import { runPackageLines } from "$lib/tools/package-lines/pipeline";
 import { nodedLines, orientLeft, snapEnds } from "$lib/tools/package-lines/pipeline/boundaries";
 import { genericNamesByFamily } from "$lib/tools/schema-map/pipeline/identityNames";
 import mmrSeamUrl from "./fixtures/mmr_seam.parquet?url";
-import { layer, loadFixture, ready, rows, run } from "./helpers";
+import { layer, loadFixture, ready, rows, run, scalar } from "./helpers";
 
 // Ports topo-tools' tests/test_package_lines.py.
 
@@ -24,12 +24,15 @@ const literal = (v: string | number | null) =>
   v === null ? "NULL" : typeof v === "number" ? String(v) : `'${v}'`;
 
 // One row per object; the wkt key becomes geom.
-async function synthetic(units: Row[]): Promise<void> {
+async function synthetic(units: Row[], prefix = ""): Promise<void> {
   const cols = Object.keys(units[0]).filter((k) => k !== "wkt");
   const body = units.map((u) => `(${[...cols, "wkt"].map((c) => literal(u[c])).join(", ")})`);
   const typed = cols.map((c) => `"${c}"`).join(", ");
-  await layer(`SELECT ${typed}${cols.length ? ", " : ""}ST_GeomFromText(wkt) AS geom
-    FROM (VALUES ${body.join(", ")}) AS v(${[...typed.split(", ").filter(Boolean), "wkt"].join(", ")})`);
+  await layer(
+    `SELECT ${typed}${cols.length ? ", " : ""}ST_GeomFromText(wkt) AS geom
+    FROM (VALUES ${body.join(", ")}) AS v(${[...typed.split(", ").filter(Boolean), "wkt"].join(", ")})`,
+    prefix,
+  );
 }
 
 const output = () =>
@@ -607,4 +610,227 @@ test("orientLeft outvotes a spike at a line's start", async () => {
 test("orientLeft turns a ring shorter than the tangent step", async () => {
   const ring = "100 0,100 2e-07,100.0000002 2e-07,100.0000002 0,100 0";
   expect(await orientRing(ring, ring, 100)).toBe("POINT (100.0000002 0)");
+});
+
+// Level-0 lines around SEN and GMB, the shared border drawn in both directions.
+function referenceRows(): Row[] {
+  const row = (a: string, b: string, code: number, wkt: string) => ({
+    a_pcode: a,
+    a_name: `n${a}`,
+    b_pcode: b,
+    b_name: `n${b}`,
+    line_code: code,
+    level: 0,
+    wkt,
+  });
+  return [
+    row("SEN", "MLI", 1, "LINESTRING(40 0,0 0,0 10,40 10)"),
+    row("OCN", "GMB", 4, "LINESTRING(40 0,80 0,80 10,40 10)"),
+    row("GMB", "SEN", 3, "LINESTRING(40 10,40 0)"),
+    row("SEN", "GMB", 3, "LINESTRING(40 0,40 10)"),
+  ];
+}
+
+async function withReference(
+  units: Row[],
+  reference: Row[],
+  schema: typeof SCHEMA | null = SCHEMA,
+) {
+  await synthetic(reference, "ref_");
+  await synthetic(units);
+  return runPackageLines(conn, schema, undefined, null, true, "ref_layer");
+}
+
+const outputRows = (where: string, select = "*") =>
+  rows<Row>(`SELECT ${select} FROM pl_attr JOIN pl_geom USING (fid) WHERE ${where} ORDER BY ALL`);
+
+test("reference lines label outer and shared level 0 rows", async () => {
+  await synthetic(countryRows(["SEN", "GMB"]));
+  await runPackageLines(conn, SCHEMA);
+  const plain = await outputRows("level > 0", "* EXCLUDE (fid, geom), ST_AsText(geom) AS wkt");
+  const plainOutline = await scalar<string>(
+    "SELECT ST_AsText(ST_Union_Agg(geom)) FROM pl_attr JOIN pl_geom USING (fid) WHERE level < 0",
+  );
+  await withReference(countryRows(["SEN", "GMB"]), referenceRows());
+  const top = await outputRows(
+    "level <= 0",
+    "level::INT AS lvl, a_pcode, b_pcode, b_name, line_code::INT AS line_code, ST_AsText(ST_StartPoint(geom)) AS start",
+  );
+  expect(top.map((r) => Object.values(r))).toEqual([
+    [-1, "GMB", "OCN", "nOCN", 4, "POINT (40 0)"],
+    [-1, "SEN", "MLI", "nMLI", 1, "POINT (40 10)"],
+    [0, "GMB", "SEN", "nSEN", 3, "POINT (40 10)"],
+  ]);
+  const sameOutline = await scalar<boolean>(`SELECT ST_Equals(
+    (SELECT ST_Union_Agg(geom) FROM pl_attr JOIN pl_geom USING (fid) WHERE level < 0),
+    ST_GeomFromText('${plainOutline}'))`);
+  expect(sameOutline).toBe(true);
+  const deeper = await outputRows(
+    "level > 0",
+    "* EXCLUDE (fid, geom, line_code), ST_AsText(geom) AS wkt",
+  );
+  expect(deeper).toEqual(plain);
+  expect(
+    await scalar("SELECT count(*)::INT FROM pl_attr WHERE level > 0 AND line_code IS NOT NULL"),
+  ).toBe(0);
+});
+
+test("reference lines leaving an outer row uncovered raise", async () => {
+  await expect(
+    withReference(countryRows(["SEN", "GMB"]), referenceRows().slice(0, 1)),
+  ).rejects.toThrow("1 outer line");
+});
+
+test("reference lines missing a side column raise", async () => {
+  const reference = referenceRows().map(({ b_name: _, ...r }) => r);
+  await expect(withReference(countryRows(["SEN", "GMB"]), reference)).rejects.toThrow("b_name");
+});
+
+test("reference lines cut a closed outline across its start", async () => {
+  const reference = [
+    ["MLI", 1, "LINESTRING(20 0,40 0,40 10,20 10)"],
+    ["OCN", 4, "LINESTRING(20 10,0 10,0 0,20 0)"],
+  ].map(([b, code, wkt]) => ({
+    a_pcode: "SEN",
+    a_name: "nSEN",
+    b_pcode: b,
+    b_name: `n${b}`,
+    line_code: code,
+    wkt,
+  }));
+  await withReference(countryRows(["SEN"]), reference, null);
+  const outline = await outputRows(
+    "level = 0 AND b_pcode IN ('MLI', 'OCN')",
+    "b_pcode, line_code::INT AS line_code, ST_Length(geom) AS len, ST_AsText(ST_StartPoint(geom)) AS s, ST_AsText(ST_EndPoint(geom)) AS e",
+  );
+  expect(outline.map((r) => Object.values(r))).toEqual([
+    ["MLI", 1, 50, "POINT (20 0)", "POINT (20 10)"],
+    ["OCN", 4, 50, "POINT (20 10)", "POINT (20 0)"],
+  ]);
+});
+
+test.each([
+  ["at-start", "LINESTRING(40 10,39.7 10)", "LINESTRING(39.7 10,0 10,0 0,40 0)"],
+  ["at-end", "LINESTRING(39.7 0,40 0)", "LINESTRING(40 10,0 10,0 0,39.7 0)"],
+])("a reference stub shorter than a vertex gap is dropped (%s)", async (_, stub, main) => {
+  const reference = referenceRows();
+  const stubRow = { ...reference[0], line_code: 3, wkt: stub };
+  reference[0] = { ...reference[0], wkt: main };
+  const { warnings } = await withReference(countryRows(["SEN", "GMB"]), [stubRow, ...reference]);
+  const sen = await outputRows(
+    "level < 0 AND a_pcode = 'SEN'",
+    "line_code::INT AS line_code, ST_AsText(ST_StartPoint(geom)) AS s, ST_AsText(ST_EndPoint(geom)) AS e",
+  );
+  expect(sen.map((r) => Object.values(r))).toEqual([[1, "POINT (40 10)", "POINT (40 0)"]]);
+  expect(warnings.join(" ")).toContain("Moved 1 reference line break");
+});
+
+test.each([
+  [
+    "breaks-on-one-vertex",
+    [
+      ["MLI", "LINESTRING(20 0,40 0,40 10,0 10,0 0,19.9 0)"],
+      ["OCN", "LINESTRING(19.9 0,20 0)"],
+    ],
+    [["MLI", 100]],
+  ],
+  [
+    "stub-at-ring-start",
+    [
+      ["OCN", "LINESTRING(9.9 0,10 0)"],
+      ["MLI", "LINESTRING(10 0,30 0)"],
+      ["GIN", "LINESTRING(30 0,40 0,40 10,0 10,0 0,9.9 0)"],
+    ],
+    [
+      ["GIN", 80],
+      ["MLI", 20],
+    ],
+  ],
+  [
+    "backtrack-at-midpoint",
+    [
+      ["MLI", "LINESTRING(10 0,20.01 0,19.99 0,30 0)"],
+      ["GIN", "LINESTRING(30 0,40 0,40 10,0 10,0 0,10 0)"],
+    ],
+    [
+      ["GIN", 80],
+      ["MLI", 20],
+    ],
+  ],
+])("reference ring cuts keep the whole ring (%s)", async (_, cases, expected) => {
+  await synthetic(countryRows(["SEN"]));
+  await runPackageLines(conn, null);
+  const plain = await scalar<string>(
+    "SELECT ST_AsText(ST_Union_Agg(geom)) FROM pl_attr JOIN pl_geom USING (fid)",
+  );
+  const reference = cases.map(([b, wkt]) => ({
+    a_pcode: "SEN",
+    a_name: "nSEN",
+    b_pcode: b,
+    b_name: `n${b}`,
+    wkt,
+  }));
+  await withReference(countryRows(["SEN"]), reference, null);
+  const outline = await outputRows(
+    "level = 0 AND b_pcode NOT LIKE 'SEN%'",
+    "b_pcode, ST_Length(geom) AS len",
+  );
+  expect(outline.map((r) => Object.values(r))).toEqual(expected);
+  const same = await scalar<boolean>(`SELECT ST_Equals(
+    (SELECT ST_Union_Agg(geom) FROM pl_attr JOIN pl_geom USING (fid)), ST_GeomFromText('${plain}'))`);
+  expect(same).toBe(true);
+});
+
+test("reference columns named like internal ones pass through", async () => {
+  const reference = referenceRows().map((r) => ({ ...r, tid: 7, n: r.line_code }));
+  await withReference(countryRows(["SEN", "GMB"]), reference);
+  const got = await rows(`SELECT DISTINCT a_pcode, line_code::INT AS l, tid::INT AS tid, n::INT AS n
+    FROM pl_attr WHERE level <= 0 ORDER BY ALL`);
+  expect(got.map((r) => Object.values(r))).toEqual([
+    ["GMB", 3, 7, 3],
+    ["GMB", 4, 7, 4],
+    ["SEN", 1, 7, 1],
+  ]);
+});
+
+async function singleUnitWithReference(unitWkt: string, referenceWkts: [string, string][]) {
+  await withReference(
+    [{ adm0_pcode: "SEN", adm0_name: "nSEN", wkt: unitWkt }],
+    referenceWkts.map(([b, wkt]) => ({
+      a_pcode: "SEN",
+      a_name: "nSEN",
+      b_pcode: b,
+      b_name: `n${b}`,
+      wkt,
+    })),
+  );
+  return rows<{ b: string; n: number; len: number }>(`SELECT b_pcode AS b,
+    ST_NPoints(geom)::INT AS n, ST_Length(geom) AS len
+    FROM pl_attr JOIN pl_geom USING (fid) ORDER BY 1`);
+}
+
+test.each([2697, 2698, 2699])(
+  "a long ring split into runs comes out whole (%i)",
+  async (points) => {
+    const bottom = Array.from({ length: points - 4 }, (_, i) => [i * 0.0001, -(i % 2) * 0.00001]);
+    const x = bottom[bottom.length - 1][0];
+    const ring = [...bottom, [x, 0.001], [x / 2, 0.0011], [0, 0.001], bottom[0]];
+    const wkt = ring.map(([a, b]) => `${a} ${b}`).join(",");
+    await synthetic([{ adm0_pcode: "SEN", adm0_name: "nSEN", wkt: `POLYGON((${wkt}))` }]);
+    await runPackageLines(conn, null);
+    const plain = await scalar<number>("SELECT ST_NPoints(geom)::INT FROM pl_geom");
+    const got = await singleUnitWithReference(`POLYGON((${wkt}))`, [["MLI", `LINESTRING(${wkt})`]]);
+    expect(got.map((r) => [r.b, r.n])).toEqual([["MLI", plain]]);
+  },
+);
+
+test("a reference part offset from a straight row still matches", async () => {
+  const got = await singleUnitWithReference("POLYGON((0 0,10 0,10 10,0 10,0 0))", [
+    ["MLI", "LINESTRING(0 1e-9,10 1e-9)"],
+    ["GIN", "LINESTRING(10 0,10 10,0 10,0 0)"],
+  ]);
+  expect(got.map((r) => [r.b, r.len])).toEqual([
+    ["GIN", 30],
+    ["MLI", 10],
+  ]);
 });

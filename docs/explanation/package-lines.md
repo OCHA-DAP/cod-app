@@ -66,3 +66,16 @@ one line network and labelling each edge by its nearby units recovers it
 `depthColumn` is checked up front against the tool's own fixed output
 column names (`left_fid`, `right_fid`, `geom`), raising before any query
 runs rather than letting DuckDB silently rename a duplicate.
+
+## Reference lines (`pipeline/reference.ts`)
+
+A reference built from the same polygons, such as an HDX COD-AB
+`adminlines` layer, holds what the input can't: the neighbour beyond the
+outline and each line's type. Its geometry is used only to match and to
+place breaks, so the output keeps the input's own vertices and every line
+still meets the polygons and its neighbours exactly. Matching allows
+`2 * SNAP_TOLERANCE` because the reference and the input are each snapped
+separately, so a vertex can sit one snap off on each side. Snapping each
+break to the nearest vertex absorbs slivers a reference leaves at a corner,
+and duplicate removal covers a reference that stores a shared line once in
+each direction.

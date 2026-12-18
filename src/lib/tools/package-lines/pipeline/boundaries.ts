@@ -248,7 +248,7 @@ export async function buildBoundaries(
   schema: TargetSchema | null,
   depthColumn: string,
   minLevel: number | null = null,
-): Promise<void> {
+): Promise<string> {
   if (RESERVED_COLUMNS.has(depthColumn)) {
     throw new Error(`depthColumn "${depthColumn}" collides with a fixed output column`);
   }
@@ -340,6 +340,11 @@ export async function buildBoundaries(
   for (const suffix of ["lines", "rows", "dissolved"]) {
     await conn.query(`DROP TABLE IF EXISTS "${name}_${suffix}"`);
   }
+  // The outer edges' generic code column, which reference lines match sides on.
+  const outerCode = [...labels].find(
+    ([, byDepth]) => codeColumns[0] !== null && byDepth.get(outer) === codeColumns[0],
+  );
+  return outerCode?.[0] ?? "";
 }
 
 // Moves each endpoint onto the least endpoint within tol; drops zero-length lines.
