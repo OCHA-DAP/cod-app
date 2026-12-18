@@ -40,17 +40,18 @@ name instead of repeating them.
   current value, and a value equal to the default MUST remove the
   parameter. Booleans are `true`/`false`.
 
-  | Tool | Parameters |
-  | --- | --- |
-  | `change` | `match`, `same`, `by` (`geometry`/`identity`), `link` (`either`/`both`) |
-  | `code-create` | `root`, `rootfield` (a root code column, chosen over `root`), `delim` (a character, or `none`), `width`, `source` (`replace`/`embed`/`copy`), `name`, `code` |
-  | `code-update` | `root`, `delim` (absent = detect, `none`, or a character), `width`, `name-a`, `code-a`, `name-b`, `code-b`, `code-col-a`, `code-col-b`, `name-col-a`, `name-col-b`, `match`, `same`, `by-code`, `by-name`, `link` |
-  | `edge-match` | `match` (`auto`/`one`/`many`), `passthrough` |
-  | `package`, `package-polygons`, `package-points`, `package-lines` | `name`, `code` |
-  | `schema-map` | `name`, `code`, `level` |
-  | `schema-fill` | `name`, `code`, `depth` |
-  | `schema-join` | `templates`, `name`, `code`, `overlap` |
-  | `topo-clean` | `gap` (see `topo-clean.md`) |
+  | Tool                                                             | Parameters                                                                                                                                                                                                        |
+  | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `change`                                                         | `match`, `same`, `by` (`geometry`/`identity`), `link` (`either`/`both`)                                                                                                                                           |
+  | `code-create`                                                    | `root`, `rootfield` (a root code column, chosen over `root`), `delim` (a character, or `none`), `width`, `source` (`replace`/`embed`/`copy`), `name`, `code`                                                      |
+  | `code-update`                                                    | `root`, `delim` (absent = detect, `none`, or a character), `width`, `name-a`, `code-a`, `name-b`, `code-b`, `code-col-a`, `code-col-b`, `name-col-a`, `name-col-b`, `match`, `same`, `by-code`, `by-name`, `link` |
+  | `edge-match`                                                     | `match` (`auto`/`one`/`many`), `passthrough`                                                                                                                                                                      |
+  | `package`, `package-polygons`, `package-points`, `package-lines` | `name`, `code`                                                                                                                                                                                                    |
+  | `schema-map`                                                     | `name`, `code`, `level`                                                                                                                                                                                           |
+  | `schema-fill`                                                    | `name`, `code`, `depth`                                                                                                                                                                                           |
+  | `schema-join`                                                    | `templates`, `name`, `code`, `overlap`                                                                                                                                                                            |
+  | `topo-clean`                                                     | `gap` (see `topo-clean.md`)                                                                                                                                                                                       |
+
 - GeoParquet MUST be loaded via `read_parquet`, not `ST_Read`. Every other
   format MUST be loaded via `ST_Read`.
 - Exporting spatial results MUST offer GeoParquet always, plus whichever
@@ -223,11 +224,22 @@ name instead of repeating them.
 - Closing a notch MUST move each flagged segment's endpoint exactly onto
   the other unit, inside a window `NOTCH_WINDOW_MARGIN` around the notch,
   only when the gap is at most `NOTCH_MAX_GAP_RATIO` of the segment's
-  length and the endpoint touches no third unit. A gap those moves enclose,
-  bounded by the two units and their neighbours with no other unit inside
-  it, MUST merge into whichever of the two shares more of its border.
-- A closing failure MUST be caught and logged, leaving the table untouched
-  (`tryCloseNotches`).
+  length and the endpoint touches no third unit. Pairs MUST run in
+  `(ua, ub)` order, and whether a unit held land alone MUST be judged on
+  the input geometry.
+- After the moves, each unit of the pair MUST lose any land the other
+  unit, or a neighbour in the window, holds or held and it didn't; gap
+  space both claim MUST go to `ua`. A gap the moves enclose, bounded by
+  the two units and their neighbours with no other unit inside it, MUST
+  return land one of the pair held alone to that unit, leave land a third
+  unit held open, and merge the rest into whichever of the two shares more
+  of its border.
+- A pair whose fix would still give either unit land another unit held
+  alone, or whose fix throws a GEOS `TopologyException`, MUST be left as
+  it was with a warning, its notch open and uncounted in `closeNotches`'s
+  return (see `docs/adr/0062`).
+- Any other closing failure MUST be caught and logged, leaving the table
+  untouched (`tryCloseNotches`).
 
 ## Assign-one (`$lib/db/assignOne.ts`)
 
@@ -398,7 +410,7 @@ against an already-coded OLD layer).
   when `rootCode` is null.
 - `assignNewCodes` MUST rank rows per parent group by their given sort
   columns and format each as `parentCode || delimiter || lpad(tail,
-  width, '0')`, starting above every integer the parent's direct
+width, '0')`, starting above every integer the parent's direct
   children use in `existingCodes`. It MUST NOT reuse a raw source value
   as-is.
 - Under `auto`, every new tail at a level MUST pad to the widest tail
