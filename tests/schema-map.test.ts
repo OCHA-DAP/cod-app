@@ -1,4 +1,4 @@
-import { beforeAll, expect, test } from "vitest";
+import { beforeAll, expect, test, vi } from "vitest";
 import {
   applyCrosswalk,
   DEFAULT_TARGET_SCHEMA,
@@ -497,4 +497,90 @@ test.each([
   const targets = [by[coarser].target_column, by[finer].target_column];
   expect(targets.every(Boolean)).toBe(true);
   expect(targets[0]).not.toBe(targets[1]);
+});
+
+// 3 x 4 units with a type, its translation, a category and one extra column.
+function typed(extra: string) {
+  const types = ["Urban", "Rural", "Settlement"];
+  const rs: [number, ...Cell[]][] = [];
+  for (let a1 = 0; a1 < 3; a1++) {
+    for (let a2 = 0; a2 < 4; a2++) {
+      const i = a1 * 4 + a2;
+      const kind = types[(a1 + a2) % 3];
+      const pad = (n: number) => String(n).padStart(2, "0");
+      rs.push([
+        i,
+        `XY${pad(a1)}`,
+        `Region ${a1}`,
+        `XY${pad(a1)}${pad(a2)}`,
+        `District ${i}`,
+        kind,
+        kind.toUpperCase(),
+        ["x", "y", "z"][i % 3],
+        types[(a1 + a2 + 1) % 3],
+      ]);
+    }
+  }
+  const cols = ["adm1_pcode", "adm1_name", "adm2_pcode", "adm2_name", "adm2_type", "adm2_type1"];
+  return table([...cols, "category", extra], rs);
+}
+
+async function mapWarnings(select: string) {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const result = await map(select);
+    return { ...result, warnings: warn.mock.calls.map((c) => c.join(" ")).join("\n") };
+  } finally {
+    warn.mockRestore();
+  }
+}
+
+test("unit type columns map as attributes", async () => {
+  const { by, crosswalk, warnings } = await mapWarnings(typed("adm2_kind"));
+  expect(by.adm2_type.target_column).toBe("adm2_type");
+  expect(by.adm2_type1.target_column).toBe("adm2_type1");
+  expect(by.adm2_type.note).toBe("attribute, level 2");
+  expect(by.category.target_column).toBe("");
+  expect(warnings).toContain("will be dropped: category");
+  const order = crosswalk.map((r) => r.sourceColumn);
+  expect(order.indexOf("adm2_name")).toBeLessThan(order.indexOf("adm2_type"));
+  expect(order.indexOf("adm2_type1")).toBeLessThan(order.indexOf("adm2_pcode"));
+});
+
+test("an attribute target already taken stays blank", async () => {
+  const { by, warnings } = await mapWarnings(typed("adm2_code"));
+  expect(by.adm2_code.target_column).toBe("");
+  expect(by.adm2_code.note).toBe("attribute, level 2, target adm2_code taken");
+  expect(warnings).toContain("adm2_code: attribute target adm2_code is taken");
+});
+
+test("an attribute target collision ignores case", async () => {
+  const regions = ["Kyiv", "Lviv", "Odesa"];
+  const districts = ["Sumy", "Rivne", "Lutsk", "Uzhhorod", "Chernihiv", "Zhytomyr"];
+  districts.push("Poltava", "Kharkiv", "Dnipro", "Vinnytsia", "Kherson", "Ternopil");
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const rs: [number, ...Cell[]][] = [];
+  for (let a1 = 0; a1 < 3; a1++) {
+    for (let a2 = 0; a2 < 4; a2++) {
+      rs.push([
+        a1 * 4 + a2,
+        `XY${pad(a1)}`,
+        regions[a1],
+        `XY${pad(a1)}${pad(a2)}`,
+        districts[a1 * 4 + a2],
+        ["Urban", "Rural", "Settlement"][(a1 + a2) % 3],
+      ]);
+    }
+  }
+  const { by } = await mapWarnings(
+    table(["ADM1_PCODE", "ADM1_EN", "ADM2_PCODE", "ADM2_EN", "ADM2_NAME"], rs),
+  );
+  expect(by.ADM2_EN.target_column).toBe("adm2_name");
+  expect(by.ADM2_NAME.target_column).toBe("");
+  expect(by.ADM2_NAME.note.endsWith("target adm2_NAME taken")).toBe(true);
+});
+
+test("a suffix-matched attribute keeps the shared suffix", async () => {
+  const { by } = await mapWarnings(typed("old_adm2_pcode"));
+  expect(by.old_adm2_pcode.target_column).toBe("adm2_old_adm_pcode");
 });

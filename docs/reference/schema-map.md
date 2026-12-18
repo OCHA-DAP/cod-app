@@ -235,7 +235,23 @@ level {k}"` and an empty `target_column`.
 
 - Any column still unresolved after chain and bracket resolution MUST get
   an empty `note` and an empty `target_column`. `schema-map` MUST NOT
-  guess a target for an unmatched column.
+  guess a target for an unmatched column, except as an attribute below.
+
+### Attributes
+
+- After resolution, an `ambiguous` or unmatched column with more than one
+  value, neither temporal nor fractional, MUST become an `attribute` when
+  it carries one resolved level's naming anchor and takes at most one
+  value per unit of that level. Its `target_column` MUST be `nameField`'s
+  text before `{n}`, the level number, `_`, then the column name without
+  the anchor (`adm3_type` gives `adm3_type`), and its `note` `attribute,
+level {n}`. When that target is already taken, compared
+  case-insensitively, `target_column` MUST stay empty, with the `note`
+  `attribute, level {n}, target {t} taken` and a warning.
+- Attributes MUST be found only when building the crosswalk, never in
+  `resolveColumns`, so other tools' level detection is unaffected.
+- `schema-map` MUST warn once, naming every column with more than one
+  value left with an empty `target_column`.
 
 ### Level detection
 
@@ -270,7 +286,8 @@ and the `package-*` tools, groups the default-schema resolution by level.
 - `schema-map` MUST produce a crosswalk with columns `source_column,
 target_column, unique_count, note`, downloadable as CSV.
 - Rows MUST sort finest-resolved-level first (i.e. level descending);
-  within a level, a `name`-role row MUST sort before a `code`-role row;
+  within a level, a `name`-role row MUST sort before an `attribute` row,
+  and an `attribute` row before a `code`-role row;
   unresolved rows (no level) MUST sort last, in original source-column
   order. Within a level and role, and among unresolved rows, ties MUST
   break by original source-column order.

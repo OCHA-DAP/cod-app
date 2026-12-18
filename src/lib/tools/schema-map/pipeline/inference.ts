@@ -1,5 +1,5 @@
 import type { AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
-import { siblingName } from "$lib/db/adminColumns";
+import { fieldPrefix, siblingName } from "$lib/db/adminColumns";
 import { isTemporalDuckdbType } from "$lib/db/columnTypes";
 import {
   EXCLUDED_COLUMNS,
@@ -7,9 +7,11 @@ import {
   MIN_ROOT_EVIDENCE_COLUMNS,
   MIN_TIED_CODES,
   NOTE_AMBIGUOUS,
+  NOTE_ATTRIBUTE,
   NOTE_SUPPLEMENTAL,
   WINNER_MAX_COLLAPSE_RATIO,
 } from "./constants";
+import { levelAttributeColumns } from "./anchors";
 import { commonPrefix, reversed } from "./naming";
 import {
   bijective,
@@ -35,7 +37,7 @@ export interface CrosswalkRow {
   sourceColumn: string;
   targetColumn: string | null;
   note: string;
-  role: "code" | "name" | null;
+  role: "code" | "name" | "attribute" | null;
   level: number | null;
   uniqueCount: number;
 }
@@ -947,9 +949,65 @@ export async function resolveColumns(
   return rows;
 }
 
+// Targets each unmapped column carrying one level's anchor, one value per unit.
+async function mapAttributes(
+  conn: AsyncDuckDBConnection,
+  table: string,
+  rows: Map<string, CrosswalkRow>,
+  schema: TargetSchema,
+): Promise<void> {
+  const levelColumns = new Map<number, string[]>();
+  for (const [column, row] of rows) {
+    if (row.level === null || row.role === null) continue;
+    if (!levelColumns.has(row.level)) levelColumns.set(row.level, []);
+    levelColumns.get(row.level)!.push(column);
+  }
+  const codes = new Map<number, string>();
+  for (const [level, cols] of levelColumns) {
+    codes.set(
+      level,
+      cols.reduce((m, c) => (rows.get(c)!.uniqueCount > rows.get(m)!.uniqueCount ? c : m)),
+    );
+  }
+  const unmapped = [...rows]
+    .filter(([, r]) => r.targetColumn === null && r.uniqueCount > 1)
+    .map(([c]) => c);
+  const temporal = await temporalColumns(conn, table, unmapped);
+  const fractional = await fractionalColumns(conn, table, unmapped);
+  const candidates = unmapped.filter(
+    (c) => !temporal.has(c) && !fractional.has(c) && !rows.get(c)!.note.includes(NOTE_SUPPLEMENTAL),
+  );
+  // DuckDB identifiers are case-insensitive, so `adm2_NAME` collides with `adm2_name`.
+  const taken = new Set(
+    [...rows.values()].flatMap((r) => (r.targetColumn ? [r.targetColumn.toLowerCase()] : [])),
+  );
+  const found = await levelAttributeColumns(conn, table, levelColumns, codes, candidates);
+  for (const [column, [level, kind]] of found) {
+    const row = rows.get(column)!;
+    row.level = level;
+    const bare = kind.replace(/^_+|_+$/g, "");
+    const target = `${fieldPrefix(schema.nameField)}${level}_${bare}`;
+    if (!bare || taken.has(target.toLowerCase())) {
+      row.note = `${NOTE_ATTRIBUTE}, level ${level}, target ${target} taken`;
+      console.warn(`${column}: attribute target ${target} is taken, left blank`);
+      continue;
+    }
+    row.role = "attribute";
+    row.targetColumn = target;
+    row.note = `${NOTE_ATTRIBUTE}, level ${level}`;
+    taken.add(target.toLowerCase());
+  }
+  const dropped = unmapped.filter((c) => rows.get(c)!.targetColumn === null);
+  if (dropped.length > 0) {
+    console.warn(
+      `${dropped.length} column(s) with several values have no target and will be dropped: ${dropped.join(", ")}`,
+    );
+  }
+}
+
 function sortKey(row: CrosswalkRow, sourcePosition: number): [number, number, number, number] {
   if (row.level === null) return [1, 0, 0, sourcePosition];
-  const rolePriority = row.role === "name" ? 0 : 1;
+  const rolePriority = row.role === "name" ? 0 : row.role === "attribute" ? 1 : 2;
   return [0, -row.level, rolePriority, sourcePosition];
 }
 
@@ -968,6 +1026,7 @@ export async function inferSchemaMap(
 ): Promise<CrosswalkRow[]> {
   const columns = await candidateColumns(conn, table);
   const rows = await resolveColumns(conn, table, schema, level, true);
+  await mapAttributes(conn, table, rows, schema);
 
   const position = new Map(columns.map((c, i) => [c, i]));
   const entries = columns.map((c) => rows.get(c)!);

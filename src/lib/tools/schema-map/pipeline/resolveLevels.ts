@@ -81,7 +81,10 @@ export async function buildLevelUnits(
   table: string,
   prefix: string,
   levels: Map<number, Level>,
-  { nameless = false }: { nameless?: boolean } = {},
+  {
+    nameless = false,
+    attributes = new Map(),
+  }: { nameless?: boolean; attributes?: Map<number, string[]> } = {},
 ): Promise<void> {
   const selects: string[] = [];
   for (const [n, level] of [...levels.entries()].sort((a, b) => a[0] - b[0])) {
@@ -89,6 +92,11 @@ export async function buildLevelUnits(
     const parentSql = parent ? `${quoteIdent(parent.code)}::VARCHAR` : "NULL::VARCHAR";
     const columns: Array<string | null> =
       level.names.length === 0 && nameless ? [null] : level.names;
+    // Aggregated, so a value NULL on some of a unit's rows never splits it.
+    const values = (attributes.get(n) ?? []).map((c) => `max(${quoteIdent(c)})::VARCHAR`);
+    const attributesSql = values.length
+      ? `nullif(concat_ws(', ', ${values.join(", ")}), '')`
+      : "NULL::VARCHAR";
     columns.forEach((column, index) => {
       selects.push(`--sql
         SELECT ${n} AS level, ${column ? sqlStr(column) : "NULL::VARCHAR"} AS name_column,
@@ -96,7 +104,7 @@ export async function buildLevelUnits(
                ${quoteIdent(level.code)}::VARCHAR AS code,
                ${parentSql} AS parent_code,
                ${column ? `${quoteIdent(column)}::VARCHAR` : "NULL::VARCHAR"} AS name,
-               COUNT(*) AS row_count
+               ${attributesSql} AS attributes, COUNT(*) AS row_count
         FROM ${quoteIdent(table)}
         GROUP BY ALL
       `);
