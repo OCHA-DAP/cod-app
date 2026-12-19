@@ -20,7 +20,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention.
   the same target schema (or the same auto-detection, when omitted), on
   one shared connection, then `package-capitals` when a capitals layer is
   given. Reference points MUST pass to `package-points` and reference
-  lines to `package-lines`, each with the same blocking setting.
+  lines to `package-lines`. The blocking setting MUST also apply to
+  reference point and capital errors.
 - With reference points or capitals, the summary MUST also count that
   step's issues report as stage `points` or `capitals` once the packaging
   steps end, even when one fails: a report left by an earlier run MUST NOT

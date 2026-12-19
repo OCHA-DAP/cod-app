@@ -225,7 +225,7 @@
       <section class="step">
         <p class={errorCount > 0 ? "warn-line" : "summary-line"}>
           {issueCount} reference point issue{issueCount === 1 ? "" : "s"}{errorCount > 0
-            ? `, ${errorCount} of them error${errorCount === 1 ? "" : "s"}`
+            ? ` (${errorCount} error${errorCount === 1 ? "" : "s"})`
             : ""}.
         </p>
         <DownloadMenu

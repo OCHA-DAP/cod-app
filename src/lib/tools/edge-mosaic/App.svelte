@@ -105,6 +105,14 @@
     });
   });
 
+  $effect(() => {
+    const _r = restore;
+    untrack(() => {
+      if (!resultGeoJSON || running) return;
+      handleRun();
+    });
+  });
+
   async function handleRun(): Promise<void> {
     clearMap?.();
     error = null;
