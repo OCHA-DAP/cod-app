@@ -212,7 +212,9 @@ def export_location(key: str) -> tuple[str, float]:
             con,
             " UNION ALL BY NAME ".join(
                 f"SELECT * FROM '{f}'"
-                for f in {iso3 / "adm0_lines.parquet", iso3 / f"adm{lvl}_lines.parquet"}
+                for f in dict.fromkeys(
+                    [iso3 / "adm0_lines.parquet", iso3 / f"adm{lvl}_lines.parquet"]
+                )
                 if f.exists()
             ),
             lines,
