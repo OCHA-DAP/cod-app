@@ -23,6 +23,7 @@ from cod_data.catalog.global_build.config import (
     RELEASES,
 )
 from cod_data.catalog.global_build.merge import largest_sql
+from cod_data.catalog.global_build.publish import SETTLEMENTS
 from cod_data.shared import csvfile
 from cod_data.shared.geoparquet import area_m2, write_geoparquet
 
@@ -185,7 +186,7 @@ def exported(key: str) -> bool:
 
 
 def export_location(key: str) -> tuple[str, float]:
-    """Write arcgis/cod_ab_<key>.gdb.zip: edge-matched layers, plus capitals."""
+    """Write arcgis/cod_ab_<key>.gdb.zip: edge-matched layers, plus settlements and capitals."""
     t0 = time.perf_counter()
     work = WORK / key
     shutil.rmtree(work, ignore_errors=True)
@@ -217,6 +218,10 @@ def export_location(key: str) -> tuple[str, float]:
             lines,
         )
         layers = {f"{key}_admin{n}": p for n, p in em.items()}
+        # The suffix keeps it out of selections by exact level name ({iso3}_admin4).
+        settlements = iso3 / f"{SETTLEMENTS}.parquet"
+        if settlements.exists():
+            layers[f"{key}_admin4_settlements"] = settlements
         layers[f"{key}_adminpoints"] = points
         layers[f"{key}_adminlines"] = lines
 
