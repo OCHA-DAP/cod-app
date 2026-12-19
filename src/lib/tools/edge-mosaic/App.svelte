@@ -106,6 +106,7 @@
   });
 
   $effect(() => {
+    const _s = skipClean;
     const _r = restore;
     untrack(() => {
       if (!resultGeoJSON || running) return;
