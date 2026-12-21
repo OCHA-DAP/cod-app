@@ -1,7 +1,7 @@
 <script lang="ts">
   import ToolHeader from "$lib/components/ToolHeader.svelte";
   import { duckdbState, initDuckDB, withDb } from "$lib/db/duckdb.svelte";
-  import { textParam, syncParam } from "$lib/utils/syncParam.svelte";
+  import { boolParam, textParam, syncParam } from "$lib/utils/syncParam.svelte";
   import { loadFile } from "$lib/db/loader";
   import { tableToGeoJSON } from "$lib/db/geojson";
   import { layerBounds } from "$lib/db/layerView";
@@ -40,6 +40,8 @@
 
   let clearMap: (() => void) | undefined;
 
+  syncParam("block", boolParam, () => !writeDespiteErrors, (v) => (writeDespiteErrors = !v));
+
   onMount(() => {
     initDuckDB();
   });
@@ -57,7 +59,7 @@
     const _c = capitalsFiles;
     const _w = writeDespiteErrors;
     untrack(() => {
-      if ((ran || issueCount > 0) && !running) handleRun();
+      if ((ran || error !== null) && !running) handleRun();
     });
   });
 
@@ -225,7 +227,7 @@
     {#if ran}
       <section class="step">
         <h2 class="step-heading">Result</h2>
-        {#each warnings as w (w)}
+        {#each warnings as w}
           <p class="warn-line">{w}</p>
         {/each}
         <DownloadMenu

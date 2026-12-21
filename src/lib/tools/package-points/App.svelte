@@ -1,11 +1,11 @@
 <script lang="ts">
   import ToolHeader from "$lib/components/ToolHeader.svelte";
   import { duckdbState, initDuckDB, withDb } from "$lib/db/duckdb.svelte";
-  import { textParam, syncParam } from "$lib/utils/syncParam.svelte";
+  import { boolParam, textParam, syncParam } from "$lib/utils/syncParam.svelte";
   import { loadFile } from "$lib/db/loader";
   import { tableToGeoJSON } from "$lib/db/geojson";
   import { layerBounds } from "$lib/db/layerView";
-  import { runPackagePoints, ReferencePointsError, type TargetSchema } from "./pipeline/index";
+  import { runPackagePoints, skippedPointsNote, ReferencePointsError, type TargetSchema } from "./pipeline/index";
   import { onMount, untrack } from "svelte";
   import DownloadMenu from "$lib/components/DownloadMenu.svelte";
   import PrivacyNote from "$lib/components/PrivacyNote.svelte";
@@ -41,6 +41,8 @@
 
   let clearMap: (() => void) | undefined;
 
+  syncParam("block", boolParam, () => !writeDespiteErrors, (v) => (writeDespiteErrors = !v));
+
   onMount(() => {
     initDuckDB();
   });
@@ -58,15 +60,9 @@
     const _r = referenceFiles;
     const _w = writeDespiteErrors;
     untrack(() => {
-      if ((ran || issueCount > 0) && !running) handleRun();
+      if ((ran || error !== null) && !running) handleRun();
     });
   });
-
-  function resetIssues(): void {
-    issueCount = 0;
-    errorCount = 0;
-    skippedCount = 0;
-  }
 
   function resetRun(): void {
     ran = false;
@@ -75,7 +71,9 @@
     resultBounds = null;
     levels = [];
     rootLevel = null;
-    resetIssues();
+    issueCount = 0;
+    errorCount = 0;
+    skippedCount = 0;
   }
 
   async function handleLoad(): Promise<void> {
@@ -102,13 +100,8 @@
   }
 
   async function handleRun(): Promise<void> {
-    error = null;
+    resetRun();
     running = true;
-    resultGeoJSON = null;
-    resultBounds = null;
-    levels = [];
-    rootLevel = null;
-    resetIssues();
 
     const schema: TargetSchema | null =
       nameField.trim() === "" && codeField.trim() === "" ? null : { nameField, codeField };
@@ -245,10 +238,7 @@
             : ""}.
         </p>
         {#if skippedCount > 0}
-          <p class="summary-line">
-            {skippedCount} reference point{skippedCount === 1 ? " is" : "s are"} at a level this run
-            doesn't package and {skippedCount === 1 ? "was" : "were"} skipped.
-          </p>
+          <p class="summary-line">{skippedPointsNote(skippedCount)}</p>
         {/if}
       </section>
 

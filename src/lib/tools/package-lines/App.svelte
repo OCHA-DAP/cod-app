@@ -53,7 +53,7 @@
   $effect(() => {
     const _r = referenceFiles;
     untrack(() => {
-      if (ran && !running) handleRun();
+      if ((ran || error !== null) && !running) handleRun();
     });
   });
 
@@ -90,12 +90,8 @@
   }
 
   async function handleRun(): Promise<void> {
-    error = null;
+    resetRun();
     running = true;
-    resultGeoJSON = null;
-    resultBounds = null;
-    levels = [];
-    warnings = [];
 
     const schema: TargetSchema | null =
       nameField.trim() === "" && codeField.trim() === "" ? null : { nameField, codeField };
@@ -200,7 +196,7 @@
         <p class="summary-line">
           Level{levels.length === 1 ? "" : "s"} {levels.join(", ")}.
         </p>
-        {#each warnings as w (w)}
+        {#each warnings as w}
           <p class="warn-line">{w}</p>
         {/each}
       </section>

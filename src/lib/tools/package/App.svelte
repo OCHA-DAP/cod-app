@@ -7,6 +7,7 @@
   import { tableToGeoJSON } from "$lib/db/geojson";
   import { layerBounds } from "$lib/db/layerView";
   import type { ExportSource } from "$lib/db/export";
+  import { skippedPointsNote } from "$lib/tools/package-points/pipeline/index";
   import { DEFAULT_DEPTH_COLUMN } from "$lib/tools/schema-fill/pipeline/index";
   import {
     preparePackageInput,
@@ -359,7 +360,10 @@
     {#if outputs}
       <section class="step">
         <h2 class="step-heading">Output</h2>
-        {#each [...outputs.lines.warnings, ...(outputs.capitals?.warnings ?? [])] as w (w)}
+        {#if outputs.points.skippedCount > 0}
+          <p class="warn-line">{skippedPointsNote(outputs.points.skippedCount)}</p>
+        {/if}
+        {#each [...outputs.lines.warnings, ...(outputs.capitals?.warnings ?? [])] as w}
           <p class="warn-line">{w}</p>
         {/each}
         <SegmentedControl

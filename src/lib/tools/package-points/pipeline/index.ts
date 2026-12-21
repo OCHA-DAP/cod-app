@@ -307,3 +307,8 @@ export async function runPackagePoints(
     skippedCount: reference.skipped,
   };
 }
+
+export function skippedPointsNote(n: number): string {
+  const [be, was] = n === 1 ? [" is", "was"] : ["s are", "were"];
+  return `${n} reference point${be} at a level this run doesn't package and ${was} skipped.`;
+}
