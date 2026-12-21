@@ -23,6 +23,7 @@ from cod_data.catalog.global_build.config import (
     RELEASES,
 )
 from cod_data.catalog.global_build.merge import largest_sql
+from cod_data.catalog.global_build.publish import SETTLEMENTS
 from cod_data.shared import csvfile
 from cod_data.shared.geoparquet import area_m2, write_geoparquet
 
@@ -185,7 +186,7 @@ def exported(key: str) -> bool:
 
 
 def export_location(key: str) -> tuple[str, float]:
-    """Write arcgis/cod_ab_<key>.gdb.zip: edge-matched layers, plus capitals."""
+    """Write arcgis/cod_ab_<key>.gdb.zip: edge-matched layers, plus settlements and capitals."""
     t0 = time.perf_counter()
     work = WORK / key
     shutil.rmtree(work, ignore_errors=True)
@@ -211,12 +212,17 @@ def export_location(key: str) -> tuple[str, float]:
             con,
             " UNION ALL BY NAME ".join(
                 f"SELECT * FROM '{f}'"
-                for f in {iso3 / "adm0_lines.parquet", iso3 / f"adm{lvl}_lines.parquet"}
+                for f in dict.fromkeys(
+                    [iso3 / "adm0_lines.parquet", iso3 / f"adm{lvl}_lines.parquet"]
+                )
                 if f.exists()
             ),
             lines,
         )
         layers = {f"{key}_admin{n}": p for n, p in em.items()}
+        settlements = iso3 / f"{SETTLEMENTS}.parquet"
+        if settlements.exists():
+            layers[f"{key}_admin4"] = settlements
         layers[f"{key}_adminpoints"] = points
         layers[f"{key}_adminlines"] = lines
 
@@ -266,6 +272,16 @@ def metadata_sql(con: duckdb.DuckDBPyConnection, keys: list[str]) -> str:
         + " ".join(f"WHEN m{n} = {n} THEN {n}" for n in range(MAX_LVL, 0, -1))
         + " ELSE 0 END"
     )
+    # Settlements count as a partial admin 4, which admin_level_full leaves out.
+    towns = {
+        k.upper(): f
+        for k in keys
+        if (f := CATALOG / "iso3" / k / f"{SETTLEMENTS}.parquet").exists()
+    }
+    level_max, count_4 = f"x{MAX_LVL}", "nullif(c4, 0)"
+    for iso3, f in towns.items():
+        level_max = f"CASE k.iso3 WHEN '{iso3}' THEN 4 ELSE {level_max} END"
+        count_4 = f"CASE k.iso3 WHEN '{iso3}' THEN (SELECT count(*) FROM '{f}') ELSE {count_4} END"
     fixed = {
         "country_iso3": "k.iso3",
         "country_name": "u.name",
@@ -277,8 +293,9 @@ def metadata_sql(con: duckdb.DuckDBPyConnection, keys: list[str]) -> str:
         "version": f"'{VERSION}'",
         "edge_matched": "'true'",
         "admin_level_full": full,
-        "admin_level_max": f"x{MAX_LVL}",
-        **{f"admin_{n}_count": f"nullif(c{n}, 0)" for n in range(1, MAX_LVL + 1)},
+        "admin_level_max": level_max,
+        **{f"admin_{n}_count": f"nullif(c{n}, 0)" for n in range(1, MAX_LVL)},
+        "admin_4_count": count_4,
     }
     from_pick = {
         "source": "sm.producer",
