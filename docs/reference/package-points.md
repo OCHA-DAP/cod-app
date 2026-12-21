@@ -30,9 +30,14 @@ tools.
   equal that level's distinct group-by tuple count in the input, or if
   any output point is not covered by its own source polygon
   (`ST_Covers`).
-- Every level's points MUST be tagged with a depth column holding that
-  level's own numeric depth. An input column of the same name (e.g.
-  Schema Fill's real-depth stamp) MUST be dropped and replaced.
+- Every level's points MUST be tagged with a depth column (`level` by
+  default) holding that level's own numeric depth. An input column of the
+  same name (e.g. Schema Fill's real-depth stamp) MUST be dropped and
+  replaced, and a unit whose input depth is below a level MUST get no
+  point at that level, so a unit filled down from a coarser level is
+  labelled at its own level only. A level whose units all have an input
+  depth below it MUST get no points and MUST NOT raise; `package-points`
+  MUST raise when every selected level has none.
 - Every level's own identity columns, including a whole-table-constant
   root's, MUST land under one name shared across every level: the source
   file's own naming convention (e.g. `pcode`, `name`, derived by stripping
@@ -43,6 +48,37 @@ tools.
 - `package-points` MUST raise if two identity families reduce to one
   output name, or a family reduces to an empty name or to `fid`, `geom`,
   `geometry` or the depth column, compared case-insensitively.
+
+## Reference points
+
+- `package-points` MAY accept an optional reference point layer
+  (`reference` URL param). Each supplied point MUST be linked to a unit by
+  value: per level, the supplied text column matching the most units on any
+  of the points' code columns (the code column and its numbered siblings),
+  raising on a tie or when no column matches. The supplied level MUST come
+  from the integer column agreeing with that link on at least
+  `LEVEL_AGREEMENT` of its rows whose value is a level some supplied
+  column matched, the one agreeing on the most rows when several do,
+  raising on a tie or when none does. Supplied column names MUST NOT be
+  used.
+- A supplied point no code links MUST be linked to its level's unit when
+  that level has exactly one unit and exactly one supplied point. A point
+  whose code is on several units MUST be linked to the one of them that
+  `ST_Covers` it, when exactly one does. Both links MUST pass the checks
+  below like any other.
+- A supplied point at a level the run doesn't package MUST be skipped and
+  counted.
+- A supplied point within `CENTROID_TOLERANCE` degrees of its unit's
+  `ST_Centroid`, or within `CENTRE_SHARE` of the inscribed circle's radius
+  of its centre, MUST be left out as `auto-placed` (warn).
+- `unknown-code`, `ambiguous-code` (a code on two units), `outside-unit`
+  (not `ST_Covers`ed by its unit) and `duplicate` (two usable points for one
+  unit) MUST be error rows, the point left out. With any error row,
+  `package-points` MUST fail after writing the issues report and before
+  writing points, unless the option to write points despite errors is on.
+- Each unit MUST keep its generated point's columns; a usable supplied
+  point MUST replace only its geometry. A `placement` column MUST hold
+  `supplied` or `generated`, raising if the points already have one.
 
 ## Outputs
 

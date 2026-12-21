@@ -29,6 +29,7 @@ const REASONS: Record<string, string> = {
   "complex:new": "formed by a complex N:M change, new code assigned",
 };
 
+const ROOT_CODED_REASON = "level 1 code repeated the root code, numbered code assigned";
 const COLLIDED_REASON =
   "moved under a new parent where its code is already taken, new code assigned";
 
@@ -80,6 +81,61 @@ async function fetchIntMap(
   const out = new Map<number, number>();
   for (const r of rows) out.set(Number(r.k), Number(r.v));
   return out;
+}
+
+type Identity = [string | null, string | null];
+
+async function columnNames(conn: AsyncDuckDBConnection, table: string): Promise<Set<string>> {
+  const desc = (await conn.query(`DESCRIBE ${quoteIdent(table)}`)).toArray() as Array<{
+    column_name: string;
+  }>;
+  return new Set(desc.map((r) => r.column_name));
+}
+
+// Each unit's (code, name) at level, or empty when dissolve dropped a column.
+async function identities(
+  conn: AsyncDuckDBConnection,
+  table: string,
+  side: SideLevels,
+  level: number | null,
+): Promise<Map<number, Identity>> {
+  const out = new Map<number, Identity>();
+  // Dissolve drops a coarser level's columns when one code sits under several parents.
+  const columns = await columnNames(conn, table);
+  if (level === null || !columns.has(side.columns.get(level)!)) return out;
+  const name = side.names.get(level) ?? null;
+  const nameSql = name !== null && columns.has(name) ? quoteIdent(name) : "NULL";
+  const rows = (
+    await conn.query(
+      `SELECT fid, ${quoteIdent(side.columns.get(level)!)} AS code, ${nameSql} AS name FROM ${quoteIdent(table)}`,
+    )
+  ).toArray() as Array<{ fid: number | bigint; code: string | null; name: string | null }>;
+  for (const r of rows) out.set(Number(r.fid), [r.code, r.name]);
+  return out;
+}
+
+// Level codes with a next-level unit that isn't a filled-down copy of them.
+async function subdividedCodes(
+  conn: AsyncDuckDBConnection,
+  table: string,
+  side: SideLevels,
+  level: number,
+): Promise<Set<string>> {
+  const child = side.columns.get(level + 1);
+  if (child === undefined) return new Set();
+  const code = quoteIdent(side.columns.get(level)!);
+  let differs = `${quoteIdent(child)} IS DISTINCT FROM ${code}`;
+  const name = side.names.get(level) ?? null;
+  const childName = side.names.get(level + 1) ?? null;
+  if (name && childName)
+    differs += ` OR ${quoteIdent(childName)} IS DISTINCT FROM ${quoteIdent(name)}`;
+  const rows = (
+    await conn.query(`--sql
+      SELECT DISTINCT ${code} AS code FROM ${quoteIdent(table)}
+      WHERE ${quoteIdent(child)} IS NOT NULL AND (${differs})
+    `)
+  ).toArray() as Array<{ code: string }>;
+  return new Set(rows.map((r) => r.code));
 }
 
 // Collapses every linked pair's own match_method to one value, joined if mixed.
@@ -251,17 +307,48 @@ export async function assignLevel(
   const levelNewCodes = new Map<number, string>();
 
   const oldCodes = new Set([...oldCodeByFid.values()].filter((c) => c !== null));
+  const oldParentByFid = await identities(conn, `cu_dsl_${n}_a`, sideA, prevLevel);
+  const newParentByFid = await identities(conn, `cu_dsl_${n}_b`, sideB, prevLevel);
+  const newOwnByFid = await identities(conn, `cu_dsl_${n}_b`, sideB, n);
+
+  function retainedCode(aFid: number, bFid: number): string {
+    const oldCode = oldCodeByFid.get(aFid)!;
+    const parent = newParentCode(bFid);
+    // An undivided unit repeats its parent's code (the root's at level 1).
+    if (
+      oldCode === oldParentByFid.get(aFid)?.[0] ||
+      (prevLevel === null && oldCode === fmt.rootCode)
+    ) {
+      return parent;
+    }
+    return rewriteChildCode(oldCode, parent, fmt);
+  }
+
+  // A level 1 code repeating the root (XAP for admin0 XAP) gets a numbered one
+  // once its NEW unit is subdivided.
+  const subdivided = await subdividedCodes(conn, "cu_b_input", sideB, n);
+  const rootCoded = new Set<number>();
+  for (const [clusterId, c] of clusters) {
+    if (prevLevel !== null || !c.a.length || !c.b.length) continue;
+    const own = newOwnByFid.get(c.b[0])?.[0];
+    if (oldCodeByFid.get(c.a[0]) === fmt.rootCode && own != null && subdivided.has(own)) {
+      rootCoded.add(clusterId);
+    }
+  }
+
   // A code kept as-is wins; a rewritten one that repeats any OLD code or an
   // earlier rewrite (a unit moved under a new parent) gets a new code.
   const rewritten = new Map<number, string>();
   const original = new Map<number, string>();
   for (const [clusterId, c] of clusters) {
-    if (!retainClasses.has(c.cls)) continue;
-    const oldCode = oldCodeByFid.get(c.a[0])!;
-    rewritten.set(clusterId, rewriteChildCode(oldCode, newParentCode(c.b[0]), fmt));
-    original.set(clusterId, oldCode);
+    if (!retainClasses.has(c.cls) || rootCoded.has(clusterId)) continue;
+    rewritten.set(clusterId, retainedCode(c.a[0], c.b[0]));
+    original.set(clusterId, oldCodeByFid.get(c.a[0])!);
   }
   const collided = collisions(rewritten, original, oldCodes);
+  for (const clusterId of rootCoded) {
+    if (retainClasses.has(clusters.get(clusterId)!.cls)) collided.add(clusterId);
+  }
 
   for (const [clusterId, c] of clusters) {
     const rel = c.cls;
@@ -391,7 +478,11 @@ export async function assignLevel(
         cls: rel,
         matchMethod: pairMethod.get(`${aFid}:${bFid}`) ?? null,
         similarity: bestSimilarity([[aFid, bFid]], pairIou),
-        reason: collided.has(clusterId) ? COLLIDED_REASON : undefined,
+        reason: rootCoded.has(clusterId)
+          ? ROOT_CODED_REASON
+          : collided.has(clusterId)
+            ? COLLIDED_REASON
+            : undefined,
       });
       continue;
     }
@@ -419,12 +510,22 @@ export async function assignLevel(
     throw new Error(`unexpected relationship_class ${JSON.stringify(rel)}`);
   }
 
-  if (newBatch.length > 0) {
+  // A filled-down NEW unit repeats its parent's code and name, so takes its code.
+  const assigned = new Map<string, string>();
+  for (const [key, parent] of newBatch) {
+    const bFid = newBatchMeta.get(key)!.bFid;
+    const up = newParentByFid.get(bFid);
+    const own = newOwnByFid.get(bFid);
+    if (up && own && own[0] === up[0] && own[1] === up[1]) assigned.set(key, parent);
+  }
+  const toNumber = newBatch.filter(([key]) => !assigned.has(key));
+
+  if (toNumber.length > 0) {
     const staging = "cu_assign_new";
     await conn.query(
       `CREATE OR REPLACE TEMP TABLE ${quoteIdent(staging)} (fid_key VARCHAR, b_fid BIGINT, parent_code VARCHAR)`,
     );
-    const values = newBatch
+    const values = toNumber
       .map(([k, p]) => `(${sqlStr(k)}, ${newBatchMeta.get(k)!.bFid}, ${sqlStr(p)})`)
       .join(", ");
     await conn.query(`INSERT INTO ${quoteIdent(staging)} VALUES ${values}`);
@@ -438,30 +539,31 @@ export async function assignLevel(
       level: n,
       existingCodes: [...retainedCodes, ...oldCodes],
     });
-    const assigned = (
+    const numbered = (
       await conn.query(`SELECT fid_key, code_val FROM ${quoteIdent(staging)}`)
     ).toArray() as Array<{ fid_key: string; code_val: string }>;
     await conn.query(`DROP TABLE IF EXISTS ${quoteIdent(staging)}`);
+    for (const { fid_key, code_val } of numbered) assigned.set(fid_key, code_val);
+  }
 
-    for (const { fid_key, code_val } of assigned) {
-      const meta = newBatchMeta.get(fid_key)!;
-      levelNewCodes.set(meta.bFid, code_val);
-      changelog.push({
-        level: n,
-        oldCode: meta.oldCode,
-        oldName: meta.oldName,
-        newCode: code_val,
-        newName: newNameByFid.get(meta.bFid) ?? null,
-        relationshipClass: meta.cls,
-        clusterId: meta.clusterId,
-        matchMethod: meta.matchMethod,
-        similarity: meta.similarity,
-        codeOutcome: "new",
-        reason: meta.reason ?? REASONS[`${meta.cls}:new`],
-        predecessorCode: meta.predecessor,
-        bFid: meta.bFid,
-      });
-    }
+  for (const [fidKey, newCode] of assigned) {
+    const meta = newBatchMeta.get(fidKey)!;
+    levelNewCodes.set(meta.bFid, newCode);
+    changelog.push({
+      level: n,
+      oldCode: meta.oldCode,
+      oldName: meta.oldName,
+      newCode,
+      newName: newNameByFid.get(meta.bFid) ?? null,
+      relationshipClass: meta.cls,
+      clusterId: meta.clusterId,
+      matchMethod: meta.matchMethod,
+      similarity: meta.similarity,
+      codeOutcome: "new",
+      reason: meta.reason ?? REASONS[`${meta.cls}:new`],
+      predecessorCode: meta.predecessor,
+      bFid: meta.bFid,
+    });
   }
 
   newCodeByFid.set(n, levelNewCodes);

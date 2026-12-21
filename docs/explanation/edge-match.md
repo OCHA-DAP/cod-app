@@ -57,6 +57,14 @@ an optional code-based assignment override is available (see below).
    outside the winning overlay polygon. A
    failing group's input polygons are recorded in `ge_dropped` (with the overlay polygon
    fid and error message) rather than aborting the whole batch.
+   With the restore option on, `restoreDropped` (`$lib/db/restoreDropped.ts`)
+   then takes every `clip-empty` fid, plus every unassigned one
+   without passthrough, and
+   joins their original geometry against the whole overlay layer,
+   `ST_Subdivide`d, with a lone `ST_Intersects`. A polygon with no hit goes
+   back into the result with its own geometry as a `restored` row; one with
+   any hit stays dropped, since a neighbouring overlay polygon's clipped
+   units may hold that land.
 4. **Clean** (`pipeline/index.ts`): `coverageCleanRows` merges
    micro-polygons, then runs one gated `ST_CoverageClean` over every clipped
    row, closing the seams between groups. Passthrough rows are held out of

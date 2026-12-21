@@ -52,6 +52,7 @@ async function mosaic(
     inputFile?: File;
     overlayFile?: File;
     originalFile?: File;
+    restore?: boolean;
   } = {},
 ) {
   const { db: instance } = db();
@@ -65,6 +66,7 @@ async function mosaic(
     opts.columns ?? {},
     opts.carry ?? [],
     opts.clean ?? true,
+    opts.restore ?? false,
   );
   const columns = await exportColumns("mosaic");
   const ids = (await rows<{ id: number }>("SELECT id FROM '_export.parquet' ORDER BY id")).map(
@@ -85,6 +87,19 @@ test("the issues record clip-empty inputs", async () => {
     expect(i.overlayFid).toBe(1);
     expect(i.reason).not.toBeNull();
   }
+});
+
+test("restore keeps a unit outside every overlay", async () => {
+  const { issues, ids } = await mosaic(INPUT, OVERLAY, { restore: true });
+  expect(issues.map((i) => [i.unitA, i.kind]).sort()).toEqual([
+    [3, "clip-empty"],
+    [4, "restored"],
+  ]);
+  expect(ids).toEqual([1, 2, 4]);
+  const kept = await scalar(`--sql
+    SELECT ST_Equals(geometry, ST_GeomFromText('${INPUT[3][1]}')) FROM '_export.parquet' WHERE id = 4
+  `);
+  expect(kept).toBe(true);
 });
 
 test("no issues when nothing is dropped", async () => {

@@ -7,6 +7,7 @@ import { detectLevels } from "$lib/tools/schema-fill/pipeline/levels";
 import { detectLevelsWithRoot } from "$lib/tools/schema-map/pipeline/levelColumns";
 import type { TargetSchema } from "$lib/tools/schema-map/pipeline/targetSchema";
 import { buildBoundaries } from "./boundaries";
+import { applyReferenceLines } from "./reference";
 import { layerBounds } from "$lib/db/layerView";
 
 export type { TargetSchema } from "$lib/tools/schema-map/pipeline/targetSchema";
@@ -16,6 +17,7 @@ export interface PackageLinesResult {
   resultGeoJSON: string;
   bounds: [number, number, number, number] | null;
   levels: number[];
+  warnings: string[];
 }
 
 export async function runPackageLines(
@@ -24,6 +26,7 @@ export async function runPackageLines(
   depthColumn: string = DEFAULT_DEPTH_COLUMN,
   minLevel: number | null = null,
   checkTopology = true,
+  reference: string | null = null,
 ): Promise<PackageLinesResult> {
   await mergeMicroPolygons(conn, "layer_01", "layer_01", "pl_micro");
   if (checkTopology) await checkNoOverlaps(conn, "layer_01");
@@ -42,8 +45,20 @@ export async function runPackageLines(
     throw new Error("no admin hierarchy level detected");
   }
 
-  await buildBoundaries(conn, "pl_input", "pl_lines", levels, schema, depthColumn, minLevel);
+  const code = await buildBoundaries(
+    conn,
+    "pl_input",
+    "pl_lines",
+    levels,
+    schema,
+    depthColumn,
+    minLevel,
+  );
   await conn.query(`DROP TABLE IF EXISTS pl_input`);
+  const warnings =
+    reference === null
+      ? []
+      : await applyReferenceLines(conn, "pl_lines", "pl_lines", reference, code, depthColumn);
 
   await conn.query(`--sql
     CREATE OR REPLACE TABLE pl_combined AS SELECT row_number() OVER () AS fid, * FROM pl_lines
@@ -58,5 +73,5 @@ export async function runPackageLines(
 
   const resultGeoJSON = await tableToGeoJSON(conn, "pl_geom", "pl_attr");
 
-  return { resultGeoJSON, bounds, levels };
+  return { resultGeoJSON, bounds, levels, warnings };
 }

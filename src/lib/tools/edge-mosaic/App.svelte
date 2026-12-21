@@ -13,7 +13,9 @@
   import { duckdbState, initDuckDB, withDb } from "$lib/db/duckdb.svelte";
   import { onMount, untrack } from "svelte";
   import { PipelineError, runMosaic, type MosaicIssueRow } from "./pipeline/index";
+  import { codeJoin } from "$lib/db/codeJoin";
   import type { ColumnGuess } from "$lib/db/columns";
+  import { boolParam, syncParam } from "$lib/utils/syncParam.svelte";
 
   const STAGE_LABELS = [
     "Loading input",
@@ -46,6 +48,7 @@
   let issuesGeoJSON = $state<string | null>(null);
   let invalidEdgeCount = $state(0);
   let skipClean = $state(false);
+  let restore = $state(false);
   const gapCount = $derived(issues.filter((i) => i.kind === "gap").length);
 
   // Optional code-join override (docs/adr/0045): defaults to "(none)" so the
@@ -58,6 +61,8 @@
 
   let clearMap: (() => void) | undefined;
 
+  syncParam("skipClean", boolParam, () => skipClean, (v) => (skipClean = v));
+  syncParam("restore", boolParam, () => restore, (v) => (restore = v));
   onMount(() => {
     initDuckDB();
   });
@@ -82,7 +87,7 @@
     const _c = inputMatchColumn;
     const _p = overlayMatchColumn;
     untrack(() => {
-      if (!resultGeoJSON || running) return;
+      if (!canRerun()) return;
       if ((inputMatchColumn == null) !== (overlayMatchColumn == null)) return;
       handleRun();
     });
@@ -91,7 +96,7 @@
   $effect(() => {
     const _cols = carryOverlayColumns;
     untrack(() => {
-      if (!resultGeoJSON || running) return;
+      if (!canRerun()) return;
       handleRun();
     });
   });
@@ -99,10 +104,24 @@
   $effect(() => {
     const _o = originalFiles;
     untrack(() => {
-      if (!resultGeoJSON || running) return;
+      if (!canRerun()) return;
       handleRun();
     });
   });
+
+  $effect(() => {
+    const _s = skipClean;
+    const _r = restore;
+    untrack(() => {
+      if (!canRerun()) return;
+      handleRun();
+    });
+  });
+
+  // An error counts too, so a setting that avoids a failure can be tried.
+  function canRerun(): boolean {
+    return (resultGeoJSON ?? error) !== null && !running && inputFiles.length > 0 && overlayFiles.length > 0;
+  }
 
   async function handleRun(): Promise<void> {
     clearMap?.();
@@ -135,9 +154,10 @@
           currentStage = stage;
           stageLabel = label;
         },
-        { overlayMatchColumn: overlayMatchColumn ?? undefined, inputMatchColumn: inputMatchColumn ?? undefined },
+        codeJoin(inputMatchColumn, overlayMatchColumn),
         carryOverlayColumns,
         !skipClean,
+        restore,
       ));
 
       resultGeoJSON = result.mosaicGeoJSON;
@@ -185,6 +205,7 @@
   }
 
   const clipEmptyCount = $derived(issues.filter((i) => i.kind === "clip-empty").length);
+  const restoredCount = $derived(issues.filter((i) => i.kind === "restored").length);
   const microCount = $derived(
     issues.filter((i) => i.kind === "micro-polygon" || i.kind === "sliver-gap").length,
   );
@@ -261,6 +282,10 @@
         <input type="checkbox" bind:checked={skipClean} disabled={running} />
         <span>Skip the final clean, for very large layers (seams are listed as issues)</span>
       </label>
+      <label class="check-field">
+        <input type="checkbox" bind:checked={restore} disabled={running} />
+        <span>Keep dropped polygons that no overlay polygon touches, such as small islands, as they are</span>
+      </label>
     </AdvancedOptions>
 
     {#if running || errorStage > 0}
@@ -294,10 +319,16 @@
             {clipEmptyCount === 1 ? "was" : "were"} clipped away, see the issues download.
           </p>
         {/if}
+        {#if restoredCount > 0}
+          <p class="info-line">
+            {restoredCount} input polygon{restoredCount === 1 ? " touches" : "s touch"} no overlay polygon and
+            {restoredCount === 1 ? "was" : "were"} kept as {restoredCount === 1 ? "it was" : "they were"}.
+          </p>
+        {/if}
         {#if microCount + detachedMerged + detachedKept > 0}
           <p class="info-line"><CleanupNote count={microCount + detachedMerged + detachedKept} /></p>
         {/if}
-        {#each originalWarnings as w (w)}
+        {#each originalWarnings as w}
           <p class="warn-line">{w}</p>
         {/each}
         {#if invalidEdgeCount > 0}

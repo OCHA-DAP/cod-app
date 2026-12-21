@@ -34,7 +34,24 @@ test("a coarser level keeps the input column order", async () => {
     "geometry",
     "adm1_pcode",
     "adm1_name",
+    "level",
   ]);
+});
+
+test("level is each unit's own depth capped per file", async () => {
+  await load(`SELECT * EXCLUDE (wkt) REPLACE (CASE WHEN adm1_pcode = 'P2' THEN 'P2' ELSE adm2_pcode END AS adm2_pcode),
+      ST_GeomFromText(wkt) AS geom, CASE WHEN adm1_pcode = 'P2' THEN 1 ELSE 2 END AS level FROM (${BASE})`);
+  await runPackagePolygons(conn, SCHEMA);
+  expect(await rows("SELECT adm1_pcode, level FROM pp_attr_1 ORDER BY ALL")).toEqual([
+    { adm1_pcode: "P1", level: 1 },
+    { adm1_pcode: "P2", level: 1 },
+  ]);
+});
+
+test("level is added when the input has none", async () => {
+  await load();
+  await runPackagePolygons(conn, SCHEMA);
+  expect(await rows("SELECT DISTINCT level FROM pp_attr_1")).toEqual([{ level: 1 }]);
 });
 
 test("mismatched name and code prefixes drop the finer names", async () => {

@@ -58,6 +58,32 @@ tools.
   one of its own fixed output column names (`left_fid`, `right_fid`,
   `geom`), checked before any query runs.
 
+## Reference lines
+
+- `package-lines` MAY accept an optional reference line layer (`reference`
+  URL param), and MUST raise, listing them, on any `a_*`/`b_*` column it
+  lacks for a `b_*` column of the output, and when the input has no code
+  column to match sides on.
+- A reference line matches an output row when its whole length lies within
+  `2 * SNAP_TOLERANCE` of the row and its sides match. For an exterior
+  row, either side's code must equal the row's `a_*` code. For a shared
+  row at the coarsest shared depth, the line must have the same two codes,
+  in either order. Other reference lines MUST be ignored, and a line drawn
+  twice MUST count once.
+- `package-lines` MUST raise, giving the row count and the uncovered
+  metres, when the matching lines leave part of an exterior row uncovered.
+- Each exterior row MUST be cut where one matching line ends and the next
+  begins, at the nearer of the row's own two vertices on either side of
+  that break, with a warning giving the distance when a break moves more
+  than `2 * SNAP_TOLERANCE`. A piece left with no length MUST be dropped.
+  Every piece keeps the row's own vertices, `a_*` and depth, and takes
+  `b_*` from its reference line's side whose code isn't the row's.
+- Every reference column the output lacks, other than `fid` and the depth
+  column (e.g. `line_code`, `line_type`), MUST be added to the output. Cut
+  pieces take it from their own line, and shared rows at the coarsest
+  shared depth take it from their longest matching line. Every other row
+  gets NULL.
+
 ## Outputs
 
 - `package-lines` performs no topology hard gate; it is a derived

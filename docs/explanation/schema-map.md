@@ -107,7 +107,17 @@ fallback to fall back to.
    `bracketLevel`) - leftover columns slotted into the nearest chain level
    by cardinality range, resolved to `name`, `supplemental`, or
    `ambiguous`.
-8. **Sort + output** (`pipeline/inference.ts`'s final sort,
+8. **Attributes** (`pipeline/inference.ts`'s `mapAttributes`, over
+   `pipeline/anchors.ts`'s `levelAttributeColumns`) - a leftover column
+   that carries one level's naming anchor and holds one value per unit of
+   that level, such as a unit type, becomes that level's `attribute`,
+   targeted at the level's prefix, number and the column's own remaining
+   name (`adm3_type`). A unit type with 3 values brackets into level 1 by
+   count but varies within level 1 units, so only the anchor and the
+   per-unit check place it at its own level, the same rule packaging uses
+   to complete a level's columns. Every other column with several values
+   is named in one warning, since applying drops it.
+9. **Sort + output** (`pipeline/inference.ts`'s final sort,
    `pipeline/outputs.ts`'s `writeCrosswalkTable`) - finest-level-first
    ordering, written to a `sm_crosswalk` DuckDB table for CSV export via
    `$lib/db/export.ts`.
@@ -197,8 +207,8 @@ are type checks, never name checks.
 
 `pipeline/inference.ts`'s `resolveColumns` is the whole structural
 resolution pipeline (candidate columns through chain-building through
-bracketing) minus the final crosswalk sort; `inferSchemaMap` is a thin
-wrapper around it. `schema-fill`'s auto-detect path and the `package-*`
+bracketing) minus attributes and the final crosswalk sort;
+`inferSchemaMap` adds those two. `schema-fill`'s auto-detect path and the `package-*`
 tools' level-detection engine both consume `resolveColumns` directly, so no
 tool's structural understanding of a file can drift from schema-map's own.
 

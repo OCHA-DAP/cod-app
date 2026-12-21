@@ -107,6 +107,7 @@ with other tools.
 - `edge-match` MUST report, per group, whether it succeeded or failed, and MUST
   report the total count of unassigned input polygons, the total count of
   input polygons excluded via a failed group, the count clipped to empty,
+  the count restored,
   the counts of clip-detached pieces merged and kept, the count of
   residual gaps and the count of invalid-edge pairs. In assign-one mode it MUST also report
   the winning overlay polygon.
@@ -135,3 +136,10 @@ with other tools.
   extension and the final clean unaffected.
 - `edge-match` MUST offer an option to skip the final clean, off by
   default.
+- `edge-match` MUST offer an option to restore dropped polygons, off by
+  default. With it, an input polygon dropped as `clip-empty` or, without passthrough, left
+  `unassigned` MUST be kept with its own geometry when it intersects no
+  overlay polygon at all, and MUST be reported as a `restored` issue row
+  instead. One that intersects any overlay polygon MUST stay dropped with
+  its `clip-empty` or `unassigned` row. Restored rows MUST go through the
+  clean like the rest.

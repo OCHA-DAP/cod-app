@@ -18,6 +18,9 @@ export interface LevelPlan {
   // The level's own identity columns, each mapped to its generic output name.
   rename: Map<string, string>;
   isRoot: boolean;
+  // The level's code column, and its output name when the points carry it.
+  code: string | null;
+  codeName: string | null;
 }
 
 async function tableColumns(conn: AsyncDuckDBConnection, table: string): Promise<string[]> {
@@ -97,7 +100,14 @@ export async function resolvePointLevelPlans(
     const code = groupBy.length ? groupBy[0] : (codes.get(n) ?? null);
     const renames = levelFamilyNames(families, n, code);
     const rename = new Map(own.map((c): [string, string] => [c, renames.get(c) ?? c]));
-    plans.push({ level: n, groupBy, rename, isRoot: !!levelColumns?.get(n)?.isRoot });
+    plans.push({
+      level: n,
+      groupBy,
+      rename,
+      isRoot: !!levelColumns?.get(n)?.isRoot,
+      code,
+      codeName: code === null ? null : (renames.get(code) ?? code),
+    });
   }
   return plans;
 }

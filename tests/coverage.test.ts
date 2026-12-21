@@ -16,6 +16,9 @@ import { closeNotches, detectNotches } from "$lib/db/notches";
 import { loadFixture, ready, rows, run, scalar, table } from "./helpers";
 import sxmMafNotchUrl from "./fixtures/sxm_maf_notch.parquet?url";
 import nldNotchThrowUrl from "./fixtures/nld_notch_throw.parquet?url";
+import namZafNotchUrl from "./fixtures/nam_zaf_notch.parquet?url";
+import nerHoleNotchUrl from "./fixtures/ner_hole_notch.parquet?url";
+import ukrCrossPairNotchUrl from "./fixtures/ukr_cross_pair_notch.parquet?url";
 
 let conn: Awaited<ReturnType<typeof ready>>;
 beforeAll(async () => {
@@ -787,6 +790,45 @@ describe("notches", () => {
         bool_and(ST_GeometryType(geom) IN ('POLYGON', 'MULTIPOLYGON')) AS polygonal FROM units`),
     ).toEqual([{ valid: true, polygonal: true }]);
   });
+
+  async function notchFixture(name: string, url: string): Promise<[number, number, number]> {
+    await loadFixture(url, `${name}.parquet`);
+    await run(`CREATE OR REPLACE TABLE units AS
+      SELECT row_number() OVER (ORDER BY a.adm0_id) AS fid, g.geom
+      FROM layer_01 g JOIN layer_attr a USING (fid) ORDER BY fid`);
+    await run("CREATE OR REPLACE TABLE before AS SELECT * FROM units");
+    const closed = await closeNotches(conn, "units");
+    const left = await detectNotches(conn, "units", "after");
+    const [{ taken }] = await rows<{ taken: number }>(`--sql
+      SELECT max(ST_Area(ST_Intersection(u.geom, ST_Difference(o.geom, s.geom)))) AS taken
+      FROM units u JOIN before s USING (fid)
+      JOIN before o ON o.fid <> u.fid`);
+    return [closed, left, taken];
+  }
+
+  test.each([
+    ["nam_zaf_notch", namZafNotchUrl, 1, 0],
+    ["ner_hole_notch", nerHoleNotchUrl, 1, 0],
+  ])("closeNotches never takes a neighbour's land (%s)", async (name, url, pairs, left) => {
+    const [closed, after, taken] = await notchFixture(name, url);
+    expect([closed, after]).toEqual([pairs, left]);
+    expect(taken).toBeCloseTo(0, 12);
+  });
+
+  test("closeNotches leaves a pair open when WASM GEOS throws on its fix", async () => {
+    const [, , taken] = await notchFixture("ukr_cross_pair_notch", ukrCrossPairNotchUrl);
+    expect(taken).toBeCloseTo(0, 12);
+  });
+
+  // Canary: py closes all 4 pairs, leaving 2 notches; each fix throws in WASM GEOS.
+  test.fails("closeNotches closes py's Ukraine cross-pair notches", async () => {
+    const [closed, left] = await notchFixture("ukr_cross_pair_notch", ukrCrossPairNotchUrl);
+    expect([closed, left]).toEqual([4, 2]);
+  });
+
+  test.todo(
+    "closeNotches leaves a pair open when it would take land (py monkeypatch, no TS counterpart)",
+  );
 
   test("detectNotches survives a WASM noding error near a coastline", async () => {
     await loadFixture(nldNotchThrowUrl, "nld_notch_throw.parquet");

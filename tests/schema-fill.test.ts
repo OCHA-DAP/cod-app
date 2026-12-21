@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from "vitest";
-import { runPackagePolygons } from "$lib/tools/package-polygons/pipeline";
+import { runDissolveCore } from "$lib/tools/package-polygons/pipeline/dissolveCore";
 import { runSchemaFill, type TargetSchema } from "$lib/tools/schema-fill/pipeline";
 import { detectLevels } from "$lib/tools/schema-fill/pipeline/levels";
 import { DEFAULT_TARGET_SCHEMA } from "$lib/tools/schema-map/pipeline/targetSchema";
@@ -44,7 +44,6 @@ const LEAF_ROWS: Row[] = [
     wkt: "POLYGON((5 5, 6 5, 6 6, 5 6, 5 5))",
   },
 ];
-const ADM_CODE = { nameField: "adm{n}_name", codeField: "adm{n}_code" };
 
 let conn: Awaited<ReturnType<typeof ready>>;
 beforeAll(async () => {
@@ -73,10 +72,10 @@ const find = (out: Row[], a: string, b: string | null, c: string | null) =>
 
 test("fills down and stamps depth", async () => {
   const { columns, out } = await fill(LEAF_ROWS);
-  expect(columns).toContain("adm_lvl");
-  expect(find(out, "AA", "AA01", "AA0101").adm_lvl).toBe(3);
-  expect(find(out, "AA", "AA02", "AA02")).toMatchObject({ adm_lvl: 2, adm3_name: "Prov2" });
-  expect(find(out, "BB", "BB", "BB")).toMatchObject({ adm_lvl: 1, adm3_name: "Country B" });
+  expect(columns).toContain("level");
+  expect(find(out, "AA", "AA01", "AA0101").level).toBe(3);
+  expect(find(out, "AA", "AA02", "AA02")).toMatchObject({ level: 2, adm3_name: "Prov2" });
+  expect(find(out, "BB", "BB", "BB")).toMatchObject({ level: 1, adm3_name: "Country B" });
 });
 
 test("keeps input column order", async () => {
@@ -84,7 +83,7 @@ test("keeps input column order", async () => {
   const reordered = LEAF_ROWS.map((r) =>
     Object.fromEntries([...order, "adm1_code", "wkt"].map((c) => [c, r[c]])),
   );
-  expect((await fill(reordered)).columns).toEqual([...order, "adm1_code", "adm_lvl"]);
+  expect((await fill(reordered)).columns).toEqual([...order, "adm1_code", "level"]);
 });
 
 test("extends to a single level", async () => {
@@ -92,7 +91,7 @@ test("extends to a single level", async () => {
     { adm1_code: "AA", adm1_name: "Country A", wkt: LEAF_ROWS[0].wkt },
     { adm1_code: "BB", adm1_name: "Country B", wkt: LEAF_ROWS[3].wkt },
   ]);
-  expect(out.map((r) => [r.adm1_code, r.adm_lvl]).sort()).toEqual([
+  expect(out.map((r) => [r.adm1_code, r.level]).sort()).toEqual([
     ["AA", 1],
     ["BB", 1],
   ]);
@@ -120,7 +119,7 @@ test("custom target schema", async () => {
     ],
     { nameField: "level{n}_name", codeField: "level{n}_id" },
   );
-  expect(columns).toContain("adm_lvl");
+  expect(columns).toContain("level");
 });
 
 test("mismatched name and code prefixes both fill", async () => {
@@ -144,7 +143,7 @@ test("mismatched name and code prefixes both fill", async () => {
     { nameField: "NAME_{n}", codeField: "GID_{n}" },
   );
   const sorted = [...out].sort((a, b) => String(a.GID_2).localeCompare(String(b.GID_2)));
-  expect(sorted.map((r) => [r.NAME_2, r.adm_lvl])).toEqual([
+  expect(sorted.map((r) => [r.NAME_2, r.level])).toEqual([
     ["District1", 2],
     [null, 2],
   ]);
@@ -153,7 +152,7 @@ test("mismatched name and code prefixes both fill", async () => {
 test("custom depth column name", async () => {
   const { columns } = await fill(LEAF_ROWS, null, "my_depth");
   expect(columns).toContain("my_depth");
-  expect(columns).not.toContain("adm_lvl");
+  expect(columns).not.toContain("level");
 });
 
 test("fills a fieldmaps-shaped column family set", async () => {
@@ -177,26 +176,25 @@ test("fills a fieldmaps-shaped column family set", async () => {
     { nameField: "adm{n}_name", codeField: "adm{n}_id" },
   );
   const sorted = [...out].sort((a, b) => String(a.adm2_id).localeCompare(String(b.adm2_id)));
-  expect(
-    sorted.map((r) => [r.adm2_src, r.adm2_name, r.adm2_name1, r.adm2_name2, r.adm_lvl]),
-  ).toEqual([
-    ["src-AA", "Country A", "Country A (fr)", "Country A (es)", 1],
-    ["src-AA01", "Prov1", "Prov1 (fr)", "Prov1 (es)", 2],
-  ]);
+  expect(sorted.map((r) => [r.adm2_src, r.adm2_name, r.adm2_name1, r.adm2_name2, r.level])).toEqual(
+    [
+      ["src-AA", "Country A", "Country A (fr)", "Country A (es)", 1],
+      ["src-AA01", "Prov1", "Prov1 (fr)", "Prov1 (es)", 2],
+    ],
+  );
 });
 
 test("dissolve after fill keeps the depth column", async () => {
   await fill(LEAF_ROWS);
-  await layer("SELECT * EXCLUDE (geometry), geometry AS geom FROM '_export.parquet'");
-  await runPackagePolygons(conn, ADM_CODE);
-  await exportColumns("package_polygons_level_2");
-  expect(await rows("SELECT adm2_code, adm_lvl FROM '_export.parquet' ORDER BY adm2_code")).toEqual(
-    [
-      { adm2_code: "AA01", adm_lvl: 3 },
-      { adm2_code: "AA02", adm_lvl: 2 },
-      { adm2_code: "BB", adm_lvl: 1 },
-    ],
+  await conn.query(
+    "CREATE OR REPLACE TABLE sf_filled AS SELECT * EXCLUDE (geometry), geometry AS geom FROM '_export.parquet'",
   );
+  await runDissolveCore(conn, "sf_filled", "sf_dissolved", { groupBy: ["adm2_code", "adm1_code"] });
+  expect(await rows("SELECT adm2_code, level FROM sf_dissolved ORDER BY adm2_code")).toEqual([
+    { adm2_code: "AA01", level: 3 },
+    { adm2_code: "AA02", level: 2 },
+    { adm2_code: "BB", level: 1 },
+  ]);
 });
 
 test("falls back to level zero when present", async () => {
@@ -223,7 +221,7 @@ test("falls back to level zero when present", async () => {
       wkt: "POLYGON((5 5, 6 5, 6 6, 5 6, 5 5))",
     },
   ]);
-  expect(out.map((r) => [r.adm0_code, r.adm1_code, r.adm1_name, r.adm_lvl]).sort()).toEqual([
+  expect(out.map((r) => [r.adm0_code, r.adm1_code, r.adm1_name, r.level]).sort()).toEqual([
     ["AA", "AA01", "Prov1", 1],
     ["AA", "AA02", "Prov2", 1],
     ["BB", "BB", "Country B", 0],
@@ -255,7 +253,7 @@ test("pins to each row's own real depth by default", async () => {
     adm2_name: null,
     adm3_code: "DZ01",
     adm3_name: null,
-    adm_lvl: 2,
+    level: 2,
   });
 });
 
@@ -300,18 +298,18 @@ test("per-row depth scoping", async () => {
       String(a.adm1_code).localeCompare(String(b.adm1_code)) ||
       String(a.adm3_code).localeCompare(String(b.adm3_code)),
   );
-  expect(sorted.slice(0, 3).map((r) => [r.adm1_code, r.adm2_name, r.adm3_name, r.adm_lvl])).toEqual(
-    [
-      ["AA", "Country A", "Country A", 1],
-      ["BB", null, null, 2],
-      ["CC", "Prov1", "Dist1_1", 3],
-    ],
-  );
+  expect(sorted.slice(0, 3).map((r) => [r.adm1_code, r.adm2_name, r.adm3_name, r.level])).toEqual([
+    ["AA", "Country A", "Country A", 1],
+    ["BB", null, null, 2],
+    ["CC", "Prov1", "Dist1_1", 3],
+  ]);
 });
 
-test("depth column collision raises", async () => {
-  await expect(fill(LEAF_ROWS.map((r) => ({ ...r, adm_lvl: 1 })))).rejects.toThrow(
-    /adm_lvl.*already exists/,
+test("an existing depth column is replaced", async () => {
+  const levels = async (rs: Row[]) =>
+    (await fill(rs)).out.map((r) => Number(r.level)).sort((a, b) => a - b);
+  expect(await levels(LEAF_ROWS.map((r) => ({ ...r, level: 99 })))).toEqual(
+    await levels(LEAF_ROWS),
   );
 });
 

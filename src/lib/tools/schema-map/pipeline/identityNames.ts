@@ -37,7 +37,7 @@ export async function checkIdentityNames(
   conn: AsyncDuckDBConnection,
   table: string,
   schema: TargetSchema | null,
-  depthColumn = "adm_lvl",
+  depthColumn = "level",
 ): Promise<void> {
   const reserved = ["fid", "geom", "geometry", depthColumn];
   if (schema !== null) {

@@ -44,7 +44,7 @@ at level `k`, including one that's a row's genuine, correctly-recorded value
 because that row's own hierarchy stops exactly at `k`. That's indistinguishable,
 column-by-column, from a `NULL` that only exists because the row is coarser
 and level `k` was never populated for it at all. The fix is a per-row depth
-pin: `CASE WHEN "adm_lvl" >= k THEN "adm{k}_name" ELSE (fallback) END`, where
+pin: `CASE WHEN "level" >= k THEN "adm{k}_name" ELSE (fallback) END`, where
 `fallback` is the same deepest-first `COALESCE`-equivalent `CASE` used for the
 depth column itself. A row whose own depth reaches `k` always reads its own
 column verbatim, NULL or not; only a row whose own depth stops short of `k`

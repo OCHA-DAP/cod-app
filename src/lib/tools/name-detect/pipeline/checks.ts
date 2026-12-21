@@ -78,10 +78,11 @@ const duplicate = (source: string): string => `--sql
   SELECT 'duplicate-name', level, name_column, codes[1], name, codes[2], name,
          NULL, printf('%d units under %s share this name: %s',
                       len(codes), coalesce(parent_code, 'the root'),
-                      array_to_string(codes, ', '))
+                      array_to_string(labels, ', '))
   FROM (
     SELECT level, name_column, name_index, parent_code, name,
-           list_sort(list(DISTINCT code)) AS codes
+           list_sort(list(DISTINCT code)) AS codes,
+           list_sort(list(DISTINCT code || coalesce(' (' || attributes || ')', ''))) AS labels
     FROM ${named(source)} GROUP BY ALL
   )
   WHERE len(codes) > 1

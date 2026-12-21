@@ -129,3 +129,6 @@ export const ODD_SPACE_PATTERN = String.raw`[^\P{Zs} ]|[\t\n\r]`;
 
 // Scripts whose letters look alike, so a word mixing them is a likely typo.
 export const CONFUSABLE_SCRIPTS = ["Latin", "Cyrillic", "Greek"];
+
+// A level column with at most this many values is a unit type, shown in reasons.
+export const ATTRIBUTE_MAX_VALUES = 10;

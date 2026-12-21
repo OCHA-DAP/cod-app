@@ -1,0 +1,11 @@
+---
+import Layout from "../../layouts/ToolLayout.astro";
+import App from "$lib/tools/package-capitals/App.svelte";
+---
+
+<Layout
+  title="Package Capitals: give supplied capitals their units' new codes in your browser"
+  description="Browser-only tool that gives each supplied capital the new codes of the admin unit it represents, without moving it."
+>
+  <App client:load />
+</Layout>

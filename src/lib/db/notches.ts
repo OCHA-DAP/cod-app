@@ -292,9 +292,81 @@ function projectNotchSideSql(
   ];
 }
 
+// Removes from ua and ub land others hold now or in table that they didn't
+// hold; gap space both moved sides claim stays with ua.
+async function dropOthersLand(
+  conn: AsyncDuckDBConnection,
+  table: string,
+  ua: number,
+  ub: number,
+): Promise<void> {
+  await conn.query(`--sql
+    UPDATE _notch_one o SET
+      na = ST_CollectionExtract(ST_MakeValid(ST_Difference(
+        o.na, ST_Difference(ST_Union(r.b, r.nbr), r.a)
+      )), 3),
+      nb = ST_CollectionExtract(ST_MakeValid(ST_Difference(
+        o.nb, ST_Difference(ST_Union(ST_Union(r.a, r.nbr), o.na), r.b)
+      )), 3)
+    FROM (
+      SELECT a.geom AS a, b.geom AS b, ST_Union(
+               (SELECT coalesce(ST_Union_Agg(x.geom), 'POLYGON EMPTY'::GEOMETRY)
+                FROM ${table} x, _notch_w w
+                WHERE x.rowid NOT IN (${ua}, ${ub}) AND ST_Intersects(x.geom, w.win)),
+               (SELECT coalesce(ST_Union_Agg(x.geom), 'POLYGON EMPTY'::GEOMETRY)
+                FROM _notch_all x, _notch_w w
+                WHERE x.rnid NOT IN (${ua}, ${ub}) AND ST_Intersects(x.geom, w.win))
+             ) AS nbr
+      FROM ${table} a, ${table} b WHERE a.rowid = ${ua} AND b.rowid = ${ub}
+    ) r
+  `);
+}
+
+// Whether fixed ua or ub holds land another unit held alone in table.
+async function notchPairTakesLand(
+  conn: AsyncDuckDBConnection,
+  table: string,
+  ua: number,
+  ub: number,
+): Promise<boolean> {
+  // Separate statements keep each spatial predicate alone in its ON clause.
+  await conn.query(`--sql
+    CREATE OR REPLACE TABLE _notch_ct AS
+    SELECT x.rowid AS rnid, x.geom FROM ${table} x
+    WHERE x.rowid IN (
+      SELECT t.rowid FROM ${table} t
+      JOIN (SELECT na AS g FROM _notch_one UNION ALL SELECT nb FROM _notch_one) n
+        ON ST_Intersects(t.geom, n.g)
+    )
+  `);
+  await conn.query(`--sql
+    CREATE OR REPLACE TABLE _notch_cn AS
+    SELECT t.rnid, o.rowid AS orid, o.geom FROM _notch_ct t
+    JOIN ${table} o ON ST_Intersects(o.geom, t.geom)
+  `);
+  await conn.query(`--sql
+    CREATE OR REPLACE TABLE _notch_ce AS
+    SELECT t.rnid, ST_Difference(any_value(t.geom), coalesce(
+      ST_Union_Agg(n.geom), 'POLYGON EMPTY'::GEOMETRY)) AS own
+    FROM _notch_ct t
+    LEFT JOIN (SELECT * FROM _notch_cn WHERE orid <> rnid) n USING (rnid)
+    GROUP BY t.rnid
+  `);
+  const res = await conn.query(`--sql
+    SELECT count(*) AS n FROM _notch_ce e,
+         (SELECT ${ua} AS rnid, na AS g FROM _notch_one
+          UNION ALL SELECT ${ub}, nb FROM _notch_one) f
+    WHERE e.rnid <> f.rnid AND ST_Intersects(e.own, f.g)
+      AND ST_Area(ST_Intersection(e.own, f.g)) > 1e-12
+  `);
+  await dropTables(conn, ["_notch_ct", "_notch_cn", "_notch_ce"]);
+  return Number((res.toArray()[0] as { n: number | bigint }).n) > 0;
+}
+
 // Merges holes the fix enclosed between ua and ub into the unit with more border.
 async function fillEnclosedNotchGaps(
   conn: AsyncDuckDBConnection,
+  table: string,
   ua: number,
   ub: number,
 ): Promise<void> {
@@ -329,10 +401,16 @@ async function fillEnclosedNotchGaps(
     WHERE x.rnid NOT IN (${ua}, ${ub}) AND ST_Intersects(x.geom, n.h)
       AND ST_Area(ST_Intersection(x.geom, n.h)) > 0
   `);
+  // Hole land one unit held alone goes back to it, or stays open if not the
+  // pair's; the rest goes by border.
   await conn.query(`--sql
     UPDATE _notch_one o SET
-      na = ST_CollectionExtract(ST_MakeValid(ST_Union(o.na, f.ga)), 3),
-      nb = ST_CollectionExtract(ST_MakeValid(ST_Union(o.nb, f.gb)), 3)
+      na = ST_CollectionExtract(ST_MakeValid(ST_Union(o.na, ST_Difference(
+        ST_Union(ST_Difference(g.ga, x.bx), ST_Intersection(g.gb, x.ax)), x.ox
+      ))), 3),
+      nb = ST_CollectionExtract(ST_MakeValid(ST_Union(o.nb, ST_Difference(
+        ST_Union(ST_Difference(g.gb, x.ax), ST_Intersection(g.ga, x.bx)), x.ox
+      ))), 3)
     FROM (
       SELECT coalesce(ST_Union_Agg(h) FILTER (WHERE to_a), 'POLYGON EMPTY') AS ga,
              coalesce(ST_Union_Agg(h) FILTER (WHERE NOT to_a), 'POLYGON EMPTY') AS gb
@@ -342,16 +420,31 @@ async function fillEnclosedNotchGaps(
                >= ST_Length(ST_Intersection(ST_Boundary(h), ST_Boundary(nb))) AS to_a
         FROM _notch_holes, _notch_one
       )
-    ) f
+    ) g, (
+      SELECT ST_Difference(a.geom, b.geom) AS ax,
+             ST_Difference(b.geom, a.geom) AS bx,
+             ST_Difference(
+               (SELECT coalesce(ST_Union_Agg(y.geom), 'POLYGON EMPTY'::GEOMETRY)
+                FROM ${table} y
+                WHERE y.rowid NOT IN (${ua}, ${ub}) AND y.rowid IN (
+                  SELECT z.rowid FROM ${table} z
+                  JOIN _notch_holes h ON ST_Intersects(z.geom, h.h)
+                )),
+               ST_Union(a.geom, b.geom)
+             ) AS ox
+      FROM ${table} a, ${table} b WHERE a.rowid = ${ua} AND b.rowid = ${ub}
+    ) x
   `);
 }
 
 // Closes table's notches in place by moving flagged endpoints onto the other unit
-// inside a per-pair window; returns the number of unit pairs touched.
+// inside a per-pair window; returns the number of unit pairs closed.
 export async function closeNotches(conn: AsyncDuckDBConnection, table: string): Promise<number> {
   await buildNotchRuns(conn, table);
   const pairs = (
-    (await conn.query("SELECT DISTINCT ua, ub FROM _notch_runs")).toArray() as Array<{
+    (
+      await conn.query("SELECT DISTINCT ua, ub FROM _notch_runs ORDER BY ua, ub")
+    ).toArray() as Array<{
       ua: bigint | number;
       ub: bigint | number;
     }>
@@ -390,6 +483,7 @@ export async function closeNotches(conn: AsyncDuckDBConnection, table: string): 
     )
     GROUP BY ua, ub
   `);
+  let skipped = 0;
   for (const [ua, ub] of pairs) {
     const limRes = await conn.query(`SELECT lim FROM _notch_pairs WHERE ua = ${ua} AND ub = ${ub}`);
     const lim = Number((limRes.toArray()[0] as { lim: number }).lim);
@@ -426,7 +520,21 @@ export async function closeNotches(conn: AsyncDuckDBConnection, table: string): 
              ST_CollectionExtract(ST_MakeValid(ST_Union(w.bo, n.nb)), 3) AS nb
       FROM _notch_w w, n
     `);
-    await fillEnclosedNotchGaps(conn, ua, ub);
+    // A WASM GEOS throw on one pair leaves that notch open, as a fix taking land does.
+    let open: unknown = null;
+    try {
+      await dropOthersLand(conn, table, ua, ub);
+      await fillEnclosedNotchGaps(conn, table, ua, ub);
+      if (await notchPairTakesLand(conn, table, ua, ub)) open = "it would take land";
+    } catch (e) {
+      if (!(e instanceof Error) || !e.message.includes("TopologyException")) throw e;
+      open = e;
+    }
+    if (open !== null) {
+      console.warn(`notch between rows ${ua} and ${ub} left open:`, open);
+      skipped++;
+      continue;
+    }
     for (const [rnid, col] of [
       [ua, "na"],
       [ub, "nb"],
@@ -442,7 +550,7 @@ export async function closeNotches(conn: AsyncDuckDBConnection, table: string): 
       AND a.rnid IN (SELECT ua FROM _notch_pairs UNION SELECT ub FROM _notch_pairs)
   `);
   await dropTables(conn, [...NOTCH_TMP, ...NOTCH_FIX_TMP]);
-  return pairs.length;
+  return pairs.length - skipped;
 }
 
 // closeNotches, but a failure warns and leaves table untouched (its only write is the last UPDATE).

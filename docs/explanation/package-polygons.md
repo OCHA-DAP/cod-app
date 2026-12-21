@@ -29,7 +29,11 @@ topo-tools' `package-polygons`.
 3. **Dissolve** (`runDissolveCore`, `pipeline/dissolveCore.ts`) - one call
    per level coarser than the finest. The finest level is never dissolved:
    its output is `layer_01`/`layer_attr` directly, since grouping by its
-   own finest code column would be a no-op.
+   own finest code column would do nothing. Each level-n output then gets
+   a `level` column (`depthSelectSql`): HDX COD-AB layers and Schema Fill
+   output carry each row's real depth there, which the dissolve takes the
+   `min` of and the output caps at n, so an undivided admin 2 unit reads 2
+   in the admin 3 file. A layer with no such column reads n throughout.
 4. **Issues** (`pipeline/issues.ts`'s `buildPolygonIssues`, reusing
    `$lib/db/coverage.ts`'s `buildGapTable`) - a gap-only report per
    level, the same shape the old `dissolve` tool used.

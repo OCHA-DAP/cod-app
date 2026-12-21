@@ -1,9 +1,18 @@
 import type { AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
 import { NOTE_SUPPLEMENTAL, WINNER_MAX_COLLAPSE_RATIO } from "./constants";
 import { resolveColumns, type ResolvedColumn } from "./inference";
-import { commonPrefixSuffix } from "./naming";
+import {
+  anchorColumns,
+  isFunctionallyDependent,
+  isLevelIdentityColumn,
+  levelAnchors,
+  stripAnchor,
+  type Anchor,
+} from "./anchors";
 import { quoteIdent, spatiallyCoherent } from "./queries";
 import { DEFAULT_TARGET_SCHEMA } from "./targetSchema";
+
+export { isLevelIdentityColumn, type Anchor } from "./anchors";
 
 export interface LevelColumns {
   groupBy: string[];
@@ -13,79 +22,13 @@ export interface LevelColumns {
   isRoot?: boolean;
 }
 
-const MIN_LEVELS_TO_DIFF = 2;
 const LEVEL_DIGIT_RE = /\d+/;
 const MIN_PAIRS_FOR_LEAF_TOLERANCE = 2;
-
-export type Anchor = [string, string, string];
-
-// Each level's own (prefix, anchor, suffix) split, diffed against every other.
-function levelAnchors(codeColumns: Map<number, string>): Map<number, Anchor> {
-  if (codeColumns.size < MIN_LEVELS_TO_DIFF) return new Map();
-  const [prefix, suffix] = commonPrefixSuffix([...codeColumns.values()]);
-  const anchors = new Map<number, Anchor>();
-  for (const [level, name] of codeColumns) {
-    const anchor = name.slice(prefix.length, name.length - suffix.length);
-    if (anchor) anchors.set(level, [prefix, anchor, suffix]);
-  }
-  return anchors;
-}
-
-export function isLevelIdentityColumn(
-  name: string,
-  prefix: string,
-  anchor: string,
-  suffix: string,
-): boolean {
-  return name.startsWith(prefix + anchor) || name.endsWith(anchor + suffix);
-}
-
-function stripAnchor(column: string, prefix: string, anchor: string, suffix: string): string {
-  if (column.startsWith(prefix + anchor)) return column.slice(prefix.length + anchor.length);
-  return column.slice(0, column.length - anchor.length - suffix.length);
-}
 
 function maxCardinalityColumn(rows: Map<string, ResolvedColumn>, columns: string[]): string {
   return columns.reduce((best, c) =>
     rows.get(c)!.uniqueCount > rows.get(best)!.uniqueCount ? c : best,
   );
-}
-
-function sharedLength(names: string[]): number {
-  const [prefix, suffix] = commonPrefixSuffix(names);
-  return prefix.length + suffix.length;
-}
-
-// Each level's column to diff naming anchors on, sharing the most text.
-function anchorColumns(
-  groupByByLevel: Map<number, string[]>,
-  codes: Map<number, string>,
-): Map<number, string> {
-  if (codes.size < MIN_LEVELS_TO_DIFF) return codes;
-  let best = codes;
-  let bestLength = sharedLength([...codes.values()]);
-  let referenceLevel = groupByByLevel.keys().next().value!;
-  for (const [level, cols] of groupByByLevel) {
-    if (cols.length < groupByByLevel.get(referenceLevel)!.length) referenceLevel = level;
-  }
-  for (const reference of groupByByLevel.get(referenceLevel)!) {
-    const picked = new Map<number, string>();
-    for (const [level, cols] of groupByByLevel) {
-      picked.set(
-        level,
-        cols.reduce((m, c) =>
-          sharedLength([reference, c]) > sharedLength([reference, m]) ? c : m,
-        ),
-      );
-    }
-    picked.set(referenceLevel, reference);
-    const length = sharedLength([...picked.values()]);
-    if (length > bestLength) {
-      best = picked;
-      bestLength = length;
-    }
-  }
-  return best;
 }
 
 interface ResolvedLevels {
@@ -120,26 +63,6 @@ export async function detectLevelAnchors(
   const out = new Map<number, Anchor>();
   for (const [level, a] of anchors) out.set(display.get(level) ?? level, a);
   return out;
-}
-
-async function isFunctionallyDependent(
-  conn: AsyncDuckDBConnection,
-  table: string,
-  canonicalColumn: string,
-  column: string,
-): Promise<boolean> {
-  const qCanon = quoteIdent(canonicalColumn);
-  const qOther = quoteIdent(column);
-  const r = await conn.query(`
-    SELECT MAX(variant_count) AS v FROM (
-      SELECT COUNT(DISTINCT ${qOther}) FILTER (WHERE ${qOther} IS NOT NULL) AS variant_count
-      FROM ${table}
-      WHERE ${qCanon} IS NOT NULL
-      GROUP BY ${qCanon}
-    )
-  `);
-  const row = r.toArray()[0] as { v: number | bigint | null };
-  return row.v == null || Number(row.v) <= 1;
 }
 
 // Renumbers each level to its own naming-anchor digit, when consistent;
@@ -318,7 +241,7 @@ export async function rootAnchor(
   for (const u of usedAnchors) candidateAnchors.delete(u);
   let candidates = [...candidateAnchors];
   if ([...usedAnchors].every((a) => /^\d+$/.test(a))) {
-    // Only a coarser digit can be a root; stray columns like adm_lvl never are.
+    // Only a coarser digit can be a root; a stray depth column never is.
     const coarsest = Math.min(...[...usedAnchors].map(Number));
     candidates = candidates.filter((a) => /^\d+$/.test(a) && Number(a) < coarsest);
   }

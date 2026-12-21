@@ -10,7 +10,7 @@ export interface GridPairsOptions {
 }
 
 // Ported from topo-tools' grid_pairs: creates `out` (pid, near_pid), the left/right
-// rows whose tol-padded bboxes overlap, joined on grid cells and counted once each.
+// rows whose tol-padded bboxes overlap; `on` sees only non-geometry columns.
 export async function gridPairs(
   conn: AsyncDuckDBConnection,
   left: string,
@@ -29,28 +29,41 @@ export async function gridPairs(
     `)
   ).toArray()[0] as { cell: number | null };
   const cell = cellRow.cell ?? tol;
-  const cells = (table: string, a: string) => `(
-    SELECT ${a}.*, cx, cy
-    FROM (
-      SELECT *, xmin - ${tol} AS x0, ymin - ${tol} AS y0, xmax + ${tol} AS x1, ymax + ${tol} AS y1
-      FROM ${table}
-    ) ${a},
-    LATERAL (SELECT UNNEST(range(
-      floor(${a}.x0 / ${cell})::BIGINT, floor(${a}.x1 / ${cell})::BIGINT + 1
-    )) AS cx),
-    LATERAL (SELECT UNNEST(range(
-      floor(${a}.y0 / ${cell})::BIGINT, floor(${a}.y1 / ${cell})::BIGINT + 1
-    )) AS cy)
-  )`;
-  await conn.query(`--sql
-    CREATE OR REPLACE TABLE ${out} AS
-    SELECT l.${key} AS pid, r.${rightKey ?? key} AS near_pid
-    FROM ${cells(left, "l")} l JOIN ${cells(right, "r")} r USING (cx, cy)
-    WHERE r.x0 <= l.x1 AND r.x1 >= l.x0 AND r.y0 <= l.y1 AND r.y1 >= l.y0
-      AND cx = floor(greatest(l.x0, r.x0) / ${cell})::BIGINT
-      AND cy = floor(greatest(l.y0, r.y0) / ${cell})::BIGINT
+  // Cells leave geometry out: a continent-sized row spans millions of cells.
+  const cells = async (table: string) => {
+    const desc = (await conn.query(`DESCRIBE ${table}`)).toArray() as Array<{
+      column_name: string;
+      column_type: string;
+    }>;
+    const cols = desc
+      .filter((r) => !r.column_type.startsWith("GEOMETRY"))
+      .map((r) => `"${r.column_name}"`)
+      .join(", ");
+    return `(
+      SELECT a.*, _cx, _cy
+      FROM (
+        SELECT ${cols}, xmin - ${tol} AS _x0, ymin - ${tol} AS _y0,
+               xmax + ${tol} AS _x1, ymax + ${tol} AS _y1
+        FROM ${table}
+      ) a,
+      LATERAL (SELECT UNNEST(range(
+        floor(a._x0 / ${cell})::BIGINT, floor(a._x1 / ${cell})::BIGINT + 1
+      )) AS _cx),
+      LATERAL (SELECT UNNEST(range(
+        floor(a._y0 / ${cell})::BIGINT, floor(a._y1 / ${cell})::BIGINT + 1
+      )) AS _cy)
+    )`;
+  };
+  const rk = rightKey ?? key;
+  const pairs = `--sql
+    SELECT l.${key} AS pid, r.${rk} AS near_pid
+    FROM ${await cells(left)} l JOIN ${await cells(right)} r USING (_cx, _cy)
+    WHERE r._x0 <= l._x1 AND r._x1 >= l._x0 AND r._y0 <= l._y1 AND r._y1 >= l._y0
+      AND _cx = floor(greatest(l._x0, r._x0) / ${cell})::BIGINT
+      AND _cy = floor(greatest(l._y0, r._y0) / ${cell})::BIGINT
       AND (${on})
-  `);
+  `;
+  await conn.query(`CREATE OR REPLACE TABLE ${out} AS ${pairs}`);
 }
 
 // Ported from topo-tools' _near_part_pairs: creates `out` (pid, near_pid), the

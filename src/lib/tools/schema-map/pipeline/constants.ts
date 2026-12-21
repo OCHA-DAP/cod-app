@@ -67,3 +67,5 @@ export const MIN_ROOT_EVIDENCE_COLUMNS = 2;
 // Confidence tier labels embedded in an unresolved mapping's note text.
 export const NOTE_AMBIGUOUS = "ambiguous";
 export const NOTE_SUPPLEMENTAL = "supplemental";
+// A column carrying one level's naming anchor and one value per unit of it.
+export const NOTE_ATTRIBUTE = "attribute";

@@ -250,3 +250,50 @@ test("placeholder variants", async () => {
     new Set(["N_A", "undefined"]),
   );
 });
+
+// Duplicate adm2 names under one parent, plus one extra adm2 column.
+async function typedDuplicates(extra: [string, string], tail = "") {
+  const names: Array<[string, string]> = [
+    ["Alpha", extra[0]],
+    ["Alpha", extra[1]],
+    ...FILLER.map((n, i): [string, string] => [n, extra[i % 2]]),
+  ];
+  const values = names
+    .map(
+      ([n, v], i) =>
+        `('XY01', 'North', 'XY01${String(i + 1).padStart(2, "0")}', ${lit(n)}, ${lit(v)}, ${i})`,
+    )
+    .join(", ");
+  await run(`CREATE OR REPLACE TABLE _typed AS SELECT * FROM (VALUES ${values})
+    AS v(adm1_code, adm1_name, adm2_code, adm2_name, adm2_type, x)`);
+  if (tail) await run(tail);
+  await run(`CREATE OR REPLACE TABLE _names AS
+    SELECT row_number() OVER () AS fid, * FROM _typed`);
+  await run("CREATE OR REPLACE TABLE layer_01 AS SELECT fid, ST_Point(x, 0) AS geom FROM _names");
+  await run("CREATE OR REPLACE TABLE layer_attr AS SELECT * EXCLUDE (x) FROM _names");
+  const issues = (await runNameDetect(conn, SCHEMA)).issues;
+  const rows = issues.filter((r) => r.kind === "duplicate-name");
+  expect(rows).toHaveLength(1);
+  return rows[0].reason;
+}
+
+test("a duplicate-name reason lists unit types", async () => {
+  expect(await typedDuplicates(["Urban", "Rural"])).toMatch(/XY0101 \(Urban\), XY0102 \(Rural\)$/);
+});
+
+test("a duplicate-name reason skips many-valued columns", async () => {
+  const reason = await typedDuplicates(
+    ["ID1", "ID2"],
+    "UPDATE _typed SET adm2_type = 'ID' || adm2_code",
+  );
+  expect(reason).toMatch(/XY0101, XY0102$/);
+});
+
+test("a partly NULL type does not split a unit", async () => {
+  const reason = await typedDuplicates(
+    ["Urban", "Rural"],
+    `INSERT INTO _typed SELECT * REPLACE (NULL AS adm2_type, 99 AS x)
+      FROM _typed WHERE adm2_code = 'XY0101'`,
+  );
+  expect(reason).toMatch(/XY0101 \(Urban\), XY0102 \(Rural\)$/);
+});

@@ -142,3 +142,8 @@ export async function combinePerInputAssignment(
     FULL OUTER JOIN ${o.spatialTable} spatial USING (input_fid)
   `);
 }
+
+// Half a pick joins nothing, so it runs as none until the second column is chosen.
+export function codeJoin(input: string | null, overlay: string | null): MatchColumnOptions {
+  return input && overlay ? { inputMatchColumn: input, overlayMatchColumn: overlay } : {};
+}

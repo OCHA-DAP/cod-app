@@ -17,6 +17,7 @@
   import type { MatchMode } from "./pipeline/assign";
   import type { GroupResult } from "./pipeline/groups";
   import ProgressLine from "$lib/components/ProgressLine.svelte";
+  import { codeJoin } from "$lib/db/codeJoin";
   import type { ColumnGuess } from "$lib/db/columns";
 
   // Edge Extender stages each group runs through.
@@ -50,11 +51,13 @@
   let invalidEdgeCount = $state<number | null>(null);
   let gapCount = $state<number | null>(null);
   let clipEmptyCount = $state<number | null>(null);
+  let restoredCount = $state<number | null>(null);
   let detachedMergedCount = $state<number | null>(null);
   let detachedKeptCount = $state<number | null>(null);
   let assignedOverlayLabel = $state<string | null>(null);
   let passthrough = $state(false);
   let skipClean = $state(false);
+  let restore = $state(false);
   let matchMode = $state<MatchMode>("auto");
   // What the last run used; under "auto" this is the automatic pick.
   let resolvedMode = $state<"one" | "many" | null>(null);
@@ -63,7 +66,7 @@
     (unassignedCount ?? 0) + (droppedCount ?? 0) + (codeMismatchCount ?? 0) + (clipEmptyCount ?? 0) > 0,
   );
   const hasNotes = $derived(
-    (codeFallbackCount ?? 0) + (microCount ?? 0) + (invalidEdgeCount ?? 0) + (gapCount ?? 0) + (detachedMergedCount ?? 0) + (detachedKeptCount ?? 0) > 0,
+    (codeFallbackCount ?? 0) + (restoredCount ?? 0) + (microCount ?? 0) + (invalidEdgeCount ?? 0) + (gapCount ?? 0) + (detachedMergedCount ?? 0) + (detachedKeptCount ?? 0) > 0,
   );
 
   // Optional code-join override (docs/adr/0045): defaults to "(none)" so the
@@ -83,6 +86,7 @@
   );
   syncParam("passthrough", boolParam, () => passthrough, (v) => (passthrough = v));
   syncParam("skipClean", boolParam, () => skipClean, (v) => (skipClean = v));
+  syncParam("restore", boolParam, () => restore, (v) => (restore = v));
   onMount(() => {
     initDuckDB();
   });
@@ -109,7 +113,7 @@
     const _c = inputMatchColumn;
     const _p = overlayMatchColumn;
     untrack(() => {
-      if (!resultGeoJSON || running) return;
+      if (!canRerun()) return;
       if ((inputMatchColumn == null) !== (overlayMatchColumn == null)) return;
       handleRun();
     });
@@ -118,9 +122,10 @@
   $effect(() => {
     const _p = passthrough;
     const _c = skipClean;
+    const _r = restore;
     const _m = matchMode;
     untrack(() => {
-      if (!resultGeoJSON || running) return;
+      if (!canRerun()) return;
       handleRun();
     });
   });
@@ -187,6 +192,11 @@
     }
   }
 
+  // An error counts too, so a setting that avoids a failure can be tried.
+  function canRerun(): boolean {
+    return (resultGeoJSON ?? error) !== null && !running && inputFiles.length > 0 && overlayFiles.length > 0;
+  }
+
   async function handleRun(): Promise<void> {
     error = null;
     running = true;
@@ -205,6 +215,7 @@
     invalidEdgeCount = null;
     gapCount = null;
     clipEmptyCount = null;
+    restoredCount = null;
     detachedMergedCount = null;
     detachedKeptCount = null;
     assignedOverlayLabel = null;
@@ -219,10 +230,11 @@
         inputFiles,
         overlayFiles,
         onProgress,
-        { overlayMatchColumn: overlayMatchColumn ?? undefined, inputMatchColumn: inputMatchColumn ?? undefined },
+        codeJoin(inputMatchColumn, overlayMatchColumn),
         passthrough,
         matchMode,
         !skipClean,
+        restore,
       ));
       resultGeoJSON = result.geojson;
       showSide = "b";
@@ -237,6 +249,7 @@
       invalidEdgeCount = result.invalidEdgeCount;
       gapCount = result.gapCount;
       clipEmptyCount = result.clipEmptyCount;
+      restoredCount = result.restoredCount;
       detachedMergedCount = result.detachedMergedCount;
       detachedKeptCount = result.detachedKeptCount;
       assignedOverlayLabel = result.assignedOverlayLabel;
@@ -335,6 +348,10 @@
         <span>Keep input polygons completely outside the overlay</span>
       </label>
       <label class="check-field">
+        <input type="checkbox" bind:checked={restore} disabled={running} />
+        <span>Keep dropped polygons that no overlay polygon touches, such as small islands, as they are</span>
+      </label>
+      <label class="check-field">
         <input type="checkbox" bind:checked={skipClean} disabled={running} />
         <span>Skip the final clean, for very large layers (seams are listed as issues)</span>
       </label>
@@ -400,6 +417,12 @@
           <p>
             {codeFallbackCount} input polygon{codeFallbackCount === 1 ? "" : "s"} had no matching
             code and {codeFallbackCount === 1 ? "was" : "were"} matched by overlap.
+          </p>
+        {/if}
+        {#if restoredCount !== null && restoredCount > 0}
+          <p>
+            {restoredCount} input polygon{restoredCount === 1 ? " touches" : "s touch"} no overlay polygon
+            and {restoredCount === 1 ? "was" : "were"} kept as {restoredCount === 1 ? "it was" : "they were"}.
           </p>
         {/if}
         {#if cleanupCount > 0}

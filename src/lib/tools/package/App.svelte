@@ -7,6 +7,7 @@
   import { tableToGeoJSON } from "$lib/db/geojson";
   import { layerBounds } from "$lib/db/layerView";
   import type { ExportSource } from "$lib/db/export";
+  import { skippedPointsNote } from "$lib/tools/package-points/pipeline/index";
   import { DEFAULT_DEPTH_COLUMN } from "$lib/tools/schema-fill/pipeline/index";
   import {
     preparePackageInput,
@@ -32,6 +33,9 @@
   import { colorByGroup } from "$lib/utils/groupColor";
 
   let files = $state<File[]>([]);
+  let pointsFiles = $state<File[]>([]);
+  let linesFiles = $state<File[]>([]);
+  let capitalsFiles = $state<File[]>([]);
   let loading = $state(false);
   let loadError = $state<string | null>(null);
   let loaded = $state(false);
@@ -65,6 +69,8 @@
     topo: { label: "Download Topology Issues", source: "validate_topo_issues" },
     code: { label: "Download Code Issues", source: "code_detect_issues" },
     name: { label: "Download Name Issues", source: "name_detect_issues" },
+    points: { label: "Download Reference Point Issues", source: "package_points_issues" },
+    capitals: { label: "Download Capital Issues", source: "package_capitals_issues" },
   };
 
   onMount(() => {
@@ -122,9 +128,19 @@
       stem: fileStem(files[0]),
     };
     try {
-      result = await withDb(async (_db, conn) => {
+      result = await withDb(async (db, conn) => {
         await restorePackageInput(conn);
-        return runPackage(conn, schema, options);
+        const optional = async (layerFiles: File[], prefix: string) => {
+          if (layerFiles.length === 0) return null;
+          await loadFile(db, conn, layerFiles, { prefix });
+          return `${prefix}layer`;
+        };
+        return runPackage(conn, schema, {
+          ...options,
+          referencePoints: await optional(pointsFiles, "refpt_"),
+          referenceLines: await optional(linesFiles, "ref_"),
+          capitals: await optional(capitalsFiles, "cap_"),
+        });
       });
       if (result.outputs) {
         const n = result.outputs.polygons.levels.length;
@@ -159,7 +175,16 @@
 
   // Reads every setting so any change reruns; the debounce absorbs typing.
   $effect(() => {
-    const _settings = [nameField, codeField, minLevel, block, loadedClean];
+    const _settings = [
+      nameField,
+      codeField,
+      minLevel,
+      block,
+      loadedClean,
+      pointsFiles,
+      linesFiles,
+      capitalsFiles,
+    ];
     packageAnyway = false;
     if (!canRun) return;
     const timer = setTimeout(() => untrack(requestRun), 400);
@@ -171,6 +196,7 @@
     ...polygonLevels.flatMap((l) => levelExportSource(l.level) ?? []),
     "package_points",
     "package_lines",
+    ...(outputs?.capitals ? ["package_capitals" as ExportSource] : []),
   ]);
   const selectedPolygonLevel = $derived(polygonLevels[levelIndex]);
   // Each unit is filled by its parent level's group; the coarsest level has one fill.
@@ -283,6 +309,33 @@
             <span>Stop packaging when a check finds an error</span>
           </label>
         </div>
+        <div class="group">
+          <h3>Reference points</h3>
+          <DropZone
+            bind:files={pointsFiles}
+            urlParam="points"
+            disabled={running}
+            helpText="Hand-placed label points with each unit's code and an admin level column. Each one replaces its unit's generated point."
+          />
+        </div>
+        <div class="group">
+          <h3>Reference lines</h3>
+          <DropZone
+            bind:files={linesFiles}
+            urlParam="lines"
+            disabled={running}
+            helpText="Lines built from the same polygons, such as a COD-AB admin lines layer. The outline is cut where its lines change, and each piece takes its neighbour and line type."
+          />
+        </div>
+        <div class="group">
+          <h3>Capitals</h3>
+          <DropZone
+            bind:files={capitalsFiles}
+            urlParam="capitals"
+            disabled={running}
+            helpText="Capital points with their units' old codes and an admin level column. Package Capitals gives them the new codes."
+          />
+        </div>
       </AdvancedOptions>
     {/if}
 
@@ -307,6 +360,12 @@
     {#if outputs}
       <section class="step">
         <h2 class="step-heading">Output</h2>
+        {#if outputs.points.skippedCount > 0}
+          <p class="warn-line">{skippedPointsNote(outputs.points.skippedCount)}</p>
+        {/if}
+        {#each [...outputs.lines.warnings, ...(outputs.capitals?.warnings ?? [])] as w}
+          <p class="warn-line">{w}</p>
+        {/each}
         <SegmentedControl
           bind:value={mode}
           label="Output"
@@ -462,6 +521,12 @@
     animation: pulse 1s ease-in-out infinite;
   }
 
+  .warn-line {
+    font-size: 0.8rem;
+    color: var(--cd-orange--800);
+    line-height: 1.4;
+    margin: 0;
+  }
   .field-hint {
     font-size: 0.75rem;
     color: var(--cd-grey--800);

@@ -47,7 +47,7 @@ async function distinctCounts(
   }
   const groupBySql = groupBy.map((c) => `"${c}"`).join(", ");
   const countsSql = columns.map((c, i) => `COUNT(DISTINCT "${c}") AS "__auto_${i}"`).join(", ");
-  const summarySql = columns.map((_, i) => `MAX("__auto_${i}") AS "c${i}"`).join(", ");
+  const summarySql = columns.map((_, i) => `COALESCE(MAX("__auto_${i}"), 0) AS "c${i}"`).join(", ");
   const r = await conn.query(`--sql
     WITH counts AS (
       SELECT ${groupBySql}, ${countsSql}

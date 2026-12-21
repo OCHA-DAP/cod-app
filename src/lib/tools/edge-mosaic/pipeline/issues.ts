@@ -7,6 +7,7 @@ import {
   type AssignmentMethod,
 } from "$lib/db/codeJoin";
 import { uncoveredOverlayIssuesSql } from "$lib/db/issues";
+import { restoredIssuesSql } from "$lib/db/restoreDropped";
 
 // Combined issues report: dropped input features, clip-detached pieces, merged
 // micro-polygons, invalid edges, gaps after the final clean, and code-join rows when one was supplied (docs/adr/0045).
@@ -16,6 +17,7 @@ export interface MosaicIssueRow {
   kind:
     | "unassigned"
     | "clip-empty"
+    | "restored"
     | "detached-part"
     | "micro-polygon"
     | "sliver-gap"
@@ -72,7 +74,13 @@ export async function buildMosaicIssues(
     SELECT key, kind, NULL::DOUBLE AS area_m2, NULL::DOUBLE AS max_width_m,
            NULL::DOUBLE AS thinness_ratio, unit_a, overlay_fid, reason, geom, xmin, ymin, xmax, ymax
     FROM (${assignOneDropIssuesSql("cl_clip", "ms_micro")})
+    WHERE unit_a NOT IN (SELECT fid FROM cl_restored)
+    UNION ALL
+    SELECT key, kind, NULL, NULL, NULL, unit_a, overlay_fid, reason, geom,
+           ST_XMin(geom), ST_YMin(geom), ST_XMax(geom), ST_YMax(geom)
+    FROM (${restoredIssuesSql("cl_restored")})
   `);
+  await conn.query("DROP TABLE IF EXISTS cl_restored");
 
   // Every assigned input feature shares the single run-wide assignment_method
   // (assign-one is per-file, not per-input-feature; see docs/adr/0045).

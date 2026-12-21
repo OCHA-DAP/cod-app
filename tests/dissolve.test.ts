@@ -80,3 +80,10 @@ test("ungrouped dissolve with no kept column gives geometry alone", async () => 
   await runDissolveCore(conn, "t_geo", "t_out", { groupBy: [] });
   expect(await outColumns()).toEqual(["fid", "geom"]);
 });
+
+test("an empty input dissolves to an empty table", async () => {
+  await run("CREATE OR REPLACE TABLE t_empty AS SELECT * FROM t_01 WHERE false");
+  await runDissolveCore(conn, "t_empty", "t_out", { groupBy: ["adm1_pcode"] });
+  expect(await rows("SELECT count(*)::INT AS n FROM t_out")).toEqual([{ n: 0 }]);
+  expect(await outColumns()).toEqual(expect.arrayContaining(["adm1_pcode", "adm2_name", "geom"]));
+});

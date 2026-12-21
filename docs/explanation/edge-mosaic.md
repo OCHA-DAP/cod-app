@@ -31,12 +31,20 @@ shared with Edge Matcher. Ported from topo-tools' `edge-mosaic` (its ADR
    a `clip-empty` issue, and zero output rows fail the run. Clip-detached
    pieces are then merged or kept against the optional original layer
    (`docs/reference/shared.md`).
+   With the restore option on, `restoreDropped` (`$lib/db/restoreDropped.ts`)
+   then takes every input fid missing from the clip
+   (`unassigned` or `clip-empty`), and
+   joins their original geometry against the whole overlay layer,
+   `ST_Subdivide`d, with a lone `ST_Intersects`. A polygon with no hit goes
+   back into the result with its own geometry as a `restored` row; one with
+   any hit stays dropped, since a neighbouring overlay polygon's clipped
+   units may hold that land.
 4. **Clean** (`coverageCleanRows`): merge micro-polygons, then one gated
    `ST_CoverageClean` over the clipped rows, closing the seams where two
    input borders cross the overlay boundary at different points. With the
    clean skipped, only the micro-polygon merge runs.
 5. **Assemble issues** (`pipeline/issues.ts`): `clip-empty`, `unassigned`,
-   `detached-part`, `micro-polygon`, `invalid-edge` (edges that still don't
+   `restored`,   `detached-part`, `micro-polygon`, `invalid-edge` (edges that still don't
    match after the clean), `gap` (winning overlay polygon area no output row
    covers, in both clean modes, see
    [`0056`](../adr/0056-edge-gap-rows-report-uncovered-overlay-area.md)) and any `code-mismatch`/`code-fallback` rows, in
