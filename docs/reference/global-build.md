@@ -312,9 +312,8 @@ See `docs/reference/README.md` for the MUST/SHOULD/MAY convention. Code in
   `adm4_settlements`, each settlement under the built admin 3 unit with its
   `adm3_srcid` and `adm2_srcid`, its P-code continuing that unit's; the build
   MUST raise when a settlement matches no unit or a pair repeats. The
-  location's ArcGIS GDB MUST hold it as `<iso3>_admin4_settlements`, never as
-  `<iso3>_admin4`. It MUST NOT appear in `global/` or in the global ArcGIS
-  and HDX files.
+  location's ArcGIS GDB MUST hold it as `<iso3>_admin4`. It MUST NOT appear
+  in `global/` or in the global ArcGIS and HDX files.
 - Each `adm0_lines` piece MUST carry the ADM0 unit across it as `b_*`,
   where it lies within 1e-8 degrees of that unit's edge, and the UN map
   2019 BNDL boundary type (`UNMAP_BNDL`, local and gitignored) as

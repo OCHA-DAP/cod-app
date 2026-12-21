@@ -13,8 +13,7 @@ Each `cod_ab_<iso3>.gdb.zip` holds one location's layers for its ArcGIS service.
 
 | Layer | Contents |
 |---|---|
-| `<iso3>_admin0` to `<iso3>_admin4` | Edge-matched polygons, one layer per admin level the location has |
-| `<iso3>_admin4_settlements` | Settlement footprints, for locations that have them (Ukraine). They cover only part of the location, so they are not an admin 4 level and stay out of the global layers |
+| `<iso3>_admin0` to `<iso3>_admin4` | Edge-matched polygons, one layer per admin level the location has. `ukr_admin4` holds settlement footprints, which cover only part of Ukraine and stay out of the global layers |
 | `<iso3>_adminpoints` | One label point per edge-matched unit, every level in one layer |
 | `<iso3>_adminlines` | Edge-matched boundary lines, every level from the admin 0 outer boundary in one layer. Admin 0 rows carry the neighbouring unit and the UN boundary type |
 | `<iso3>_admincapitals` | Capitals as served by today's service, where it has them |

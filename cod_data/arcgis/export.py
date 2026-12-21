@@ -220,10 +220,9 @@ def export_location(key: str) -> tuple[str, float]:
             lines,
         )
         layers = {f"{key}_admin{n}": p for n, p in em.items()}
-        # The suffix keeps it out of selections by exact level name ({iso3}_admin4).
         settlements = iso3 / f"{SETTLEMENTS}.parquet"
         if settlements.exists():
-            layers[f"{key}_admin4_settlements"] = settlements
+            layers[f"{key}_admin4"] = settlements
         layers[f"{key}_adminpoints"] = points
         layers[f"{key}_adminlines"] = lines
 

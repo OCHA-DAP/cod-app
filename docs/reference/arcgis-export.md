@@ -12,7 +12,7 @@
 
 - One `cod_ab_<iso3>.gdb.zip` per location with source layers in `catalog/source/`.
   - `<iso3>_admin0` to `<iso3>_admin<N>`: edge-matched polygons up to the location's deepest level. Admin 0 is the location's `iso3/<iso3>/adm0_polygons.parquet`.
-  - `<iso3>_admin4_settlements`: `iso3/<iso3>/adm4_settlements.parquet`, where the location has it. It MUST NOT be in `global_cod_ab.gdb.zip`.
+  - `<iso3>_admin4` MUST be `iso3/<iso3>/adm4_settlements.parquet` where the location has it, not the filled-down `adm4_polygons.parquet`. The settlements MUST NOT be in `global_cod_ab.gdb.zip`.
   - `<iso3>_adminpoints`: one point per unit of every level, with a `level` field. `<iso3>_adminlines`: the admin 0 boundary at level 0, with `line_code` and `line_type`, and every deeper level's lines in one layer.
   - `<iso3>_admincapitals` as served, without `objectid` and `bbox`, where the cod-ab catalog has it.
 - `global_cod_ab.gdb.zip`: `global_admin1` to `global_admin4`, `global_adminpoints`, `global_adminlines` and `global_admincapitals`.
