@@ -13,7 +13,9 @@
   import { duckdbState, initDuckDB, withDb } from "$lib/db/duckdb.svelte";
   import { onMount, untrack } from "svelte";
   import { PipelineError, runMosaic, type MosaicIssueRow } from "./pipeline/index";
+  import { codeJoin } from "$lib/db/codeJoin";
   import type { ColumnGuess } from "$lib/db/columns";
+  import { boolParam, syncParam } from "$lib/utils/syncParam.svelte";
 
   const STAGE_LABELS = [
     "Loading input",
@@ -59,6 +61,8 @@
 
   let clearMap: (() => void) | undefined;
 
+  syncParam("skipClean", boolParam, () => skipClean, (v) => (skipClean = v));
+  syncParam("restore", boolParam, () => restore, (v) => (restore = v));
   onMount(() => {
     initDuckDB();
   });
@@ -83,7 +87,7 @@
     const _c = inputMatchColumn;
     const _p = overlayMatchColumn;
     untrack(() => {
-      if (!resultGeoJSON || running) return;
+      if (!canRerun()) return;
       if ((inputMatchColumn == null) !== (overlayMatchColumn == null)) return;
       handleRun();
     });
@@ -92,7 +96,7 @@
   $effect(() => {
     const _cols = carryOverlayColumns;
     untrack(() => {
-      if (!resultGeoJSON || running) return;
+      if (!canRerun()) return;
       handleRun();
     });
   });
@@ -100,7 +104,7 @@
   $effect(() => {
     const _o = originalFiles;
     untrack(() => {
-      if (!resultGeoJSON || running) return;
+      if (!canRerun()) return;
       handleRun();
     });
   });
@@ -109,10 +113,15 @@
     const _s = skipClean;
     const _r = restore;
     untrack(() => {
-      if (!resultGeoJSON || running) return;
+      if (!canRerun()) return;
       handleRun();
     });
   });
+
+  // An error counts too, so a setting that avoids a failure can be tried.
+  function canRerun(): boolean {
+    return (resultGeoJSON ?? error) !== null && !running && inputFiles.length > 0 && overlayFiles.length > 0;
+  }
 
   async function handleRun(): Promise<void> {
     clearMap?.();
@@ -145,7 +154,7 @@
           currentStage = stage;
           stageLabel = label;
         },
-        { overlayMatchColumn: overlayMatchColumn ?? undefined, inputMatchColumn: inputMatchColumn ?? undefined },
+        codeJoin(inputMatchColumn, overlayMatchColumn),
         carryOverlayColumns,
         !skipClean,
         restore,
@@ -319,7 +328,7 @@
         {#if microCount + detachedMerged + detachedKept > 0}
           <p class="info-line"><CleanupNote count={microCount + detachedMerged + detachedKept} /></p>
         {/if}
-        {#each originalWarnings as w (w)}
+        {#each originalWarnings as w}
           <p class="warn-line">{w}</p>
         {/each}
         {#if invalidEdgeCount > 0}

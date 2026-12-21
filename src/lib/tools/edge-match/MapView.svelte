@@ -53,7 +53,7 @@
   });
 
   function fillColorExpr(): ExpressionSpecification {
-    const paletteIndex = ["%", ["get", "group_id"], PALETTE.length];
+    const paletteIndex = ["%", ["coalesce", ["get", "group_id"], -1], PALETTE.length];
     return [
       "match",
       paletteIndex,

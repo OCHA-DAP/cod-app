@@ -17,6 +17,7 @@
   import type { MatchMode } from "./pipeline/assign";
   import type { GroupResult } from "./pipeline/groups";
   import ProgressLine from "$lib/components/ProgressLine.svelte";
+  import { codeJoin } from "$lib/db/codeJoin";
   import type { ColumnGuess } from "$lib/db/columns";
 
   // Edge Extender stages each group runs through.
@@ -112,7 +113,7 @@
     const _c = inputMatchColumn;
     const _p = overlayMatchColumn;
     untrack(() => {
-      if (!resultGeoJSON || running) return;
+      if (!canRerun()) return;
       if ((inputMatchColumn == null) !== (overlayMatchColumn == null)) return;
       handleRun();
     });
@@ -124,7 +125,7 @@
     const _r = restore;
     const _m = matchMode;
     untrack(() => {
-      if (!resultGeoJSON || running) return;
+      if (!canRerun()) return;
       handleRun();
     });
   });
@@ -191,6 +192,11 @@
     }
   }
 
+  // An error counts too, so a setting that avoids a failure can be tried.
+  function canRerun(): boolean {
+    return (resultGeoJSON ?? error) !== null && !running && inputFiles.length > 0 && overlayFiles.length > 0;
+  }
+
   async function handleRun(): Promise<void> {
     error = null;
     running = true;
@@ -224,7 +230,7 @@
         inputFiles,
         overlayFiles,
         onProgress,
-        { overlayMatchColumn: overlayMatchColumn ?? undefined, inputMatchColumn: inputMatchColumn ?? undefined },
+        codeJoin(inputMatchColumn, overlayMatchColumn),
         passthrough,
         matchMode,
         !skipClean,
