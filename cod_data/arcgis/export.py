@@ -272,6 +272,16 @@ def metadata_sql(con: duckdb.DuckDBPyConnection, keys: list[str]) -> str:
         + " ".join(f"WHEN m{n} = {n} THEN {n}" for n in range(MAX_LVL, 0, -1))
         + " ELSE 0 END"
     )
+    # Settlements count as a partial admin 4, which admin_level_full leaves out.
+    towns = {
+        k.upper(): f
+        for k in keys
+        if (f := CATALOG / "iso3" / k / f"{SETTLEMENTS}.parquet").exists()
+    }
+    level_max, count_4 = f"x{MAX_LVL}", "nullif(c4, 0)"
+    for iso3, f in towns.items():
+        level_max = f"CASE k.iso3 WHEN '{iso3}' THEN 4 ELSE {level_max} END"
+        count_4 = f"CASE k.iso3 WHEN '{iso3}' THEN (SELECT count(*) FROM '{f}') ELSE {count_4} END"
     fixed = {
         "country_iso3": "k.iso3",
         "country_name": "u.name",
@@ -283,8 +293,9 @@ def metadata_sql(con: duckdb.DuckDBPyConnection, keys: list[str]) -> str:
         "version": f"'{VERSION}'",
         "edge_matched": "'true'",
         "admin_level_full": full,
-        "admin_level_max": f"x{MAX_LVL}",
-        **{f"admin_{n}_count": f"nullif(c{n}, 0)" for n in range(1, MAX_LVL + 1)},
+        "admin_level_max": level_max,
+        **{f"admin_{n}_count": f"nullif(c{n}, 0)" for n in range(1, MAX_LVL)},
+        "admin_4_count": count_4,
     }
     from_pick = {
         "source": "sm.producer",
