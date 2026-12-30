@@ -10,13 +10,27 @@
     label: string;
     disabled?: boolean;
   } = $props();
+
+  const selected = $derived(options.findIndex((opt) => opt.value === value));
+
+  function handleKey(event: KeyboardEvent, index: number) {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    const next = (index + step + options.length) % options.length;
+    value = options[next].value;
+    const button = event.currentTarget as HTMLButtonElement;
+    button.parentElement?.querySelectorAll("button")[next].focus();
+  }
 </script>
 
 <div class="segmented" role="radiogroup" aria-label={label}>
-  {#each options as opt (opt.value)}
+  {#each options as opt, index (opt.value)}
     <button
       type="button"
       role="radio"
+      tabindex={index === Math.max(0, selected) ? 0 : -1}
+      onkeydown={(event) => handleKey(event, index)}
       aria-checked={value === opt.value}
       class="btn"
       class:active={value === opt.value}
